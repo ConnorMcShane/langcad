@@ -134,7 +134,7 @@ export function buildThread(d: ThreadDraft, ctx: BuildContext, facePick?: Pick, 
   }
 
   // The body is the one the cylinder is on: a rod's face, or the body a hole drills. There is no separate choice to get wrong.
-  const target: Id | '' = subject ? targetOf({ ...d, subject }, ctx.doc) : '';
+  const target: Id | '' = facePick ? facePick.bodyId : subject ? targetOf({ ...d, subject }, ctx.doc) : '';
   if (subject?.kind === 'hole' && target === '') errors.subject = 'The hole is no longer in the model. Pick it again.';
 
   const size = isoMetricThread(d.size);
@@ -187,11 +187,11 @@ export function buildThread(d: ThreadDraft, ctx: BuildContext, facePick?: Pick, 
   return { ok: true, feature };
 }
 
-/** The body a thread is on: the face's own body, or the body its hole drills. '' when the cylinder is not chosen. */
+/** The body a thread is on: the one its face was picked on (not the step that made the face, which may be joined to another part), or the body its hole drills. '' when the cylinder is not chosen. */
 export function targetOf(d: ThreadDraft, doc: ModelDocument): Id | '' {
   const s = d.subject;
   if (!s) return '';
-  if (s.kind === 'face') return s.face.featureId;
+  if (s.kind === 'face') return d.target || s.face.featureId;
   const hole = doc.features.find((x) => x.id === s.featureId);
   return hole?.kind === 'hole' ? hole.target : '';
 }

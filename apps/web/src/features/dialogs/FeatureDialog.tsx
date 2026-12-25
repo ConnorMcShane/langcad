@@ -36,7 +36,7 @@ import { fillsHoles, sitsOnFace, type StandardPartDraft } from '../../modelling/
 import { CableFields } from './CableFields';
 import { PlaceFields } from './PlaceFields';
 import type { CableDraft } from '../../modelling/cable-forms';
-import { facesOfPlace, fitOf, pairsOf, type PlaceDraft } from '../../modelling/place-forms';
+import { fitOf, pairsOf, type PlaceDraft } from '../../modelling/place-forms';
 import { MoveFields, RotateFields, ScaleFields } from './TransformFields';
 import { ThickenFields, TiltFields } from './ThickenFields';
 import { RibFields, SurfaceFields } from './RibFields';
@@ -61,7 +61,7 @@ import { bodyCatalog } from '../../viewport/body-catalog';
 import { closeFeatureDialog, type ListItem, type ListPickResult, pickKindOf, setDialogPickKind, setListPicker } from './dialog-session';
 import { bodyName, ScalarField, TextField } from './fields';
 import type { TopoPick } from '../../model/selection';
-import { dialogKindLabel, makeSession, previewLabel, repeatHasWork, restoreStoredPicks, type Session } from './dialog-start';
+import { dialogKindLabel, makeSession, previewLabel, repeatHasWork, restoreStoredPicks, type Session, storedRefsOf } from './dialog-start';
 import { buildDraft, changeFor, engineFieldOf, type RepeatInputs, seatsOf, stepsAfter, stepsBefore, threadDiameter, wallUnder } from './dialog-build';
 import { offerFromList, takeSketch, togglePoint } from './dialog-offers';
 import { ExtrudeFields } from './ExtrudeFields';
@@ -262,7 +262,12 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     doc,
     featureId: session.featureId,
     env,
-    refOf: (p, kind) => modelling.inputTopoRef(p.bodyId, kind, p.key),
+    refOf: (p, kind) => {
+      const now = modelling.inputTopoRef(p.bodyId, kind, p.key);
+      // What the program said for this pick stays as it was said, with the shape as it is measured now.
+      const said = stored.find((x) => x.picks.length === 1 && x.picks[0]!.bodyId === p.bodyId && x.picks[0]!.key === p.key)?.ref;
+      return now && said?.type === kind ? { ...said, fingerprint: now.fingerprint } : now;
+    },
     stored,
   };
   // Two parts are shown together as soon as a pair of faces says how.
@@ -290,11 +295,10 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         setInput({ status: 'failed', message: res.message });
         return;
       }
-      const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : original && (original.kind === 'thicken' || original.kind === 'draft') ? original.faces : original?.kind === 'sweep' && original.path.kind === 'edges' ? original.path.edges : original?.kind === 'place' ? facesOfPlace(original) : [];
       setInputIds(modelling.inputBodyIds());
-      const target = original && (original.kind === 'fillet' || original.kind === 'chamfer' || original.kind === 'shell' || original.kind === 'thicken' || original.kind === 'draft') ? original.target : undefined;
-      setStored(refs.map((ref) => ({ ref, picks: modelling.inputPicksFor(pick, [ref], target) })));
-      workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs, target));
+      const again = storedRefsOf(original).map(({ ref, body }) => ({ ref, picks: modelling.inputPicksFor(pick, [ref], body) }));
+      setStored(again);
+      workspaceStore.getState().setDialogPicks(again.flatMap((a) => a.picks).filter((p, i, all) => all.findIndex((q) => q.bodyId === p.bodyId && q.key === p.key) === i));
       restoreStoredPicks(original, slots.setSlotPicks, setAxisKind);
       // Loading the input switches the view to it. A repeat dialog keeps the view it opens on (see resultView above).
       if (repeatKind) {
@@ -732,12 +736,16 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         ) : null}
         {draft.kind === 'thread' ? (
           <ThreadFields
-            draft={draft}
-            update={update as (p: Partial<ThreadDraft>) => void}
+            draft={picks.length > 0 ? { ...draft, target: picks[picks.length - 1]!.bodyId, ...(draft.subject?.kind === 'hole' ? { subject: null } : {}) } : draft}
+            update={(p: Partial<ThreadDraft>) => {
+              // The last choice counts: a hole from the list takes the place of a face that was clicked.
+              if (p.subject) workspaceStore.getState().setDialogPicks([]);
+              (update as (p: Partial<ThreadDraft>) => void)(p);
+            }}
             errors={attempted ? errors : {}}
             doc={doc}
             env={env}
-            faceLabel={picks.length > 0 && draft.subject?.kind !== 'hole' ? `Face ${picks[picks.length - 1]!.index + 1} on ${bodyName(doc, picks[picks.length - 1]!.bodyId)} (round)` : null}
+            faceLabel={picks.length > 0 ? `Face ${picks[picks.length - 1]!.index + 1} on ${bodyName(doc, picks[picks.length - 1]!.bodyId)} (round)` : null}
             diameter={threadDiameter(draft, picks, ctx, doc, env)}
             holes={doc.features.flatMap((f) => { const p = f.kind === 'hole' ? f.points?.[0] : undefined; return f.kind === 'hole' && p !== undefined ? [{ id: f.id, name: f.name, point: p }] : []; })}
           />

@@ -39,7 +39,7 @@ describe('fitting two parts together', () => {
   it('picks a stored step again, and keeps what was written with a plane', () => {
     const built = buildPlace(draft, all, ctx);
     const f = (built.ok && built.feature) as PlaceFeature;
-    expect(facesOfPlace(f).map((x) => x.key)).toEqual(['wheel.side', 'frame.wall', 'wheel.bore', 'frame.rod']);
+    expect(facesOfPlace(f).map((x) => x.ref.key)).toEqual(['wheel.side', 'frame.wall', 'wheel.bore', 'frame.rod']);
     expect(draftFromPlace(f)).toEqual({ ...draft, moves: 'wheel' });
     const onGround: PlaceFeature = { ...f, touch: { face: f.touch!.face, on: { kind: 'origin', plane: 'XY' } } };
     const again = buildPlace(draftFromPlace(onGround), [pick('wheel.bore'), pick('frame.rod')], ctx);

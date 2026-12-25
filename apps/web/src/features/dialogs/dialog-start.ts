@@ -1,11 +1,12 @@
 // What the feature window opens with: a new step filled from what is selected, or the step that is edited.
 
-import type { Feature, Id } from '@cad/document';
+import type { Feature, Id, TopoRef } from '@cad/document';
 import { modelling } from '../../modelling/runtime';
 import { withFaceDefaults } from './face-extrude';
 import { defaultDraft, type DialogKind, draftFromFeature, type FeatureDraft } from '../../modelling/feature-forms';
 import { defaultFeatureName, featureKindLabel } from '../../modelling/feature-model';
 import { separatePoints } from '../../sketch-points/separate-points';
+import { facesOfPlace } from '../../modelling/place-forms';
 import { insertName } from '../../modelling/standard-part-forms';
 import { profileRefOf } from './sweep-loft-offers';
 import { type FeatureDialogState, workspaceStore } from '../../state/workspace-store';
@@ -60,11 +61,41 @@ export function makeSession(dialog: FeatureDialogState, doc: ReturnType<typeof m
   };
 }
 
+const WITH_DIALOG = ['extrude', 'revolve', 'sweep', 'loft', 'helix', 'surface', 'fillet', 'chamfer', 'shell', 'hole', 'thread', 'pattern', 'boolean', 'split', 'thicken', 'draft', 'rib', 'move', 'rotate', 'scale', 'standardPart', 'place', 'cable'] as const satisfies readonly (DialogKind & Feature['kind'])[];
+
+/** The dialog a kind of feature opens, or null for kinds without one. */
+export function dialogOfKind(kind: string): (typeof WITH_DIALOG)[number] | null {
+  return WITH_DIALOG.find((k) => k === kind) ?? null;
+}
+
 /** The dialog that edits a stored feature: a pattern or a mirror is told apart by its spec. */
 function dialogKindOf(f: Feature): DialogKind {
-  if (f.kind === 'pattern') return f.spec.type === 'mirror' ? 'mirror' : 'pattern';
-  if (f.kind === 'hole' || f.kind === 'extrude' || f.kind === 'revolve' || f.kind === 'sweep' || f.kind === 'loft' || f.kind === 'helix' || f.kind === 'fillet' || f.kind === 'chamfer' || f.kind === 'shell' || f.kind === 'boolean' || f.kind === 'split' || f.kind === 'thread' || f.kind === 'move' || f.kind === 'rotate' || f.kind === 'scale' || f.kind === 'thicken' || f.kind === 'draft' || f.kind === 'rib' || f.kind === 'surface' || f.kind === 'standardPart' || f.kind === 'place' || f.kind === 'cable') return f.kind;
-  return 'extrude';
+  if (f.kind === 'pattern' && f.spec.type === 'mirror') return 'mirror';
+  return dialogOfKind(f.kind) ?? 'extrude';
+}
+
+/** The faces and edges a stored feature was made with, each with the body it is on when the feature says so, to pick them again. */
+export function storedRefsOf(f: Feature | null): { readonly ref: TopoRef; readonly body?: Id }[] {
+  if (!f) return [];
+  const on = (refs: readonly TopoRef[], body?: Id) => refs.map((ref) => ({ ref, ...(body !== undefined ? { body } : {}) }));
+  switch (f.kind) {
+    case 'shell':
+      return on(f.openFaces, f.target);
+    case 'fillet':
+    case 'chamfer':
+      return on(f.edges, f.target);
+    case 'thicken':
+    case 'draft':
+      return on(f.faces, f.target);
+    case 'thread':
+      return f.subject.kind === 'face' ? on([f.subject.face], f.target) : [];
+    case 'sweep':
+      return f.path.kind === 'edges' ? on(f.path.edges) : [];
+    case 'place':
+      return facesOfPlace(f);
+    default:
+      return [];
+  }
 }
 
 /** The name a dialog shows for its kind. Mirror is a pattern in the document, with a different spec. */

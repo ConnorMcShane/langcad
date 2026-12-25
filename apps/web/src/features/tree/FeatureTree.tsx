@@ -10,7 +10,7 @@ import type { Feature, Id } from '@cad/document';
 import { sketchMode } from '../../sketch-mode';
 import { modelling } from '../../modelling/runtime';
 import { bodyCatalog } from '../../viewport/body-catalog';
-import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureRows, owningFeature, type FeatureRow, type RowKind } from '../../modelling/feature-model';
+import { deleteWarning, dependencyNames, faceSelectionsOf, featureIcon, featureRows, owningFeature, type FeatureRow } from '../../modelling/feature-model';
 import type { TopologyKeys } from '../../model/selection';
 import { draftFromFeature } from '../../modelling/feature-forms';
 import { useWorkspace, workspaceStore } from '../../state/workspace-store';
@@ -24,12 +24,8 @@ import { offerListPick, openFeatureDialog, openPlaneDialog, pickKindOf } from '.
 import { pickImportFile } from '../../import/import-state';
 import { hiddenPlanes, planeVisibility } from '../../modelling/plane-visibility';
 import type { DialogKind } from '../../modelling/feature-forms';
+import { dialogOfKind } from '../dialogs/dialog-start';
 import type { OpResult } from '../../modelling/modelling-types';
-
-/** The dialog a feature kind opens, or null for kinds that have no dialog yet. */
-function dialogKindOf(kind: RowKind): DialogKind | null {
-  return kind === 'extrude' || kind === 'revolve' || kind === 'sweep' || kind === 'loft' || kind === 'helix' || kind === 'fillet' || kind === 'chamfer' || kind === 'shell' || kind === 'hole' || kind === 'pattern' || kind === 'mirror' || kind === 'boolean' || kind === 'split' || kind === 'thread' || kind === 'standardPart' || kind === 'place' || kind === 'cable' ? kind : null;
-}
 
 /**
  * The state a row shows as a chip. A built feature shows nothing: the state is still announced to screen readers.
@@ -130,7 +126,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
       openPlaneDialog({ mode: 'edit', featureId: feature.id });
       return;
     }
-    if (!dialogKindOf(feature.kind)) return;
+    if (!dialogOfKind(feature.kind)) return;
     const draft = draftFromFeature(feature);
     if (!draft) return;
     openFeatureDialog({ mode: 'edit', featureId: feature.id }, pickKindOf(feature.kind));
@@ -408,7 +404,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                   </div>
                   {isRenaming ? null : (
                     <div className="feature-row-actions">
-                      {(dialogKindOf(row.kind) || row.kind === 'sketch' || row.kind === 'referencePlane') && !locked ? (
+                      {(dialogOfKind(row.kind) || row.kind === 'sketch' || row.kind === 'referencePlane') && !locked ? (
                         <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
                           <Icon name="pencil" size={14} />
                         </ToolButton>
@@ -483,7 +479,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
           {query === '' && rollbackPosition === doc.features.length && doc.features.length > 0 ? rollbackBar(rollbackPosition) : null}
         </ul>
       )}
-      {menu ? <RowMenu menu={menu} onClose={() => setMenu(null)} dialogKindOf={dialogKindOf} edit={edit} setRename={setRenaming} toggle={toggleSuppressed} rollTo={(pos) => void setRollbackTo(pos)} askDelete={setConfirm} changePlane={changePlane} locked={locked} /> : null}
+      {menu ? <RowMenu menu={menu} onClose={() => setMenu(null)} dialogKindOf={dialogOfKind} edit={edit} setRename={setRenaming} toggle={toggleSuppressed} rollTo={(pos) => void setRollbackTo(pos)} askDelete={setConfirm} changePlane={changePlane} locked={locked} /> : null}
     </div>
   );
 }

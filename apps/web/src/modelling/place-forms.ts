@@ -35,10 +35,11 @@ export function defaultPlaceDraft(name: string): PlaceDraft {
   return { kind: 'place', name, moves: '', gap: '0 mm', turn: '0 deg', copy: false };
 }
 
-/** The faces a stored step was made with, to pick them again. */
-export function facesOfPlace(f: PlaceFeature): TopoRef[] {
-  const touch = f.touch?.on.kind === 'face' ? [f.touch.face, f.touch.on.face] : [];
-  const line = f.line?.axis.kind === 'cylinder' && f.line.to.kind === 'cylinder' ? [f.line.axis.face, f.line.to.face] : [];
+/** The faces a stored step was made with, to pick them again. A copy has the same names as its original, so each comes with its part. */
+export function facesOfPlace(f: PlaceFeature): { readonly ref: TopoRef; readonly body?: Id }[] {
+  const at = (ref: TopoRef, body?: Id) => ({ ref, ...(body !== undefined ? { body } : {}) });
+  const touch = f.touch?.on.kind === 'face' ? [at(f.touch.face, f.target), at(f.touch.on.face, f.touch.on.target)] : [];
+  const line = f.line?.axis.kind === 'cylinder' && f.line.to.kind === 'cylinder' ? [at(f.line.axis.face, f.target), at(f.line.to.face, f.line.target)] : [];
   return [...touch, ...line];
 }
 

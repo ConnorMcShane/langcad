@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 18:46
+Updated: 2026-12-25 19:15
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 19:15 | Every step was opened from the feature list and saved unchanged, in a set of designs. Fixed: a part placed on a copy moved to the original; moves, turns, scales, leaning and thicker faces, ribs and sheets had no way to their window; a thread from a program, or on a rod that is joined to a part, was refused |
 | 2026-12-25 18:46 | Fillets and chamfers that the assistant wrote by a rule can be edited from the feature list, and keep the rule. An edge in several pieces, such as a rim with a lug on it, can be picked piece by piece. Both were found while filming the promo video |
 | 2026-12-25 18:23 | Opening a large design: its last picture stands in the view until the part is built, sizes with a formula no longer show errors meanwhile, and a design larger than the view is brought into it |
 | 2026-12-25 18:07 | Large designs open a little faster: faces and edges that a step leaves alone are not measured again. Compared on 60 and more designs: no difference |
