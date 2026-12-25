@@ -78,6 +78,7 @@ class SyntaxFailure extends Error {
     message: string,
     readonly span: SourceSpan,
     readonly hint?: string,
+    readonly fix?: Fix,
   ) {
     super(message);
   }
@@ -85,6 +86,8 @@ class SyntaxFailure extends Error {
 
 const IDENT = /[A-Za-z_][A-Za-z0-9_]*/y;
 const LOOPS: ReadonlySet<string> = new Set(['for', 'while', 'if', 'else', 'def', 'function', 'let', 'const', 'var']);
+/** Words of other languages before a name. */
+const DECLARES: ReadonlySet<string> = new Set(['let', 'const', 'var']);
 const OPEN: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 
 class Parser {
@@ -102,8 +105,8 @@ class Parser {
     }
   }
 
-  private fail(code: string, message: string, start = this.i, end = Math.max(start + 1, this.i), hint?: string): never {
-    throw new SyntaxFailure(code, message, { start, end: Math.min(Math.max(end, start), this.s.length) }, hint);
+  private fail(code: string, message: string, start = this.i, end = Math.max(start + 1, this.i), hint?: string, fix?: Fix): never {
+    throw new SyntaxFailure(code, message, { start, end: Math.min(Math.max(end, start), this.s.length) }, hint, fix);
   }
 
   private shown(): string {
@@ -293,9 +296,45 @@ class Parser {
     const open = this.i;
     this.i++;
     const out = this.statements('}');
-    if (this.s[this.i] !== '}') this.fail('SYNTAX', "this '{' is never closed", open, open + 1, "Add a '}' on its own line.");
+    if (this.s[this.i] !== '}') {
+      const end = this.indentedEnd(open + 1, open);
+      const fix = end === undefined ? undefined : { edits: [{ span: { start: end, end }, text: `\n${this.indentAt(open)}}` }], says: "a '}' was added after the last indented line" };
+      this.fail('SYNTAX', "this '{' is never closed", open, open + 1, "Add a '}' on its own line.", fix);
+    }
     this.i++;
     return out;
+  }
+
+  /** The spaces that the line of `at` starts with. */
+  private indentAt(at: number): string {
+    return /^[ \t]*/.exec(this.s.slice(this.s.lastIndexOf('\n', at - 1) + 1))![0];
+  }
+
+  /** Where the lines end that follow `from` and are indented deeper than the line of `at`. Undefined when there are none. */
+  private indentedEnd(from: number, at: number): number | undefined {
+    const outer = this.indentAt(at).length;
+    if (this.s.slice(from).split('\n', 1)[0]!.replace(/(#|\/\/).*/, '').trim() !== '') return undefined;
+    let end: number | undefined;
+    for (let nl = this.s.indexOf('\n', from); nl >= 0; ) {
+      const next = this.s.indexOf('\n', nl + 1);
+      const line = this.s.slice(nl + 1, next < 0 ? this.s.length : next);
+      if (line.trim() !== '') {
+        if (/^[ \t]*/.exec(line)![0].length <= outer) break;
+        end = nl + 1 + line.trimEnd().length;
+      }
+      nl = next;
+    }
+    return end;
+  }
+
+  /** A sketch whose shapes are only indented below it, with or without a ':' at `at`. It can mean one thing. */
+  private missingBraces(start: number, at: number, colon: boolean): void {
+    const end = this.indentedEnd(at + (colon ? 1 : 0), start);
+    if (end === undefined) return;
+    this.fail('NO_BLOCK', 'the shapes of a sketch stand in { }', at, at + 1, "Write '{' at the end of this line, and '}' on its own line after the last shape.", {
+      edits: [{ span: { start: at, end: at + (colon ? 1 : 0) }, text: ' {' }, { span: { start: end, end }, text: `\n${this.indentAt(start)}}` }],
+      says: '{ } were put around the indented shapes of a sketch',
+    });
   }
 
   private statement(fullStart: number): Statement {
@@ -309,6 +348,8 @@ class Parser {
       this.skip(false);
       name = this.name();
       if (!name) this.fail('SYNTAX', `expected a parameter name but found ${this.shown()}`, this.i, this.i + 1, 'Write: param width = 40 mm');
+    } else if (first && DECLARES.has(first.name) && /^[ \t]+[A-Za-z_][A-Za-z0-9_]*\s*=/.test(this.s.slice(this.i))) {
+      this.fail('SYNTAX', `a step needs no '${first.name}'`, start, this.i, 'Write only: name = ...', { edits: [{ span: { start, end: this.i + /^[ \t]+/.exec(this.s.slice(this.i))![0].length }, text: '' }], says: `the word '${first.name}' was removed` });
     } else if (first && LOOPS.has(first.name) && /[ \t]/.test(this.s[this.i] ?? '') && !/^\s*=/.test(this.s.slice(this.i))) {
       this.fail('NO_LOOPS', `the language has no '${first.name}'`, start, this.i, 'To repeat a shape, write grid(...) or ring(...) in a sketch. To repeat a step, use linear_pattern, circular_pattern or mirror. Otherwise write each one out.');
     } else if (first) {
@@ -341,6 +382,16 @@ class Parser {
       this.skip(false);
     }
     const c = this.s[this.i];
+    const bare = kind === 'step' && value.t === 'call' && !value.block;
+    if (bare && value.path[0]!.name === 'sketch' && (c === ':' || c === '\n')) this.missingBraces(start, c === ':' ? this.i : end, c === ':');
+    if (bare && c === ':' && /^:\s*\{/.test(this.s.slice(this.i))) {
+      this.fail('SYNTAX', "no ':' stands before a '{'", this.i, this.i + 1, "Leave the ':' out: s = sketch(on: XY) { ... }", { edits: [{ span: { start: this.i, end: this.i + /^:\s*/.exec(this.s.slice(this.i))![0].length }, text: this.s[this.i - 1] === ' ' ? '' : ' ' }], says: "a ':' before '{' was removed" });
+    }
+    if (c === ',') {
+      const rest = this.s.slice(this.i + 1);
+      const text = /^\s*(\n|\}|$|#|\/\/)/.test(rest) ? '' : /^[ \t]*[A-Za-z_][A-Za-z0-9_]*\s*=[^=]/.test(rest) ? ';' : undefined;
+      this.fail('SYNTAX', "no ',' stands after a step", this.i, this.i + 1, 'Write one step per line, without a comma.', text === undefined ? undefined : { edits: [{ span: { start: this.i, end: this.i + 1 }, text }], says: 'a comma after a step was removed' });
+    }
     if (c !== undefined && c !== '\n' && c !== '}' && c !== ';') this.fail('SYNTAX', `unexpected ${this.shown()} after the end of this step`, this.i, this.i + 1, 'Write one step per line.');
     return { kind, ...(name ? { name } : {}), ...(title !== undefined ? { title } : {}), value, settings, span: { start, end }, fullStart };
   }
@@ -358,7 +409,7 @@ class Parser {
         full = st.span.end;
       } catch (err) {
         if (!(err instanceof SyntaxFailure)) throw err;
-        this.diags.push({ severity: 'error', code: err.code, message: err.message, span: err.span, ...(err.hint ? { hint: err.hint } : {}) });
+        this.diags.push({ severity: 'error', code: err.code, message: err.message, span: err.span, ...(err.hint ? { hint: err.hint } : {}), ...(err.fix ? { fix: err.fix } : {}) });
         this.recover(start);
         full = this.i;
       }

@@ -17,6 +17,14 @@ describe('the cleaning step', () => {
     ['a sketch inside an extrude', 'peg = extrude(sketch(on: plate.top) {\n  c = circle(center: (0, 0), diameter: 5 mm)\n}, distance: 3 mm, join: plate)', 'peg_sketch = sketch(on: plate.top) {\n  c = circle(center: (0, 0), diameter: 5 mm)\n}\npeg = extrude(peg_sketch, distance: 3 mm, join: plate)'],
     ['a hole on drawn circles', 's = sketch(on: plate.top) { c = circle(center: (0, 0), diameter: 5 mm) }\ndrill = hole(s, through: true)', 's = sketch(on: plate.top) { c = circle(center: (0, 0), diameter: 5 mm) }\ndrill = hole(s, through: true, diameter: 5 mm)'],
     ['a copy with a place of its own', 's = sketch(on: plate.top) { c = ring(circle(center: (0, 7), diameter: 2), center: (0, 0), diameter: 10, count: 4) }', 's = sketch(on: plate.top) { c = ring(circle(diameter: 2), center: (0, 0), diameter: 10, count: 4) }'],
+    ['a colon before the braces of a sketch', 's = sketch(on: XY): {\n  c = circle(center: (0, 0), diameter: 5)\n}', 's = sketch(on: XY) {\n  c = circle(center: (0, 0), diameter: 5)\n}'],
+    ['a colon and indented shapes', 's = sketch(on: XY):  # a pin\n  c = circle(center: (0, 0), diameter: 5)\n\n  d = circle(center: (9, 0), diameter: 5)\npin = extrude(s, distance: 9 mm, join: plate)', 's = sketch(on: XY) {  # a pin\n  c = circle(center: (0, 0), diameter: 5)\n\n  d = circle(center: (9, 0), diameter: 5)\n}\npin = extrude(s, distance: 9 mm, join: plate)'],
+    ['indented shapes without braces', 's = sketch(on: XY)\n  c = circle(center: (0, 0), diameter: 5)', 's = sketch(on: XY) {\n  c = circle(center: (0, 0), diameter: 5)\n}'],
+    ['a brace that is never closed', 's = sketch(on: XY) {\n  c = circle(center: (0, 0), diameter: 5)\npin = extrude(s, distance: 9 mm, join: plate)', 's = sketch(on: XY) {\n  c = circle(center: (0, 0), diameter: 5)\n}\npin = extrude(s, distance: 9 mm, join: plate)'],
+    ['a comma between shapes on one line', 's = sketch(on: XY) { c = circle(center: (0, 0), diameter: 5), d = circle(center: (9, 0), diameter: 5) }', 's = sketch(on: XY) { c = circle(center: (0, 0), diameter: 5); d = circle(center: (9, 0), diameter: 5) }'],
+    ['a comma at the end of a line', 's = sketch(on: XY) {\n  c = circle(center: (0, 0), diameter: 5),\n}', 's = sketch(on: XY) {\n  c = circle(center: (0, 0), diameter: 5)\n}'],
+    ['a word of another language before a name', 'let s = sketch(on: XY) { c = circle(center: (0, 0), diameter: 5) }', 's = sketch(on: XY) { c = circle(center: (0, 0), diameter: 5) }'],
+    ['a step written as a method', 'pin = base.extrude(distance: 9 mm)', 'pin = extrude(base, distance: 9 mm)'],
   ])('puts right: %s', (_what, wrong, right) => {
     expect(errors(PLATE + wrong)).not.toEqual([]);
     const t = tidyProgram(PLATE + wrong);
@@ -37,6 +45,9 @@ describe('the cleaning step', () => {
     ['a side that is not named', 'soft = fillet(edge(plate.top, plate.side(outline)), radius: 2 mm)'],
     ['another number in a name', 'plate_1 = extrude(base, distance: 2 mm)\nplate_2 = extrude(base, distance: 3 mm)\nsoft = fillet(edges(plate_3, parallel: Z), radius: 1 mm)'],
     ['circles of two sizes', 's = sketch(on: plate.top) {\n a = circle(center: (0, 0), diameter: 5)\n b = circle(center: (9, 0), diameter: 3)\n}\ndrill = hole(s, through: true)'],
+    ['shapes on the line of a colon', 's = sketch(on: XY): c = circle(center: (0, 0), diameter: 5)'],
+    ['a sketch with no shapes', 's = sketch(on: XY)\npin = extrude(s, distance: 9 mm)'],
+    ['a brace that is never closed, and nothing indented', 's = sketch(on: XY) {\nc = circle(center: (0, 0), diameter: 5)\npin = extrude(s, distance: 9 mm)'],
     ['an arc with a wrong center', 's = sketch(on: XZ) { o = path((0, 0), (10, 0), arc(to: (0, 9), center: (0, 2))) }'],
   ])('does not guess: %s', (_what, wrong) => {
     const t = tidyProgram(PLATE + wrong);

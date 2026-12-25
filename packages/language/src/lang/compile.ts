@@ -204,6 +204,13 @@ export class Compiler extends Steps {
     const spec = v.path.length === 1 ? OP_BY_NAME.get(op) : undefined;
     const isStep = spec && !['shape', 'constraint', 'select'].includes(spec.group);
     if (!isStep) {
+      const [subject, verb] = v.path;
+      const meant = verb && v.path.length === 2 ? OP_BY_NAME.get(verb.name) : undefined;
+      if (subject && verb && meant && !['shape', 'constraint', 'select'].includes(meant.group)) {
+        const open = this.source.indexOf('(', verb.span.end);
+        const fix = { edits: [{ span: { start: subject.span.start, end: open + 1 }, text: `${verb.name}(${this.source.slice(subject.span.start, subject.span.end)}${v.args.length > 0 ? ', ' : ''}` }], says: `${subject.name}.${verb.name}(...) was written as ${verb.name}(${subject.name}, ...)` };
+        this.fail('UNKNOWN_STEP', `there is no step called '${op}'`, subject.span, `What it works on goes inside the brackets: ${verb.name}(${subject.name}, ...).`, open < 0 || v.args.length === 0 ? undefined : fix);
+      }
       const other = OTHER_NAMES[op];
       const near = closest(op, OPS.filter((o) => !['shape', 'constraint', 'select'].includes(o.group)).map((o) => o.name));
       this.fail('UNKNOWN_STEP', spec ? `${op} belongs inside ${spec.group === 'select' ? 'another step' : 'a sketch block'}` : `there is no step called '${op}'`, v.path[0]!.span, spec?.group === 'select' ? `Write it where it is used, such as fillet(${spec.name}(${spec.name === 'edge' ? 'BODY.top, BODY.side(NAME)' : 'BODY, near: (x, y, z)'}), radius: 2 mm).` : other ? `Use ${other}.` : near && !spec ? `Did you mean ${near}?` : undefined);
