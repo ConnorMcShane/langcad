@@ -1,7 +1,7 @@
 // Mirror of features and of bodies, about an origin plane, a reference plane or a flat face.
 //
 // The mirror plane is the plane's frame: its origin is a point on the plane and its normal is the plane's normal. The
-// image of a point p is p - 2 ((p - O) . n) n (transforms.ts). A feature image is its sketch frame mirrored (the frame
+// image of a point p is p - 2 ((p - O) . n) n (transforms.ts). An extrude's image is its sketch frame mirrored (the frame
 // keeps its handedness, because the normal flips with the mirror), so a profile lands where its mirror image should.
 // A body image is the kernel's transform operation. Joined, an image is cut or fused into the body. Not joined, it is a
 // new body with the mirror's own id. Every face of an image carries the tag "#m", so its names do not collide with the
@@ -10,7 +10,7 @@
 import type { PatternFeature } from '../schema/types';
 import { planeFrame, fail, outputOf, type EvalContext, type Outcome, refuseUnsewn } from './features';
 import { bodyMissing } from './body-missing';
-import { bodyInstance, extrudeTool, instanceFailure, seedInstance, seedsOf, type Tool } from './patterns';
+import { bodyInstance, instanceFailure, seedInstance, seedsOf, toolOf, type Tool } from './patterns';
 import { matrix12, mirror, unit } from './transforms';
 import { trackShape } from '../provenance/provenance';
 import type { BodyState } from './types';
@@ -64,7 +64,7 @@ export async function evalMirror(f: PatternFeature, ctx: EvalContext): Promise<O
       if (seed.kind === 'hole') {
         throw fail('MIRROR_HOLE_NEW_BODY', `mirror "${f.name}" is not joined, so it would make a new body, and ${seed.name} is a hole. A hole only cuts a body: mirror it joined, or mirror the extrude it comes from.`);
       }
-      const next = await extrudeTool(f, seed.feature, tr, TAG, input.bounds, ctx);
+      const next = await toolOf(f, seed, tr, TAG, input.bounds, ctx);
       if (tool === undefined) {
         tool = next;
       } else {

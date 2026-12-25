@@ -1,8 +1,9 @@
 // Linear and circular patterns of features and of whole bodies.
 //
 // A pattern's instances are the pattern's own work: instance 1 is the original, already in the body, and instances 2..N
-// are made here. A feature instance is its sketch frame moved by the instance's transform (this file never moves a
-// solid), then cut or joined the way the feature cuts or joins. A body instance is the input body moved by the kernel's
+// are made here. A hole or extrude instance is its sketch frame moved by the instance's transform. The solid of any other
+// feature (a loft, a sweep, a revolve, a twisted extrude) is made once, and the kernel moves it. Each is then cut or
+// joined the way the feature cuts or joins. A body instance is the input body moved by the kernel's
 // transform operation and joined to the result so far.
 //
 // Every face an instance makes is named with its tag ("#2", ... for a pattern; "#m" for a mirror image), so a fillet on
@@ -11,14 +12,17 @@
 
 import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type OutSubshape, type ShapeToken } from '../contracts/kernel';
 import { ANGLE, DIMENSIONLESS, LENGTH } from '../expr';
-import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange, refuseUnsewn } from './features';
+import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange, refuseUnsewn, revolveSolid, type Solid } from './features';
+import { loftSolid } from './kinds/loft';
+import { sweepSolid } from './kinds/sweep';
+import { twistedRegions } from './kinds/twist';
 import { bodyMissing } from './body-missing';
 import { cutHoleSet, holeGeometryOf, type HoleGeometry, type HoleSetInput } from './holes';
 import { batchHoleCut } from './batch-holes';
 import { touches } from './touches';
 import { matrix12, moveFrame, rangeAfter, rotation, translation, type Transform } from './transforms';
 import { trackShape, type TrackedShape } from '../provenance/provenance';
-import type { ExtrudeFeature, PatternFeature } from '../schema/types';
+import type { BodyOperation, ExtrudeFeature, LoftFeature, PatternFeature, RevolveFeature, SweepFeature } from '../schema/types';
 import type { BodyState } from './types';
 
 /** The most instances one pattern may make. A larger count is a mistake, and the kernel time would be unbounded. */
@@ -26,7 +30,10 @@ export const MAX_PATTERN_COUNT = 500;
 const FULL_TURN = 2 * Math.PI;
 
 /** A feature the pattern or mirror repeats. */
-export type Seed = { readonly kind: 'hole'; readonly name: string; readonly geometry: HoleGeometry } | { readonly kind: 'extrude'; readonly name: string; readonly feature: ExtrudeFeature };
+export type Seed =
+  | { readonly kind: 'hole'; readonly name: string; readonly geometry: HoleGeometry }
+  | { readonly kind: 'extrude'; readonly name: string; readonly feature: ExtrudeFeature }
+  | { readonly kind: 'solid'; readonly name: string; readonly operation: BodyOperation; readonly make: () => Promise<Solid> };
 
 /** A solid made by one seed, moved to an instance and not yet joined to anything. */
 export interface Tool {
@@ -134,17 +141,37 @@ export function seedsOf(f: PatternFeature, ctx: EvalContext, allowNewBody = fals
     if (s.suppressed) continue;
     if (s.kind === 'hole') {
       out.push({ kind: 'hole', name: s.name, geometry: holeGeometryOf(s, ctx) });
-    } else if (s.kind === 'extrude') {
+    } else if (s.kind === 'extrude' || s.kind === 'revolve' || s.kind === 'loft' || (s.kind === 'sweep' && s.path.kind !== 'edges')) {
       if (s.operation === 'newBody' && !allowNewBody) {
         throw fail('PATTERN_NEW_BODY', `pattern "${f.name}" cannot repeat ${s.name}: it makes a new body. Make it join or cut the body, then repeat it.`);
       }
-      if (s.twist) throw fail('PATTERN_TWIST', `pattern "${f.name}" cannot repeat ${s.name}: its shape turns as it goes. Make it a body of its own, and repeat that body.`);
-      out.push({ kind: 'extrude', name: s.name, feature: s });
+      if (s.kind === 'extrude' && !s.twist) out.push({ kind: 'extrude', name: s.name, feature: s });
+      else out.push({ kind: 'solid', name: s.name, operation: s.operation, make: once(() => solidOfSeed(f, s, ctx)) });
     } else {
-      throw fail('PATTERN_SEED_UNSUPPORTED', `pattern "${f.name}" cannot repeat ${s.name}: only holes and extrudes can be repeated in this build`);
+      throw fail('PATTERN_SEED_UNSUPPORTED', `pattern "${f.name}" cannot repeat ${s.name}: only a hole, an extrude, a revolve, a loft, or a sweep along a drawn path can be repeated. To repeat anything else, repeat the whole body.`);
     }
   }
   return out;
+}
+
+/** The same solid for every instance: it is made when the first one asks for it. */
+function once(make: () => Promise<Solid>): () => Promise<Solid> {
+  let made: Promise<Solid> | undefined;
+  return () => (made ??= make());
+}
+
+/** The solid of a seed where it stands, as its own step made it, before that step combined it with the body. */
+async function solidOfSeed(f: PatternFeature, s: ExtrudeFeature | RevolveFeature | LoftFeature | SweepFeature, ctx: EvalContext): Promise<Solid> {
+  if (s.kind === 'revolve') return revolveSolid(s, ctx);
+  if (s.kind === 'loft') return loftSolid(s, ctx);
+  if (s.kind === 'sweep') return sweepSolid(s, ctx);
+  const sel = selectProfiles(s.profiles, ctx);
+  if (s.extent.kind === 'toFace' || s.extent.kind === 'toPlane') throw noFixedLength(f, s.name);
+  return twistedRegions(s, s.twist!, sel, extrudeRange(s, ctx.values, sel.frame, f.target === undefined ? undefined : ctx.bodyFor(f.target)?.bounds), ctx);
+}
+
+function noFixedLength(f: PatternFeature, seed: string): FeatureFailure {
+  return fail('PATTERN_SEED_EXTENT', `pattern "${f.name}" cannot repeat ${seed}: an extrude up to a face or a plane has no fixed length to copy to each instance. Repeat an extrude with a length, or make the copies by hand.`);
 }
 
 /** Labels the instance's faces: caps get the tag, so no two instances share a name. */
@@ -190,7 +217,16 @@ export async function bodyInstance(f: PatternFeature, input: BodyState, acc: Bod
 /** One seed instance, joined: the seed's sweep or hole moved by the transform, then cut or joined as the seed does. */
 export async function seedInstance(f: PatternFeature, seed: Seed, acc: BodyState, tr: Transform, tag: string, where: string, ctx: EvalContext): Promise<BodyState> {
   if (seed.kind === 'hole') return cutHoleSet(holeSetFor(f, seed, acc, tr, tag, where), ctx);
-  return extrudeInstance(f, seed.feature, acc, tr, tag, where, ctx);
+  const tool = await toolOf(f, seed, tr, tag, acc.bounds, ctx);
+  return combineInstance(f, seed.name, seed.kind === 'solid' ? seed.operation : seed.feature.operation, tool, acc, where, ctx);
+}
+
+/** The solid of one instance, moved to its place and not yet joined to anything. */
+export async function toolOf(f: PatternFeature, seed: Exclude<Seed, { readonly kind: 'hole' }>, tr: Transform, tag: string, bounds: BodyState['bounds'], ctx: EvalContext): Promise<Tool> {
+  if (seed.kind === 'extrude') return extrudeTool(f, seed.feature, tr, tag, bounds, ctx);
+  const made = await seed.make();
+  const moved = await ctx.kernel({ op: 'transform', matrix: matrix12(tr) }, [made.token]);
+  return { token: moved.shape, tracked: renamed(trackShape(f.id, moved, [made.tracked]), `${f.id}${tag}/`, f.id), bounds: moved.bounds, solids: moved.solids, volume: moved.volume };
 }
 
 /** The hole set of one instance of a hole seed: its frame and points moved by `tr`, its keys tagged, cut from `target`. */
@@ -217,9 +253,7 @@ export function holeSetFor(f: PatternFeature, seed: Seed & { readonly kind: 'hol
  */
 export async function extrudeTool(f: PatternFeature, seed: ExtrudeFeature, tr: Transform, tag: string, bounds: BodyState['bounds'], ctx: EvalContext): Promise<Tool> {
   const sel = selectProfiles(seed.profiles, ctx);
-  if (seed.extent.kind === 'toFace' || seed.extent.kind === 'toPlane') {
-    throw fail('PATTERN_SEED_EXTENT', `pattern "${f.name}" cannot repeat ${seed.name}: an extrude up to a face or a plane has no fixed length to copy to each instance. Repeat an extrude with a length, or make the copies by hand.`);
-  }
+  if (seed.extent.kind === 'toFace' || seed.extent.kind === 'toPlane') throw noFixedLength(f, seed.name);
   const seedRange = extrudeRange(seed, ctx.values, sel.frame, bounds);
   const range = rangeAfter(tr, seedRange.from, seedRange.to);
   const frame: PlaneFrame = moveFrame(sel.frame, tr);
@@ -240,11 +274,10 @@ export async function extrudeTool(f: PatternFeature, seed: ExtrudeFeature, tr: T
   return tool;
 }
 
-async function extrudeInstance(f: PatternFeature, seed: ExtrudeFeature, acc: BodyState, tr: Transform, tag: string, where: string, ctx: EvalContext): Promise<BodyState> {
-  const tool = await extrudeTool(f, seed, tr, tag, acc.bounds, ctx);
-  const kind = seed.operation === 'cut' ? 'cut' : seed.operation === 'intersect' ? 'intersect' : 'fuse';
+async function combineInstance(f: PatternFeature, name: string, operation: BodyOperation, tool: Tool, acc: BodyState, where: string, ctx: EvalContext): Promise<BodyState> {
+  const kind = operation === 'cut' ? 'cut' : operation === 'intersect' ? 'intersect' : 'fuse';
   const combined = await ctx.kernel({ op: 'boolean', kind }, [acc.token, tool.token]);
-  if (!touches(combined.history)) throw missing(f, where, `${seed.name} does not touch the body`);
+  if (!touches(combined.history)) throw missing(f, where, `${name} does not touch the body`);
   return {
     bodyId: acc.bodyId,
     token: combined.shape,

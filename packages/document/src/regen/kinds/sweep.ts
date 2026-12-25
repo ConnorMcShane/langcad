@@ -254,8 +254,13 @@ export function checkProfileOnStart(region: ProfileRegion, frame: PlaneFrame, st
 }
 
 export async function evalSweep(f: SweepFeature, ctx: EvalContext): Promise<Outcome> {
+  if (f.path.kind === 'edges') return evalEdgeSweep(f, ctx, selectProfiles(f.profiles, ctx));
+  return { state: { state: 'ok' }, out: await applyCreation(f, await sweepSolid(f, ctx), ctx) };
+}
+
+/** The solid of a sweep along sketch curves or a helix, not yet combined with a body. */
+export async function sweepSolid(f: SweepFeature, ctx: EvalContext): Promise<Solid> {
   const sel = selectProfiles(f.profiles, ctx);
-  if (f.path.kind === 'edges') return evalEdgeSweep(f, ctx, sel);
   const path = sweepPathOf(f, ctx);
   const owner = `sweep "${f.name}"`;
   const start: V3 = path.kind === 'chain' ? path.start : helixStart(path);
@@ -288,7 +293,7 @@ export async function evalSweep(f: SweepFeature, ctx: EvalContext): Promise<Outc
     throw err;
   }
   if (created === undefined) throw fail('NO_PROFILE', 'the profile has no regions');
-  return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx) };
+  return created;
 }
 
 /**

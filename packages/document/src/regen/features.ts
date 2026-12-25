@@ -1235,14 +1235,15 @@ export async function evalExtrude(f: ExtrudeFeature, ctx: EvalContext): Promise<
   return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx, sel.frame) };
 }
 
-export async function evalRevolve(f: RevolveFeature, ctx: EvalContext): Promise<Outcome> {
+/** The solid the revolve makes, not yet combined with a body. */
+export async function revolveSolid(f: RevolveFeature, ctx: EvalContext): Promise<Solid> {
   const sel = selectProfiles(f.profiles, ctx);
   if (f.axis.sketchId !== sel.sketchId) throw fail('AXIS_SKETCH', 'the revolve axis must be a line of the profile sketch');
   // The axis is the sketch line's, read by the one resolver that Rotate uses (regen/axis.ts), so both agree (P8-06).
   const axis = sketchLineAxis(f.axis, `Revolve "${f.name}"`, ctx);
   const angle = positive(f.angle, ANGLE, ctx.values, 'angle');
   if (angle > 2 * Math.PI + 1e-9) throw fail('BAD_ANGLE', 'the revolve angle cannot exceed a full turn', whole(f.angle.expr));
-  const created = await sweepRegions(f.id, sel.regions, ctx, (region) => ({
+  return sweepRegions(f.id, sel.regions, ctx, (region) => ({
     op: 'revolve',
     frame: sel.frame,
     region,
@@ -1250,7 +1251,10 @@ export async function evalRevolve(f: RevolveFeature, ctx: EvalContext): Promise<
     axisDir: axis.dir,
     angle,
   }));
-  return { state: { state: 'ok' }, out: await applyCreation(f, created, ctx) };
+}
+
+export async function evalRevolve(f: RevolveFeature, ctx: EvalContext): Promise<Outcome> {
+  return { state: { state: 'ok' }, out: await applyCreation(f, await revolveSolid(f, ctx), ctx) };
 }
 
 // ---------- reference planes ----------

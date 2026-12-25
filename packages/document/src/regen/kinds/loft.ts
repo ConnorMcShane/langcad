@@ -6,7 +6,7 @@ import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, ty
 import type { LoftFeature } from '../../schema/types';
 import { localToModel } from '../frames';
 import { trackedForRef } from '../axis';
-import { applyCreation, fail, resolveAll, selectProfiles, solidOf, type EvalContext, type Outcome } from '../features';
+import { applyCreation, fail, resolveAll, selectProfiles, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
 import { kernelWords } from './creation-errors';
 
 /** One section of a loft: its plane and its outer loop. */
@@ -51,16 +51,19 @@ export function apexOf(f: LoftFeature, ctx: EvalContext): V3 | undefined {
   return [...item.fingerprint.centroid] as V3;
 }
 
-export async function evalLoft(f: LoftFeature, ctx: EvalContext): Promise<Outcome> {
+/** The solid the loft makes, not yet combined with a body. */
+export async function loftSolid(f: LoftFeature, ctx: EvalContext): Promise<Solid> {
   const sections = sectionsOf(f, ctx);
   const apex = apexOf(f, ctx);
   const op: KernelOp = { op: 'loft', sections, ruled: f.ruled, ...(apex ? { apex } : {}) };
-  let result;
   try {
-    result = await ctx.kernel(op, []);
+    return solidOf(f.id, await ctx.kernel(op, []), []);
   } catch (err) {
     if (isKernelFailure(err)) throw kernelWords(err, f.name, 'The loft');
     throw err;
   }
-  return { state: { state: 'ok' }, out: await applyCreation(f, solidOf(f.id, result, []), ctx) };
+}
+
+export async function evalLoft(f: LoftFeature, ctx: EvalContext): Promise<Outcome> {
+  return { state: { state: 'ok' }, out: await applyCreation(f, await loftSolid(f, ctx), ctx) };
 }

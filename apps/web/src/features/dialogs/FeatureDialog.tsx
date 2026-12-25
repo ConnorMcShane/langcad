@@ -1320,7 +1320,7 @@ function offerFromList(
   if (draft.kind === 'pattern' || draft.kind === 'mirror') {
     if (item.kind === 'feature') {
       const f = doc.features.find((x) => x.id === item.id);
-      if (!f || !isRepeatable(f)) return { ok: false, message: `${item.name} is not a hole or an extrude, so it cannot be repeated. Pick a hole or an extrude.` };
+      if (!f || !isRepeatable(f)) return { ok: false, message: `${item.name} cannot be repeated. Pick a hole, an extrude, a revolve, a loft or a sweep.` };
       if (draft.seeds.includes(item.id)) return { ok: false, message: `${item.name} is already chosen.` };
       update({ seeds: [...draft.seeds, item.id] } as Partial<FeatureDraft>);
       return { ok: true, message: `${item.name} chosen.` };

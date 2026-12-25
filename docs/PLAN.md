@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 07:10
+Updated: 2026-12-25 07:18
 
 ## Decisions
 
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 07:18 | Round shapes can be blended: cones, funnels, vases, and twisted blades made from ellipses. A pattern and a mirror now also repeat a loft, a revolve, a sweep and a gear with slanted teeth, so a propeller needs one blade |
 | 2026-12-25 07:10 | A box can be hollowed when its corners are rounded no more than its walls are thick, such as 2 mm corners with 2 mm walls. Until now that failed with a vague error |
 | 2026-12-25 06:36 | The build warns when a hole leaves a wall of less than 0.8 mm, which prints badly and breaks. It found three fans in our own library whose opening came too near their screw holes: mended. Haiku's screw box, designed again with the warning for hinge pins, went from 85% to 100% |
 | 2026-12-25 06:11 | The build warns when no pin can go through a hinge, because something stands in the line between its two holes. Haiku's screw box had that fault and nothing said so. Its toy car, designed once more from nothing, scored 100% after 22% |

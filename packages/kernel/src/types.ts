@@ -44,7 +44,7 @@ export interface CircleLoop {
 
 /**
  * A full ellipse (P8-07). `rotation` turns the major axis in the profile plane (radians, from the frame's xDir). Its side
- * face is labelled `label`. Only an extrusion takes it; a sweep or a loft refuses it.
+ * face is labelled `label`. An extrusion and a loft take it; a sweep refuses it.
  */
 export interface EllipseLoop {
   kind: 'ellipse';

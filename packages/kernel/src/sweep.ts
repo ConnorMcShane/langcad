@@ -115,8 +115,8 @@ export function buildLoops(occt: OcctAdapter, s: Scope, profile: PlanarProfile):
   return [profile.outer, ...(profile.holes ?? [])].map((loop: ProfileLoop): BuiltLoop => {
     const edges: Handle[] = [];
     if (loop.kind === 'ellipse') {
-      // P8-07: only an extrusion takes an ellipse. A sweep or a loft built from one is refused by name.
-      throw invalid('sweep', 'A sweep or a loft cannot use an ellipse yet. Extrude the ellipse, or use a circle or a path.');
+      // P8-07: a sweep takes no ellipse, and is refused by name. A loft draws its own (loft.ts).
+      throw invalid('sweep', 'A sweep cannot use an ellipse yet. Extrude the ellipse, or use a circle or a path.');
     }
     if (loop.kind === 'circle') {
       edges.push(s.own(occt.circleEdge(f.to3(loop.center), f.n, loop.radius)));

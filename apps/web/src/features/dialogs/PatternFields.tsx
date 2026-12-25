@@ -56,7 +56,7 @@ export function RepeatFields(props: RepeatProps & { whole: boolean; onWhole: (v:
           </div>
           {rows.length === 0 ? (
             <p className="field-hint" data-testid="repeat-empty">
-              Only holes and extrudes can be repeated, and there are none yet. Make one first, or choose Whole part.
+              Only holes, extrudes, revolves, lofts and sweeps can be repeated, and there are none yet. Make one first, or choose Whole part.
             </p>
           ) : (
             <ul className="region-list" aria-label="Features to repeat" data-testid="repeat-list">
