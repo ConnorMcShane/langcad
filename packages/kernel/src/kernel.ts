@@ -120,6 +120,8 @@ export interface SweepResult {
 export interface BodyResult {
   body: Handle;
   history: HistoryMapping[];
+  /** Measured when the body was checked, so that nobody measures it again. */
+  volume?: number;
 }
 
 export interface KernelOptions {
@@ -363,17 +365,46 @@ export class Kernel {
 
   /**
    * A boolean of two bodies. `keep` false leaves the result owned by the scope (an intermediate of a larger operation).
-   * `unify` (a join of kept results only) merges the faces the join leaves in one plane.
+   * `unify` (a join of kept results only) merges the faces the join leaves in one plane. `apart` says that there is room between
+   * the boxes round the two bodies: joining them is putting them side by side.
    */
-  boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle, s: Scope, keep = true, unify = true): BodyResult {
-    const raw = this.#occt.boolean(op, a, b);
-    const body = this.#finishBody(raw, [a, b], op, s, 'boolean', keep);
+  boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle, s: Scope, keep = true, unify = true, apart = false): BodyResult {
+    const body = (op === 'fuse' && apart ? this.#sideBySide(a, b, s, keep) : null) ?? this.#finishBody(this.#occt.boolean(op, a, b), [a, b], op, s, 'boolean', keep);
     if (op !== 'fuse' || !unify || !keep) return body;
     // A join leaves the faces of the two bodies that lie in one plane as separate faces. Unify them (OCCT's
     // unifySameDomain, with its history), and compose the two histories so each original face maps to the merged one.
-    const unified = this.#finishBody(this.#occt.unifyWithHistory(body.body), [body.body], 'unify', s, 'unify');
+    const merged = this.#occt.unifyWithHistory(body.body);
+    // A merge leaves fewer faces or edges. With as many as before nothing was merged, and the join, which is checked, is the result.
+    if ((['face', 'edge'] as const).every((kind) => this.#occt.subShapeCount(merged.result, kind) === this.#occt.subShapeCount(body.body, kind))) {
+      s.own(merged.result);
+      return body;
+    }
+    const unified = this.#finishBody(merged, [body.body], 'unify', s, 'unify');
     s.drop(body.body);
-    return { body: unified.body, history: composeHistory(body.history, unified.history) };
+    return { ...unified, history: composeHistory(body.history, unified.history) };
+  }
+
+  /**
+   * Two bodies with room between them as one body. Both were checked when they were made and neither changes, so there is nothing to
+   * cut or to check. Null when a face or an edge of theirs is not found in the result.
+   */
+  #sideBySide(a: Handle, b: Handle, s: Scope, keep: boolean): BodyResult | null {
+    const solids = [a, b].flatMap((h) => this.#occt.subShapes(h, 'solid')).map((h) => s.own(h));
+    const body = s.own(this.#occt.compound(solids));
+    const history: HistoryMapping[] = [];
+    for (const kind of ['face', 'edge'] as const) {
+      let found = 0;
+      for (const [input, h] of [a, b].entries()) {
+        const at = this.#occt.indexedIn(body, h, kind);
+        for (const [index, to] of at.entries()) {
+          if (to < 0) return null;
+          found++;
+          history.push({ relation: 'same', from: { input, kind, index }, to: [{ kind, index: to }] });
+        }
+      }
+      if (found !== this.#occt.subShapeCount(body, kind)) return null;
+    }
+    return { body: keep ? s.keep(body) : body, history };
   }
 
   fillet(solid: Handle, edgePositions: readonly number[], radius: number, s: Scope): BodyResult {
@@ -586,9 +617,9 @@ export class Kernel {
   // ---- measurement and description ----------------------------------------------------------
 
   /** The number of solids in the body, and its volume (mm^3). A boolean result with two solids is two loose bodies. */
-  measure(body: Handle, s: Scope): { solids: number; volume: number } {
+  measure(body: Handle, s: Scope, volume = this.#occt.volume(body)): { solids: number; volume: number } {
     void s;
-    return { solids: this.#occt.subShapeCount(body, 'solid'), volume: this.#occt.volume(body) };
+    return { solids: this.#occt.subShapeCount(body, 'solid'), volume };
   }
 
   /** Exact geometry of one sub-shape, by its index in the body's list of that kind (the same index describe reports). */
@@ -862,7 +893,8 @@ export class Kernel {
         message: `${operation} left no faces: the result is empty`,
       });
     }
-    assertHasVolume(this.#occt.volume(unwrapped.body), feature, EMPTY_RESULT_REASON[operation], `${operation} left a solid with no volume`);
+    const volume = this.#occt.volume(unwrapped.body);
+    assertHasVolume(volume, feature, EMPTY_RESULT_REASON[operation], `${operation} left a solid with no volume`);
     if (!this.#occt.isValid(unwrapped.body)) {
       throw new KernelError({ reason: 'INVALID_RESULT', feature, message: `${operation} produced a shape that fails validity` });
     }
@@ -881,7 +913,7 @@ export class Kernel {
         message: `${unaccounted.length} input sub-shape(s) have no history relation after ${operation}`,
       });
     }
-    return { body: keep ? s.keep(unwrapped.body) : unwrapped.body, history: mappings };
+    return { body: keep ? s.keep(unwrapped.body) : unwrapped.body, history: mappings, volume };
   }
 
   /**

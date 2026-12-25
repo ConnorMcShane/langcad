@@ -28,7 +28,15 @@ interface TokenRecord {
   planar?: PlanarProfile;
   /** For paths: the edge labels and positions, from `path`. */
   path?: PathRecord;
+  /** The box round a body, once it was measured. */
+  bounds?: Box;
 }
+type Box = NonNullable<KernelResult['bounds']>;
+
+/** Bodies whose boxes are this far apart (mm) do not touch. */
+const APART = 0.01;
+const areApart = (a: Box | undefined, b: Box | undefined): boolean =>
+  a !== undefined && b !== undefined && [0, 1, 2].some((k) => a.min[k]! - b.max[k]! > APART || b.min[k]! - a.max[k]! > APART);
 
 let sessionCounter = 0;
 
@@ -185,7 +193,8 @@ export class KernelSession implements GeometryKernel {
       case 'intersect': {
         need(2);
         const unify = op.op === 'fuse' ? op.unify !== false : true;
-        return this.#finishBody([handles[0]!, handles[1]!], (s) => this.#kernel.boolean(op.op, handles[0]!, handles[1]!, s, true, unify));
+        const apart = areApart(this.#tokens.get(inputs[0]!)?.bounds, this.#tokens.get(inputs[1]!)?.bounds);
+        return this.#finishBody([handles[0]!, handles[1]!], (s) => this.#kernel.boolean(op.op, handles[0]!, handles[1]!, s, true, unify, apart));
       }
       case 'fillet': {
         need(1);
@@ -532,7 +541,7 @@ export class KernelSession implements GeometryKernel {
     const out = this.#kernel.scoped(make);
     const token = this.#issue({ handle: out.body });
     try {
-      return this.#result(token, out.body, out.history);
+      return this.#result(token, out.body, out.history, [], out.volume);
     } catch (e) {
       this.#tokens.delete(token);
       this.#kernel.release(out.body);
@@ -586,10 +595,12 @@ export class KernelSession implements GeometryKernel {
   }
 
   /** Describe the body once and assemble the contract result, bounds included (ADR-006). */
-  #result(token: ShapeToken, body: Handle, history: HistoryMapping[], origins: { face: number; origin: string }[] = []): KernelResult {
+  #result(token: ShapeToken, body: Handle, history: HistoryMapping[], origins: { face: number; origin: string }[] = [], known?: number): KernelResult {
     const d = this.#kernel.scoped((s) => this.#kernel.describe(body, s));
     const bounds = this.#kernel.scoped((s) => this.#kernel.bounds(body, s));
-    const { solids, volume } = this.#kernel.scoped((s) => this.#kernel.measure(body, s));
+    const { solids, volume } = this.#kernel.scoped((s) => this.#kernel.measure(body, s, known));
+    const record = this.#tokens.get(token);
+    if (record) record.bounds = bounds;
     const faces: OutSubshape[] = d.faces.map((f) => {
       const o = origins.find((x) => x.face === f.index);
       return o ? { ...f, origin: o.origin } : f;
