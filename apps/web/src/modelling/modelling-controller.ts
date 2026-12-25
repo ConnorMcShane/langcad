@@ -62,6 +62,7 @@ import {
   type Id,
   IMPORT_PLANE,
   type ImportSource,
+  indexOfShownKey,
   isKernelFailure,
   MAX_EXPORT_BLOB_BYTES,
   type ModelDocument,
@@ -88,7 +89,10 @@ import {
   sketchOnFace,
   type StoreEvent,
   type TessellationQuality,
+  resolveRef,
+  shownKeyOf,
   topoRefTo,
+  type TopoRef,
 } from '@cad/document';
 import { looksIn } from '@cad/engine/looks';
 import { jointsOf, type Mechanism, NOTHING_MOVES } from '@cad/engine/moving';
@@ -211,6 +215,12 @@ export function createModellingController(options: ModellingOptions): ModellingC
       waiters = [];
       for (const resolve of ready) resolve();
     }
+  };
+
+  /** A rule belongs to the body it looks at; a name belongs to the step that made the face or edge. */
+  const refIn = (bodyId: Id, state: BodyState, kind: 'face' | 'edge', index: number): TopoRef | undefined => {
+    const ref = topoRefTo(state.tracked, kind, index);
+    return ref?.query ? { ...ref, featureId: bodyId } : ref;
   };
 
   const publishBodies = () => {
@@ -812,7 +822,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
 
     topoRef(bodyId, kind, index) {
       const state = wanted.get(bodyId);
-      return state ? topoRefTo(state.tracked, kind, index) : undefined;
+      return state ? refIn(bodyId, state, kind, index) : undefined;
     },
 
     sketchOnFace(bodyId, faceIndex) {
@@ -905,25 +915,30 @@ export function createModellingController(options: ModellingOptions): ModellingC
 
     inputTopoRef(bodyId, kind, key) {
       const state = inputBodies?.get(bodyId);
-      const index = state?.tracked.items.find((i) => i.kind === kind && i.key === key)?.index;
-      return state && index !== undefined ? topoRefTo(state.tracked, kind, index) : undefined;
+      const index = state && indexOfShownKey(state.tracked, kind, key);
+      return state && index !== undefined ? refIn(bodyId, state, kind, index) : undefined;
     },
 
     inputEdgeRef(bodyId, index) {
       const state = inputBodies?.get(bodyId);
-      return state ? topoRefTo(state.tracked, 'edge', index) : undefined;
+      return state ? refIn(bodyId, state, 'edge', index) : undefined;
     },
 
-    inputPicksFor(kind, refs) {
+    inputPicksFor(kind, refs, target) {
       const out: TopoPick[] = [];
       if (!inputBodies) return out;
       for (const ref of refs) {
         for (const [bodyId, state] of inputBodies) {
-          const item = state.tracked.items.find((i) => i.kind === kind && i.key === ref.key);
-          if (item) {
-            out.push({ kind, bodyId, index: item.index, key: item.key });
-            break;
+          if (target !== undefined && bodyId !== target) continue;
+          // A rule (every edge of a face) names no edge itself. It is answered as a build answers it.
+          const named = ref.query?.kind === 'select' ? undefined : state.tracked.items.find((i) => i.kind === kind && i.key === ref.key)?.index;
+          const found = named !== undefined ? [named] : ref.query?.kind === 'select' || target !== undefined ? resolveRef(ref, state.tracked) : undefined;
+          const indexes = Array.isArray(found) ? found : found?.state === 'resolved' ? found.targets : [];
+          for (const index of indexes) {
+            const key = shownKeyOf(state.tracked, kind, index);
+            if (key !== undefined && !out.some((p) => p.bodyId === bodyId && p.index === index)) out.push({ kind, bodyId, index, key });
           }
+          if (indexes.length > 0) break;
         }
       }
       return out;

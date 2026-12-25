@@ -284,7 +284,7 @@ export interface ModellingController {
   /** A topology reference for a pick of the input body, by its key. Undefined when the key is not in the input. */
   inputTopoRef(bodyId: Id, kind: 'face' | 'edge', key: string): TopoRef | undefined;
   /** The picks in the input body that match stored references (used to show a feature's edges when it is edited). */
-  inputPicksFor(kind: 'face' | 'edge', refs: readonly TopoRef[]): TopoPick[];
+  inputPicksFor(kind: 'face' | 'edge', refs: readonly TopoRef[], target?: Id): TopoPick[];
   /** The topology reference of an edge of an input body, by its index in that body (P7-06: a sweep's path edges). */
   inputEdgeRef(bodyId: Id, index: number): TopoRef | undefined;
   settled(): Promise<void>;

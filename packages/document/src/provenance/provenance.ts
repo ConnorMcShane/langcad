@@ -366,5 +366,10 @@ export function countRelations(history: readonly HistoryMapping[]): Record<strin
 export function topoRefTo(shape: TrackedShape, kind: 'face' | 'edge', index: number): TopoRef | undefined {
   const item = shape.items.find((i) => i.kind === kind && i.index === index);
   if (!item) return undefined;
-  return { featureId: item.createdBy, type: kind, key: item.key, fingerprint: item.fingerprint, cardinality: 'one' };
+  const ref: TopoRef = { featureId: item.createdBy, type: kind, key: item.key, fingerprint: item.fingerprint, cardinality: 'one' };
+  // A rim that something stands on is several edges between the same two faces, so the name alone does not say which. The place does.
+  const faces = kind === 'edge' && shape.items.some((i) => i !== item && i.kind === kind && i.key === item.key) ? facesOfEdgeKey(item.key) : undefined;
+  if (!faces) return ref;
+  const [x, y, z] = item.fingerprint.centroid.map((v) => Math.round(v * 1000) / 1000 + 0);
+  return { ...ref, cardinality: 'many', query: { kind: 'select', on: [faces[0]], near: [x!, y!, z!] } };
 }

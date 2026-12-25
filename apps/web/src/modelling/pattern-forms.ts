@@ -130,7 +130,7 @@ function axisRefOf(choice: AxisChoice, ctx: BuildContext, errors: FieldErrors): 
       errors.axis = 'The edge is no longer on the model. Pick it again.';
       return undefined;
     }
-    return { kind: 'edge', edge: ref };
+    return { kind: 'edge', edge: { ...ref, cardinality: 'one' } };
   }
   if (p.shape !== 'cylinder' && p.shape !== 'cone') {
     errors.axis = 'That face is flat, so it gives no axis. Pick a round face, or a straight edge.';

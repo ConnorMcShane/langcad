@@ -14,6 +14,7 @@ import { withFaceDefaults } from './face-extrude';
 import {
   type BuildContext,
   type EdgeDraft,
+  type StoredRef,
   envFromValues,
   type ExtrudeDraft,
   type FeatureDraft,
@@ -256,11 +257,13 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     extent: extentPickTop,
   };
 
+  const [stored, setStored] = useState<readonly StoredRef[]>([]);
   const ctx: BuildContext = {
     doc,
     featureId: session.featureId,
     env,
     refOf: (p, kind) => modelling.inputTopoRef(p.bodyId, kind, p.key),
+    stored,
   };
   // Two parts are shown together as soon as a pair of faces says how.
   const fit = draft.kind === 'place' ? fitOf(draft, picks, ctx.refOf) : null;
@@ -289,7 +292,9 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
       }
       const refs = original && 'openFaces' in original ? original.openFaces : original && 'edges' in original ? original.edges : original && (original.kind === 'thicken' || original.kind === 'draft') ? original.faces : original?.kind === 'sweep' && original.path.kind === 'edges' ? original.path.edges : original?.kind === 'place' ? facesOfPlace(original) : [];
       setInputIds(modelling.inputBodyIds());
-      workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs));
+      const target = original && (original.kind === 'fillet' || original.kind === 'chamfer' || original.kind === 'shell' || original.kind === 'thicken' || original.kind === 'draft') ? original.target : undefined;
+      setStored(refs.map((ref) => ({ ref, picks: modelling.inputPicksFor(pick, [ref], target) })));
+      workspaceStore.getState().setDialogPicks(modelling.inputPicksFor(pick, refs, target));
       restoreStoredPicks(original, slots.setSlotPicks, setAxisKind);
       // Loading the input switches the view to it. A repeat dialog keeps the view it opens on (see resultView above).
       if (repeatKind) {
@@ -642,6 +647,9 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         {draft.kind === 'fillet' || draft.kind === 'chamfer' ? (
           <>
             <PickList title="Edges" kind="edge" picks={picks} error={attempted ? errors.edges : undefined} doc={doc} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} />
+            {stored.some((s) => s.ref.query && s.picks.length > 1 && s.picks.every((p) => picks.some((q) => q.bodyId === p.bodyId && q.key === p.key))) ? (
+              <p className="field-note" data-testid="edges-by-rule">The program chooses these edges by a rule. Click an edge to choose them one by one instead.</p>
+            ) : null}
             <ScalarField
               label={draft.kind === 'fillet' ? 'Radius' : 'Distance'}
               testId="field-size"

@@ -36,7 +36,7 @@ export { plainReason, GENERAL_KERNEL_WORDS } from './regen/kernel-words';
 export { helixPoints, helixStartDirection, type HelixCurve, type HelixSpec } from './regen/kinds/helix';
 
 export { resolveRef, trackShape, topoRefTo, DEFAULT_RESOLVE_OPTIONS, type ResolveResult, type ResolveOptions, type TrackedShape } from './provenance/provenance';
-export { displayKeysOf, BodyRevisions, type BodyDisplayKeys } from './display/keys';
+export { indexOfShownKey, shownKeyOf, displayKeysOf, BodyRevisions, type BodyDisplayKeys } from './display/keys';
 export { blockWithHolePart, setSampleParameter, SAMPLE_PARAMETERS } from './samples/block-part';
 
 export type * from './contracts/kernel';

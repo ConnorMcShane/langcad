@@ -129,6 +129,24 @@ export interface BuildContext {
   readonly env: Env;
   /** Returns the reference for a picked edge or face, or undefined when the body no longer has it. */
   readonly refOf: (pick: Pick, kind: 'face' | 'edge') => TopoRef | undefined;
+  /** The references the edited feature has, each with what it stands for on the model now. */
+  readonly stored?: readonly StoredRef[];
+}
+
+export interface StoredRef {
+  readonly ref: TopoRef;
+  readonly picks: readonly Pick[];
+}
+
+/**
+ * The references for what is picked, or undefined when one is no longer on the model. A stored reference stays as it was written while
+ * all that it stands for is still picked: "every edge of the top" must not become a list of edges because only the size was changed.
+ */
+export function refsOfPicks(picks: readonly Pick[], kind: 'face' | 'edge', ctx: BuildContext): TopoRef[] | undefined {
+  const same = (a: Pick, b: Pick): boolean => a.bodyId === b.bodyId && a.key === b.key;
+  const kept = (ctx.stored ?? []).filter((s) => s.picks.length > 0 && s.picks.every((p) => picks.some((q) => same(p, q))));
+  const others = picks.filter((p) => !kept.some((s) => s.picks.some((q) => same(p, q)))).map((p) => ctx.refOf(p, kind));
+  return others.includes(undefined) ? undefined : [...kept.map((s) => s.ref), ...(others as TopoRef[])];
 }
 
 /** Parameter values by name, for the expression checks. Parameters without a value (their expression is broken) are left out. */
@@ -351,9 +369,9 @@ export function buildEdgeOp(d: EdgeDraft, picks: readonly Pick[], ctx: BuildCont
   if (!size.ok) errors.size = size.message;
   let refs: TopoRef[] = [];
   if (picks.length > 0 && !errors.edges) {
-    const resolved = picks.map((p) => ctx.refOf(p, 'edge'));
-    if (resolved.some((r) => r === undefined)) errors.edges = 'One of the edges is no longer on the model. Pick it again.';
-    else refs = resolved as TopoRef[];
+    const resolved = refsOfPicks(picks, 'edge', ctx);
+    if (!resolved) errors.edges = 'One of the edges is no longer on the model. Pick it again.';
+    else refs = resolved;
   }
   if (Object.keys(errors).length > 0 || target === undefined || !size.ok) return fail(errors);
   const common = { id: ctx.featureId, name: d.name.trim(), suppressed: false, target, edges: refs };
@@ -370,9 +388,9 @@ export function buildShell(d: ShellDraft, picks: readonly Pick[], ctx: BuildCont
   if (!t.ok) errors.thickness = t.message;
   let refs: TopoRef[] = [];
   if (picks.length > 0 && !errors.faces) {
-    const resolved = picks.map((p) => ctx.refOf(p, 'face'));
-    if (resolved.some((r) => r === undefined)) errors.faces = 'One of the faces is no longer on the model. Pick it again.';
-    else refs = resolved as TopoRef[];
+    const resolved = refsOfPicks(picks, 'face', ctx);
+    if (!resolved) errors.faces = 'One of the faces is no longer on the model. Pick it again.';
+    else refs = resolved;
   }
   if (Object.keys(errors).length > 0 || target === undefined || !t.ok) return fail(errors);
   return {

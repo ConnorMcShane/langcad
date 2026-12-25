@@ -83,6 +83,23 @@ export function displayKeysOf(body: BodyState, tess: TessellatedBody, revision: 
   return { bodyId: body.bodyId, revision, faces, edges, vertices, duplicates, unkeyed };
 }
 
+/** The sub-shape that the view shows under a key, which is numbered when several have the same name. */
+export function indexOfShownKey(shape: TrackedShape, kind: 'face' | 'edge', shown: string): number | undefined {
+  const named = (key: string): number[] => shape.items.filter((i) => i.kind === kind && i.key === key).map((i) => i.index).sort((a, b) => a - b);
+  const exact = named(shown);
+  if (exact.length > 0) return exact[0];
+  const m = /^(.*)#(\d+)$/.exec(shown);
+  return m ? named(m[1]!)[Number(m[2]) - 1] : undefined;
+}
+
+/** The key under which the view shows a sub-shape. */
+export function shownKeyOf(shape: TrackedShape, kind: 'face' | 'edge', index: number): string | undefined {
+  const item = shape.items.find((i) => i.kind === kind && i.index === index);
+  if (!item) return undefined;
+  const n = shape.items.filter((i) => i.kind === kind && i.key === item.key && i.index < index).length + 1;
+  return n === 1 ? item.key : `${item.key}#${n}`;
+}
+
 /** Tracked keys of one kind, by sub-shape index. */
 function trackedKeys(shape: TrackedShape, kind: 'face' | 'edge'): Map<number, string> {
   const out = new Map<number, string>();

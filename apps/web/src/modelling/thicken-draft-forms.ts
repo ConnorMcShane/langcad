@@ -7,7 +7,7 @@
 
 import type { AxisRef, DraftFeature, PlaneRef, ThickenFeature, TopoRef } from '@cad/document';
 import { ANGLE } from '@cad/document';
-import { bodyOfPicks, checkScalar, fail, nameCheck, positiveLength, type BuildContext, type BuildResult, type FieldErrors, type Pick } from './feature-forms';
+import { bodyOfPicks, checkScalar, fail, nameCheck, positiveLength, refsOfPicks, type BuildContext, type BuildResult, type FieldErrors, type Pick } from './feature-forms';
 import type { TransformAxis } from './transform-forms';
 
 export type ThickenDirection = 'outward' | 'inward';
@@ -66,12 +66,9 @@ export function draftFromTilt(f: DraftFeature): TiltDraft {
  */
 function faceRefsOf(picks: readonly Pick[], ctx: BuildContext, errors: FieldErrors): TopoRef[] | undefined {
   if (picks.length === 0 || errors.faces) return undefined;
-  const resolved = picks.map((p) => ctx.refOf(p, 'face'));
-  if (resolved.some((r) => r === undefined)) {
-    errors.faces = 'One of the faces is no longer on the model. Pick it again.';
-    return undefined;
-  }
-  return resolved as TopoRef[];
+  const resolved = refsOfPicks(picks, 'face', ctx);
+  if (!resolved) errors.faces = 'One of the faces is no longer on the model. Pick it again.';
+  return resolved;
 }
 
 /** Builds the thicken step: the picked faces of one body, a thickness above zero, outward or inward. */
