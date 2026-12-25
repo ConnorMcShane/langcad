@@ -156,9 +156,12 @@ export class CadWorkbench {
   private left = 0;
   /** The last program was the good one again: nothing was built, and nothing was refused either. */
   private repeated = false;
+  /** The program that the task began with: what was in it already is not the model's to explain. */
+  private readonly first: string;
+  private asked = false;
 
   constructor(private readonly options: WorkbenchOptions) {
-    this.source = options.source();
+    this.source = this.first = options.source();
   }
 
   /** Without `images`, the tool that only shows pictures is left out: a model that cannot see would still call it. */
@@ -192,6 +195,18 @@ export class CadWorkbench {
     if (!this.changed || this.built === null) return null;
     if (this.built.report.ok) return this.left === 0 ? null : `${this.left === 1 ? 'One edit' : `${this.left} edits`} of your last change did not fit and ${this.left === 1 ? 'was' : 'were'} not made. Make ${this.left === 1 ? 'it' : 'them'} again with edit_model. If that is not needed, answer without it, and do not say that it was made.`;
     return `The part is not finished. Your last build has errors, so nothing was given to the user. Correct them with edit_model, and change only the lines that need it.\n\n${formatReport(this.source, this.built.report)}`;
+  }
+
+  /**
+   * What to ask a model that wants to finish on a good build with something plainly left out: a motor of its own that turns nothing.
+   * The report says so too, but is not always read. It is asked once in a task, because a mount for a motor is a fair thing to want.
+   */
+  askOnce(): string | null {
+    if (this.asked || this.stop !== null || !this.changed || !this.built?.report.ok) return null;
+    const idle = this.built.report.shafts.filter((x) => x.body === undefined && !new RegExp(`^\\s*${x.motor}\\s*=`, 'm').test(this.first)).map((x) => x.motor);
+    if (idle.length === 0) return null;
+    this.asked = true;
+    return `Before you finish: ${idle.join(' and ')} ${idle.length === 1 ? 'turns' : 'turn'} nothing. If the request is for something that turns, that part is still missing: draw it now with edit_model, and join it with hinge(part, on: ${idle[0]}, ...). A person who says that they will print or make the rest wants those parts drawn. If the request is only for what holds the motor, give your answer again.`;
   }
 
   /** Why the task must end now, or null. The model has been told so in its last answer. */

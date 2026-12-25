@@ -1,0 +1,263 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-05-18-03-claude-haiku-5-5",
+ "startedAt": "2026-12-25T05:18:03.404Z",
+ "finishedAt": "2026-12-25T05:19:30.429Z",
+ "note": "Asked once about a motor that turns nothing",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.17",
+  "guide": "1f239d64e8c4",
+  "app": "0.1.0",
+  "commit": "e0fe180",
+  "dirty": true
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "everyday": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "ms": 85548,
+  "usage": {
+   "input": 180743,
+   "cached": 132877,
+   "output": 16952
+  },
+  "failures": {},
+  "errors": {
+   "MISSING_SETTING": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "everyday-5-turntable",
+   "title": "A turntable with a motor",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "c3e296ab68f2",
+   "prompt": "make me a small turntable for taking photos of things, about 120 mm across, turned by a NEMA 17 motor that sits inside the base and is held by its screws. put the motor and the screws in the model too, I will 3D print the rest",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "parts",
+     "group": "valid",
+     "label": "At least 2 parts to make, each one closed solid",
+     "weight": 2,
+     "expected": "2 or more, 1 solid each",
+     "pass": true,
+     "actual": "2 parts"
+    },
+    {
+     "id": "motor",
+     "group": "structure",
+     "label": "It has a NEMA 17 motor",
+     "weight": 3,
+     "expected": "one NEMA17",
+     "pass": true,
+     "actual": "NEMA17"
+    },
+    {
+     "id": "screws",
+     "group": "structure",
+     "label": "Four M3 screws hold the motor",
+     "weight": 2,
+     "expected": "one in each of its holes",
+     "pass": true,
+     "actual": "4 of 4"
+    },
+    {
+     "id": "table",
+     "group": "size",
+     "label": "The table is about 120 mm across, and nothing stands out of it",
+     "weight": 2,
+     "expected": "110 to 130 mm, the highest thing there is",
+     "pass": true,
+     "actual": "120 x 120 mm"
+    },
+    {
+     "id": "turns",
+     "group": "structure",
+     "label": "The motor turns the table, all the way round",
+     "weight": 4,
+     "expected": "360 degrees or more, about the shaft",
+     "pass": true,
+     "actual": "yes"
+    },
+    {
+     "id": "inside",
+     "group": "structure",
+     "label": "The motor is inside the base",
+     "weight": 2,
+     "expected": "not below it, and not beside it",
+     "pass": true,
+     "actual": "inside"
+    },
+    {
+     "id": "clear",
+     "group": "shape",
+     "label": "No part runs into another, as drawn and on its way",
+     "weight": 4,
+     "expected": "no collision",
+     "pass": true,
+     "actual": "free"
+    },
+    {
+     "id": "order",
+     "group": "shape",
+     "label": "It can be put together, one part after the other",
+     "weight": 3,
+     "expected": "a straight way in for each part",
+     "pass": true,
+     "actual": "base, then bolts, then platter, then drive"
+    }
+   ],
+   "overlap": 0.1928665785997358,
+   "program": "model(\"Photo turntable\")\n\nparam base_d = 120 mm\nparam wall = 4 mm\nparam floor_t = 3 mm\nparam motor_len = 40 mm\nparam flange_z = floor_t + motor_len\nparam plate_t = 4 mm\nparam plate_top = flange_z + plate_t\nparam head_h = 3 mm\nparam hole_depth = 4.5 mm\nparam screw_sp = 31 mm\nparam q = screw_sp / 2\nparam gap = 0.5 mm\nparam platter_bottom = plate_top + gap\nparam platter_t = 6 mm\nparam hub_d = 12 mm\nparam shaft_len = 24 mm\nparam hub_top = flange_z + shaft_len\nparam hub_h = hub_top - platter_bottom\n\nbase_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: plate_top)\n\ncavity_plane = plane(XY, offset: 0 mm)\ncavity_sketch = sketch(on: cavity_plane) {\n  inner = circle(center: (0, 0), diameter: base_d - 2 * wall)\n}\ncavity = extrude(cavity_sketch, distance: flange_z, cut: base)\n\nshaft_holes = sketch(on: base.top) {\n  pilot = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nshaft_hole_cut = extrude(shaft_holes, distance: plate_t, cut: base)\n\nhead_sketch = sketch(on: base.top) {\n  heads = grid(circle(diameter: 6 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nhead_recess = extrude(head_sketch, distance: head_h, cut: base)\n\ndrive = motor(\"NEMA17\", at: (0, 0, flange_z))\n\nbolts = screw(\"M3\", length: plate_t - head_h + hole_depth, at: [(q, q, plate_top - head_h), (-q, q, plate_top - head_h), (-q, -q, plate_top - head_h), (q, -q, plate_top - head_h)])\n\nplatter_plane = plane(XY, offset: platter_bottom)\nplatter_sketch = sketch(on: platter_plane) {\n  disc = circle(center: (0, 0), diameter: base_d)\n}\nplatter = extrude(platter_sketch, distance: platter_t)\n\nhub_sketch = sketch(on: platter_plane) {\n  hub = circle(center: (0, 0), diameter: hub_d)\n}\nhub = extrude(hub_sketch, distance: hub_h, join: platter)\n\nplatter_turn = hinge(platter, on: drive, axis: Z, at: (0, 0, flange_z), from: 0 deg, to: 360 deg)\n\nbore_sketch = sketch(on: hub.top) {\n  bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: platter)\n\nexpect(size: (base_d, base_d, hub_top))\n",
+   "end": "answered",
+   "answer": "The turntable is modelled and builds with no errors. It is a 120 mm base with the platter on top, and the NEMA 17 motor and its four M3 screws are in the model as bought parts.\n\n- **Base:** 120 mm across and 47 mm high, with a 4 mm wall. The bottom is open so the motor slides in from below. A 22 mm pilot hole and four M3 clearance holes sit in the top plate, with counterbores so the screw heads sit flush under the platter.\n- **Motor:** a NEMA 17 at the centre, with its flange at 43 mm and its shaft up through the top plate.\n- **Screws:** four M3 screws from the top plate into the motor's 4.5 mm holes at 31 mm spacing.\n- **Platter:** 120 mm disc, 6 mm thick, with a 12 mm hub. It sits 0.5 mm above the plate, and its 5.1 mm bore takes the motor shaft flush at 67 mm. It is set to turn on the shaft.\n\nThings I could not confirm or had to assume:\n- The motor body length: the library gives 38 mm, so the cavity has about 2 mm spare below it. The shaft length of 24 mm is measured from the flange.\n- The platter is held only by the shaft, with no bearing or set screw. Add a bearing or a bottom cover if it wobbles.\n- The open bottom shows the motor from below. You will need a cover, and a cable hole if you want one.\n- The build warns that the screws are four separate pieces, which is expected.",
+   "failures": [],
+   "errors": {
+    "MISSING_SETTING": 1
+   },
+   "builds": 4,
+   "rounds": 6,
+   "ms": 85548,
+   "usage": {
+    "input": 180743,
+    "cached": 132877,
+    "output": 16952
+   },
+   "steps": [
+    {
+     "t": "call",
+     "at": 8170,
+     "tool": "find_part",
+     "input": "{\n \"name\": \"NEMA17, M3\"\n}",
+     "ok": true,
+     "answer": "nema17:\n- motor(\"NEMA17\"): NEMA 17 stepper motor. In mm: 42.3 square, 4 holes M3 at (+-15.5, +-15.5) and 4.5 deep, pilot 22 x 2, shaft 5 x 24.\n- part(\"bracket-nema17\"): Bracket for a NEMA 17 stepper motor (Pololu 2266). In mm, with facing: Z: x -20.65 to 20.65, y -17.5 to 17.5, 0 behind at and 51 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. M4 screws at (-14.3, -8), (-14.3, 1.5), (14.3, -8), (14.3, 1.5). the upright is at the front, its outside at y = -17.5; the axis of the motor is 28.4 to 30.4 high, with 4 slots for M3 at 31 x 31.\n- motor(\"NEMA17-FLAT\"): NEMA 17 pancake stepper motor (Sanyo Denki SS2421). In mm: 42 square, 11.6 long, 2 holes M3 at (15.5, 15.5), (-15.5, -15.5), 3 deep, pilot 22 x 2, shaft 5 x 7; also sold 18.6 and 25.6 long.\nAlso: part(\"adafruit-a4988\"), part(\"adafruit-tmc2209\")\n\nm3:\n- insert(\"M3\"): Brass heat-set insert M3. In mm: hole 4, 5.7 long, 4.6 outside.\n- part(\"spacer-m3x4\"): Spacer for M3, 4 mm, nylon (Pololu 1981). In mm, with facing: Z: x -2.5 to 2.5, y -2.5 to 2.5, 0 behind at and 4 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. M3 screws at (0, 0). it has no thread: a screw goes right through it, 4 longer than without it.\n- part(\"spacer-m3x6\"): Spacer for M3, 6 mm, nylon (Pololu 1982). In mm, with facing: Z: x -2.5 to 2.5, y -2.5 to 2.5, 0 behind at and 6 in front. at is on the face that it lies or stands on, and it stands out of that face towards facing. M3 screws at (0, 0). it has no thread: a screw goes right through it, 6 longer than without it.\nAlso: part(\"spacer-m3x8\"), part(\"spacer-m3x10\"), part(\"spacer-m3x12\"), part(\"spacer-m3x15\"), part(\"spacer-m3x20\"), part(\"spacer-m3x25\"), part(\"standoff-m3x6\"), part(\"standoff-m3x10\"), part(\"standoff-m3x15\"), part(\"standoff-m3x20\"), part(\"standoff-m3x25\"), part(\"standoff-m3x30\"), and 7 more: say more precisely what you look for",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 66106,
+     "tool": "write_model",
+     "input": "model(\"Photo turntable\")\n\nparam base_d = 120 mm\nparam wall = 4 mm\nparam floor_t = 3 mm\nparam motor_len = 40 mm\nparam flange_z = floor_t + motor_len\nparam plate_t = 4 mm\nparam plate_top = flange_z + plate_t\nparam head_h = 3 mm\nparam hole_depth = 4.5 mm\nparam screw_sp = 31 mm\nparam q = screw_sp / 2\nparam gap = 0.5 mm\nparam platter_bottom = plate_top + gap\nparam platter_t = 6 mm\nparam hub_d = 12 mm\nparam shaft_len = 24 mm\nparam hub_top = flange_z + shaft_len\nparam hub_h = hub_top - platter_bottom\n\nbase_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: plate_top)\n\ncavity_sketch = sketch(on: plane(XY, offset: floor_t)) {\n  inner = circle(center: (0, 0), diameter: base_d - 2 * wall)\n}\ncavity = extrude(cavity_sketch, distance: motor_len, cut: base)\n\nshaft_holes = sketch(on: base.top) {\n  pilot = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nshaft_hole_cut = extrude(shaft_holes, distance: plate_t, cut: base)\n\nhead_sketch = sketch(on: base.top) {\n  heads = grid(circle(diameter: 6 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nhead_recess = extrude(head_sketch, distance: head_h, cut: base)\n\ndrive = motor(\"NEMA17\", at: (0, 0, flange_z))\n\nbolts = screw(\"M3\", length: plate_t - head_h + hole_depth, at: [(q, q, plate_top - head_h), (-q, q, plate_top - head_h), (-q, -q, plate_top - head_h), (q, -q, plate_top - head_h)])\n\nplatter_plane = plane(XY, offset: platter_bottom)\nplatter_sketch = sketch(on: platter_plane) {\n  disc = circle(center: (0, 0), diameter: base_d)\n}\nplatter = extrude(platter_sketch, distance: platter_t)\n\nhub_sketch = sketch(on: platter_plane) {\n  hub = circle(center: (0, 0), diameter: hub_d)\n}\nhub = extrude(hub_sketch, distance: hub_h, join: platter)\n\nbore_sketch = sketch(on: hub.top) {\n  bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: platter)\n\nexpect(size: (base_d, base_d, hub_top))",
+     "ok": true,
+     "answer": "Put right in your program before the build: the plane written inside 'cavity_sketch' has a line of its own now, 'cavity_plane'.\nBuild 1 of 14. BUILT: every step built (18 steps).\n\nwarning NO_WAY_IN at line 44, column 1: 'drive' cannot be put in its place: something blocks it each way (Z: cavity of base, -Z: cavity of base, X: cavity of base, -X: cavity of base, Y: cavity of base, -Y: cavity of base), and also square to its own faces and in two moves\n44 | drive = motor(\"NEMA17\", at: (0, 0, flange_z))\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Give it a way in, or split a part. It may stay so only when it snaps in, or when the person asked for a part that is printed in place.\n\nwarning NO_JOINT at line 52, column 1: 'platter' lies on one round axis with 'base', and the program does not say whether it turns there\n52 | platter = extrude(platter_sketch, distance: platter_t)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     If it turns, add: platter_turn = hinge(platter, on: base, axis: Z, at: (0, 0, 50.5)), with from: and to: when it cannot go all the way round. If it is fixed there, add: platter_fix = attach(platter, to: base).\n\nBODIES\n- base \"Base\": 120 x 120 x 47 mm (x -60 to 60, y -60 to 60, z 0 to 47), volume 135.54 cm3 (20% of its box), 1 solid, 19 faces\n    flat faces: base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 47; head_recess.bottom looks +Z (up) at z = 44; head_recess.bottom looks +Z (up) at z = 44; head_recess.bottom looks +Z (up) at z = 44; cavity.top looks -Z (down) at z = 43; head_recess.bottom looks +Z (up) at z = 44; cavity.bottom looks +Z (up) at z = 3\n    round, diameter 120 mm along Z: (0, 0, 23.5)\n    round, diameter 6 mm along Z: (-15.5, -15.5, 45.5) (15.5, -15.5, 45.5) (-15.5, 15.5, 45.5) (15.5, 15.5, 45.5)\n    round, diameter 22.3 mm along Z: (0, 0, 45)\n    round, diameter 3.4 mm along Z: (-15.5, -15.5, 43.5) (15.5, -15.5, 43.5) (-15.5, 15.5, 43.5) (15.5, 15.5, 43.5)\n    round, diameter 112 mm along Z: (0, 0, 23)\n- drive \"Drive\": 42.3 x 42.3 x 62 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 5 to 67), volume 67.84 cm3 (61% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 40.75) (15.5, -15.5, 40.75) (-15.5, 15.5, 40.75) (15.5, 15.5, 40.75)\n    round, diameter 22 mm along Z: (0, 0, 44)\n    round, diameter 5 mm along Z: (0, 0, 56)\n- bolts \"Bolts\": 36.5 x 36.5 x 8.5 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 38.5 to 47), volume 0.41 cm3 (4% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 41.25) (-15.5, -15.5, 41.25) (15.5, 15.5, 41.25) (-15.5, 15.5, 41.25)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 45.5) (-15.5, -15.5, 45.5) (15.5, 15.5, 45.5) (-15.5, 15.5, 45.5)\n- platter \"Platter\": 120 x 120 x 19.5 mm (x -60 to 60, y -60 to 60, z 47.5 to 67), volume 68.99 cm3 (25% of its box), 1 solid, 6 faces\n    flat faces: hub.bottom looks -Z (down) at z = 47.5; platter.top looks +Z (up) at z = 53.5; hub.top looks +Z (up) at z = 67\n    round, diameter 120 mm along Z: (0, 0, 50.5)\n    round, diameter 5.1 mm along Z: (0, 0, 57.25)\n    round, diameter 12 mm along Z: (0, 0, 60.25)\n\nWHERE THINGS ARE (seen from the front)\n- cavity, cut away: x -55.95 to 56, y -55.99 to 55.99, z 3 to 43: 4.05 mm from the left edge and 4 mm from the right edge; centred front to back\n- shaft_hole_cut, cut away: x -17.2 to 17.2, y -17.2 to 17.2, z 43 to 47: centred left to right; centred front to back\n- head_recess, cut away: x -18.49 to 18.5, y -18.5 to 18.5, z 44 to 47: centred left to right; centred front to back\n- hub, added: x -59.95 to 60, y -59.99 to 59.99, z 47.5 to 67: 0.05 mm from the left edge and at the right edge; the whole way from front to back\n- bore_cut, cut away: x -2.55 to 2.55, y -2.55 to 2.55, z 47.5 to 67: centred left to right; centred front to back\n\nEXPECTED: 1 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Base\n- make: 1 x Platter\n- buy: 1 x NEMA 17 stepper motor, 38 mm long\n- buy: 4 x M3 x 5.5 socket head screw, ISO 4762\n\nPUTTING IT TOGETHER (in this order)\n1. base\n2. drive: CHECK: it cannot slide into its place, see NO_WAY_IN\n3. bolts: goes in towards -Z, at base\n4. platter: goes in towards -Z, at drive\n\nON THE MOTOR\n- CHECK: drive turns nothing. If the person asked for something that turns, a table, a wheel or a fan, that part is missing: draw it, and join it with hinge(part, on: drive, ...)\n\nMOVING PARTS\n- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view\n\nPRINTING\n- ok: solid: every body is one closed solid\n\n'bolts' is in 4 separate pieces that do not touch, since the step 'bolts'. A cut there goes right through the body, or a joined shape does not reach it. Make that step smaller, or put it in another place. A part must be one piece, unless the request says otherwise. ",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 73427,
+     "text": "The build works, but the motor has no way in: the cavity is closed at the bottom, so it cannot be put in. I'll open the bottom of the cavity so the motor drops in from below and is held by its screws from above. I'll also tell the platter to turn on the motor shaft."
+    },
+    {
+     "t": "call",
+     "at": 75863,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"cavity_sketch = sketch(on: plane(XY, offset: floor_t)) {\",\n   \"replace\": \"cavity_sketch = sketch(on: XY) {\"\n  },\n  {\n   \"find\": \"cavity = extrude(cavity_sketch, distance: motor_len, cut: base)\",\n   \"replace\": \"cavity = extrude(cavity_sketch, distance: flange_z, cut: base)\"\n  },\n  {\n   \"find\": \"bore_sketch = sketch(on: hub.top) {\",\n   \"replace\": \"platter_turn = hinge(platter, on: drive, axis: Z, at: (0, 0, flange_z), from: 0 deg, to: 360 deg)\\n\\nbore_sketch = sketch(on: hub.top) {\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Edit 1: the text to find is not in the program. The other edits were made.\n\nBuild 2 of 14. BUILT: every step built (18 steps).\n\nwarning NO_WAY_IN at line 44, column 1: 'drive' cannot be put in its place: something blocks it each way (Z: cavity of base, -Z: cavity of base, X: cavity of base, -X: cavity of base, Y: cavity of base, -Y: cavity of base), and also square to its own faces and in two moves\n44 | drive = motor(\"NEMA17\", at: (0, 0, flange_z))\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Give it a way in, or split a part. It may stay so only when it snaps in, or when the person asked for a part that is printed in place.\n\nBODIES\n- base \"Base\": 120 x 120 x 47 mm (x -60 to 60, y -60 to 60, z 0 to 47), volume 107.42 cm3 (16% of its box), 1 solid, 11 faces\n    flat faces: base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 47; cavity.top looks -Z (down) at z = 46; cavity.bottom looks +Z (up) at z = 3\n    round, diameter 120 mm along Z: (0, 0, 23.5)\n    round, diameter 6 mm along Z: (-15.5, -15.5, 46.5) (15.5, -15.5, 46.5) (-15.5, 15.5, 46.5) (15.5, 15.5, 46.5)\n    round, diameter 22.3 mm along Z: (0, 0, 46.5)\n    round, diameter 112 mm along Z: (0, 0, 24.5)\n- drive \"Drive\": 42.3 x 42.3 x 62 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 5 to 67), volume 67.84 cm3 (61% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 40.75) (15.5, -15.5, 40.75) (-15.5, 15.5, 40.75) (15.5, 15.5, 40.75)\n    round, diameter 22 mm along Z: (0, 0, 44)\n    round, diameter 5 mm along Z: (0, 0, 56)\n- bolts \"Bolts\": 36.5 x 36.5 x 8.5 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 38.5 to 47), volume 0.41 cm3 (4% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 41.25) (-15.5, -15.5, 41.25) (15.5, 15.5, 41.25) (-15.5, 15.5, 41.25)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 45.5) (-15.5, -15.5, 45.5) (15.5, 15.5, 45.5) (-15.5, 15.5, 45.5)\n- platter \"Platter\": 120 x 120 x 19.5 mm (x -60 to 60, y -60 to 60, z 47.5 to 67), volume 68.99 cm3 (25% of its box), 1 solid, 6 faces\n    flat faces: hub.bottom looks -Z (down) at z = 47.5; platter.top looks +Z (up) at z = 53.5; hub.top looks +Z (up) at z = 67\n    round, diameter 120 mm along Z: (0, 0, 50.5)\n    round, diameter 5.1 mm along Z: (0, 0, 57.25)\n    round, diameter 12 mm along Z: (0, 0, 60.25)\n\nWHERE THINGS ARE (seen from the front)\n- cavity, cut away: x -55.95 to 56, y -55.99 to 55.99, z 3 to 46: 4.05 mm from the left edge and 4 mm from the right edge; centred front to back\n- shaft_hole_cut, cut away: x -11.13 to 11.15, y -11.14 to 11.14, z 46 to 47: 48.87 mm from the left edge and 48.85 mm from the right edge; centred front to back\n- head_recess, cut away: x -18.49 to 18.5, y -18.5 to 18.5, z 46 to 47: centred left to right; centred front to back\n- hub, added: x -59.95 to 60, y -59.99 to 59.99, z 47.5 to 67: 0.05 mm from the left edge and at the right edge; the whole way from front to back\n- bore_cut, cut away: x -2.55 to 2.55, y -2.55 to 2.55, z 47.5 to 67: centred left to right; centred front to back\n\nEXPECTED: 1 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Base\n- make: 1 x Platter\n- buy: 1 x NEMA 17 stepper motor, 38 mm long\n- buy: 4 x M3 x 5.5 socket head screw, ISO 4762\n\nPUTTING IT TOGETHER (in this order)\n1. base\n2. drive: CHECK: it cannot slide into its place, see NO_WAY_IN\n3. bolts: goes in towards -Z, at base\n4. platter: goes in towards -Z, at drive\n\nON THE MOTOR\n- the shaft of drive ends inside platter\n\nMOVING PARTS\n- platter_turn: platter turns from 0 deg to 360 deg: no part runs into another on the way\n\nPRINTING\n- ok: solid: every body is one closed solid\n\nTHE PROGRAM NOW\nmodel(\"Photo turntable\")\n\nparam base_d = 120 mm\nparam wall = 4 mm\nparam floor_t = 3 mm\nparam motor_len = 40 mm\nparam flange_z = floor_t + motor_len\nparam plate_t = 4 mm\nparam plate_top = flange_z + plate_t\nparam head_h = 3 mm\nparam hole_depth = 4.5 mm\nparam screw_sp = 31 mm\nparam q = screw_sp / 2\nparam gap = 0.5 mm\nparam platter_bottom = plate_top + gap\nparam platter_t = 6 mm\nparam hub_d = 12 mm\nparam shaft_len = 24 mm\nparam hub_top = flange_z + shaft_len\nparam hub_h = hub_top - platter_bottom\n\nbase_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: plate_top)\n\ncavity_plane = plane(XY, offset: floor_t)\ncavity_sketch = sketch(on: cavity_plane) {\n  inner = circle(center: (0, 0), diameter: base_d - 2 * wall)\n}\ncavity = extrude(cavity_sketch, distance: flange_z, cut: base)\n\nshaft_holes = sketch(on: base.top) {\n  pilot = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nshaft_hole_cut = extrude(shaft_holes, distance: plate_t, cut: base)\n\nhead_sketch = sketch(on: base.top) {\n  heads = grid(circle(diameter: 6 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nhead_recess = extrude(head_sketch, distance: head_h, cut: base)\n\ndrive = motor(\"NEMA17\", at: (0, 0, flange_z))\n\nbolts = screw(\"M3\", length: plate_t - head_h + hole_depth, at: [(q, q, plate_top - head_h), (-q, q, plate_top - head_h), (-q, -q, plate_top - head_h), (q, -q, plate_top - head_h)])\n\nplatter_plane = plane(XY, offset: platter_bottom)\nplatter_sketch = sketch(on: platter_plane) {\n  disc = circle(center: (0, 0), diameter: base_d)\n}\nplatter = extrude(platter_sketch, distance: platter_t)\n\nhub_sketch = sketch(on: platter_plane) {\n  hub = circle(center: (0, 0), diameter: hub_d)\n}\nhub = extrude(hub_sketch, distance: hub_h, join: platter)\n\nplatter_turn = hinge(platter, on: drive, axis: Z, at: (0, 0, flange_z), from: 0 deg, to: 360 deg)\n\nbore_sketch = sketch(on: hub.top) {\n  bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: platter)\n\nexpect(size: (base_d, base_d, hub_top))\n\n'bolts' is in 4 separate pieces that do not touch, since the step 'bolts'. A cut there goes right through the body, or a\n... (146 more characters)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 76151,
+     "tool": "read_model",
+     "input": "{}",
+     "ok": true,
+     "answer": "PROGRAM (66 lines)\nmodel(\"Photo turntable\")\n\nparam base_d = 120 mm\nparam wall = 4 mm\nparam floor_t = 3 mm\nparam motor_len = 40 mm\nparam flange_z = floor_t + motor_len\nparam plate_t = 4 mm\nparam plate_top = flange_z + plate_t\nparam head_h = 3 mm\nparam hole_depth = 4.5 mm\nparam screw_sp = 31 mm\nparam q = screw_sp / 2\nparam gap = 0.5 mm\nparam platter_bottom = plate_top + gap\nparam platter_t = 6 mm\nparam hub_d = 12 mm\nparam shaft_len = 24 mm\nparam hub_top = flange_z + shaft_len\nparam hub_h = hub_top - platter_bottom\n\nbase_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: plate_top)\n\ncavity_plane = plane(XY, offset: floor_t)\ncavity_sketch = sketch(on: cavity_plane) {\n  inner = circle(center: (0, 0), diameter: base_d - 2 * wall)\n}\ncavity = extrude(cavity_sketch, distance: flange_z, cut: base)\n\nshaft_holes = sketch(on: base.top) {\n  pilot = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nshaft_hole_cut = extrude(shaft_holes, distance: plate_t, cut: base)\n\nhead_sketch = sketch(on: base.top) {\n  heads = grid(circle(diameter: 6 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nhead_recess = extrude(head_sketch, distance: head_h, cut: base)\n\ndrive = motor(\"NEMA17\", at: (0, 0, flange_z))\n\nbolts = screw(\"M3\", length: plate_t - head_h + hole_depth, at: [(q, q, plate_top - head_h), (-q, q, plate_top - head_h), (-q, -q, plate_top - head_h), (q, -q, plate_top - head_h)])\n\nplatter_plane = plane(XY, offset: platter_bottom)\nplatter_sketch = sketch(on: platter_plane) {\n  disc = circle(center: (0, 0), diameter: base_d)\n}\nplatter = extrude(platter_sketch, distance: platter_t)\n\nhub_sketch = sketch(on: platter_plane) {\n  hub = circle(center: (0, 0), diameter: hub_d)\n}\nhub = extrude(hub_sketch, distance: hub_h, join: platter)\n\nplatter_turn = hinge(platter, on: drive, axis: Z, at: (0, 0, flange_z), from: 0 deg, to: 360 deg)\n\nbore_sketch = sketch(on: hub.top) {\n  bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: platter)\n\nexpect(size: (base_d, base_d, hub_top))\n\nBUILT: every step built (18 steps).\n\nwarning NO_WAY_IN at line 44, column 1: 'drive' cannot be put in its place: something blocks it each way (Z: cavity of base, -Z: cavity of base, X: cavity of base, -X: cavity of base, Y: cavity of base, -Y: cavity of base), and also square to its own faces and in two moves\n44 | drive = motor(\"NEMA17\", at: (0, 0, flange_z))\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Give it a way in, or split a part. It may stay so only when it snaps in, or when the person asked for a part that is printed in place.\n\nBODIES\n- base \"Base\": 120 x 120 x 47 mm (x -60 to 60, y -60 to 60, z 0 to 47), volume 107.42 cm3 (16% of its box), 1 solid, 11 faces\n    flat faces: base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 47; cavity.top looks -Z (down) at z = 46; cavity.bottom looks +Z (up) at z = 3\n    round, diameter 120 mm along Z: (0, 0, 23.5)\n    round, diameter 6 mm along Z: (-15.5, -15.5, 46.5) (15.5, -15.5, 46.5) (-15.5, 15.5, 46.5) (15.5, 15.5, 46.5)\n    round, diameter 22.3 mm along Z: (0, 0, 46.5)\n    round, diameter 112 mm along Z: (0, 0, 24.5)\n- drive \"Drive\": 42.3 x 42.3 x 62 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 5 to 67), volume 67.84 cm3 (61% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 40.75) (15.5, -15.5, 40.75) (-15.5, 15.5, 40.75) (15.5, 15.5, 40.75)\n    round, diameter 22 mm along Z: (0, 0, 44)\n    round, diameter 5 mm along Z: (0, 0, 56)\n- bolts \"Bolts\": 36.5 x 36.5 x 8.5 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 38.5 to 47), volume 0.41 cm3 (4% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 41.25) (-15.5, -15.5, 41.25) (15.5, 15.5, 41.25) (-15.5, 15.5, 41.25)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 45.5) (-15.5, -15.5, 45.5) (15.5, 15.5, 45.5) (-15.5, 15.5, 45.5)\n- platter \"Platter\": 120 x 120 x 19.5 mm (x -60 to 60, y -60 to 60, z 47.5 to 67), volume 68.99 cm3 (25% of its box), 1 solid, 6 faces\n    flat faces: hub.bottom looks -Z (down) at z = 47.5; platter.top looks +Z (up) at z = 53.5; hub.top looks +Z (up) at z = 67\n    round, diameter 120 mm along Z: (0, 0, 50.5)\n    round, diameter 5.1 mm along Z: (0, 0, 57.25)\n    round, diameter 12 mm along Z: (0, 0, 60.25)\n\nWHERE THINGS ARE (seen from the front)\n- cavity, cut away: x -55.95 to 56, y -55.99 to 55.99, z 3 to 46: 4.05 mm from the left edge and 4 mm from the right edge; centred front to back\n- shaft_hole_cut, cut away: x -11.13 to 11.15, y -11.14 to 11.14, z 46 to 47: 48.87 mm from the left edge and 48.85 mm from the right edge; centred front to back\n- head_recess, cut away: x -18.49 to 18.5, y -18.5 to 18.5, z 46 to 47: centred left to right; centred front to back\n- hub, added: x -59.95 to 60, y -59.99 to 59.99, z 47.5 to 67: 0.05 mm from the left edge and at the right edge; the whole way from front to back\n- bore_cut, cut away: x -2.55 to 2.55, y -2.55 to 2.55, z 47.5 to 67: centred left to right; centred front to back\n\nEXPECTED: 1 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Base\n- make: 1 x Platter\n- buy: 1 x NEMA 17 stepper motor, 38 mm long\n- buy: 4 x M3 x 5.5 socket head screw, ISO 4762\n\nPUTTING IT TOGETHER (in this order)\n1. base\n2. drive: CHECK: it cannot slide into its place, see NO_WAY_IN\n3. bolts: goes in towards -Z, at base\n4. platter: goes in towards -Z, at drive\n\nON THE MOTOR\n- the shaft of drive ends inside platter\n\nMOVING PARTS\n- platter_turn: platter turns from 0 deg to 360 deg: no part runs into another on the way\n\nPRINTING\n- ok: solid: every body is one closed solid",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 77817,
+     "text": "The first edit missed because the program now has a `cavity_plane` line. I'll make the cavity start at the bottom face and rebuild."
+    },
+    {
+     "t": "call",
+     "at": 78666,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"cavity_plane = plane(XY, offset: floor_t)\",\n   \"replace\": \"cavity_plane = plane(XY)\"\n  }\n ]\n}",
+     "ok": false,
+     "answer": "Build 3 of 14. NOT BUILT: 1 error.\n\nerror MISSING_SETTING at line 27, column 16: plane needs offset\n27 | cavity_plane = plane(XY)\n   |                ^^^^^^^^^\n\nNot built because of the errors: cavity_plane, cavity_sketch, cavity.\n\nBODIES (so far, without the steps that failed)\n- base \"Base\": 120 x 120 x 47 mm (x -60 to 60, y -60 to 60, z 0 to 47), volume 529.62 cm3 (78% of its box), 1 solid, 21 faces\n    flat faces: base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 47; head_recess.bottom looks +Z (up) at z = 44; head_recess.bottom looks +Z (up) at z = 44; head_recess.bottom looks +Z (up) at z = 44; shaft_hole_cut.bottom looks +Z (up) at z = 43; head_recess.bottom looks +Z (up) at z = 44; shaft_hole_cut.bottom looks +Z (up) at z = 43; shaft_hole_cut.bottom looks +Z (up) at z = 43; shaft_hole_cut.bottom looks +Z (up) at z = 43; shaft_hole_cut.bottom looks +Z (up) at z = 43\n    round, diameter 120 mm along Z: (0, 0, 23.5)\n    round, diameter 6 mm along Z: (-15.5, -15.5, 45.5) (15.5, -15.5, 45.5) (-15.5, 15.5, 45.5) (15.5, 15.5, 45.5)\n    round, diameter 22.3 mm along Z: (0, 0, 45)\n    round, diameter 3.4 mm along Z: (-15.5, -15.5, 43.5) (15.5, -15.5, 43.5) (-15.5, 15.5, 43.5) (15.5, 15.5, 43.5)\n- drive \"Drive\": 42.3 x 42.3 x 62 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 5 to 67), volume 67.84 cm3 (61% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 40.75) (15.5, -15.5, 40.75) (-15.5, 15.5, 40.75) (15.5, 15.5, 40.75)\n    round, diameter 22 mm along Z: (0, 0, 44)\n    round, diameter 5 mm along Z: (0, 0, 56)\n- bolts \"Bolts\": 36.5 x 36.5 x 8.5 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 38.5 to 47), volume 0.41 cm3 (4% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 41.25) (-15.5, -15.5, 41.25) (15.5, 15.5, 41.25) (-15.5, 15.5, 41.25)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 45.5) (-15.5, -15.5, 45.5) (15.5, 15.5, 45.5) (-15.5, 15.5, 45.5)\n- platter \"Platter\": 120 x 120 x 19.5 mm (x -60 to 60, y -60 to 60, z 47.5 to 67), volume 68.99 cm3 (25% of its box), 1 solid, 6 faces\n    flat faces: hub.bottom looks -Z (down) at z = 47.5; platter.top looks +Z (up) at z = 53.5; hub.top looks +Z (up) at z = 67\n    round, diameter 120 mm along Z: (0, 0, 50.5)\n    round, diameter 5.1 mm along Z: (0, 0, 57.25)\n    round, diameter 12 mm along Z: (0, 0, 60.25)\n\nWHERE THINGS ARE (seen from the front)\n- shaft_hole_cut, cut away: x -17.2 to 17.2, y -17.2 to 17.2, z 43 to 47: centred left to right; centred front to back\n- head_recess, cut away: x -18.49 to 18.5, y -18.5 to 18.5, z 44 to 47: centred left to right; centred front to back\n- hub, added: x -59.95 to 60, y -59.99 to 59.99, z 47.5 to 67: 0.05 mm from the left edge and at the right edge; the whole way from front to back\n- bore_cut, cut away: x -2.55 to 2.55, y -2.55 to 2.55, z 47.5 to 67: centred left to right; centred front to back\n\nPARTS LIST\n- make: 1 x Base\n- make: 1 x Platter\n- buy: 1 x NEMA 17 stepper motor, 38 mm long\n- buy: 4 x M3 x 5.5 socket head screw, ISO 4762\n\nPRINTING\n- ok: solid: every body is one closed solid\n\nTHE PROGRAM NOW\nmodel(\"Photo turntable\")\n\nparam base_d = 120 mm\nparam wall = 4 mm\nparam floor_t = 3 mm\nparam motor_len = 40 mm\nparam flange_z = floor_t + motor_len\nparam plate_t = 4 mm\nparam plate_top = flange_z + plate_t\nparam head_h = 3 mm\nparam hole_depth = 4.5 mm\nparam screw_sp = 31 mm\nparam q = screw_sp / 2\nparam gap = 0.5 mm\nparam platter_bottom = plate_top + gap\nparam platter_t = 6 mm\nparam hub_d = 12 mm\nparam shaft_len = 24 mm\nparam hub_top = flange_z + shaft_len\nparam hub_h = hub_top - platter_bottom\n\nbase_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: plate_top)\n\ncavity_plane = plane(XY)\ncavity_sketch = sketch(on: cavity_plane) {\n  inner = circle(center: (0, 0), diameter: base_d - 2 * wall)\n}\ncavity = extrude(cavity_sketch, distance: flange_z, cut: base)\n\nshaft_holes = sketch(on: base.top) {\n  pilot = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nshaft_hole_cut = extrude(shaft_holes, distance: plate_t, cut: base)\n\nhead_sketch = sketch(on: base.top) {\n  heads = grid(circle(diameter: 6 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nhead_recess = extrude(head_sketch, distance: head_h, cut: base)\n\ndrive = motor(\"NEMA17\", at: (0, 0, flange_z))\n\nbolts = screw(\"M3\", length: plate_t - head_h + hole_depth, at: [(q, q, plate_top - head_h), (-q, q, plate_top - head_h), (-q, -q, plate_top - head_h), (q, -q, plate_top - head_h)])\n\nplatter_plane = plane(XY, offset: platter_bottom)\nplatter_sketch = sketch(on: platter_plane) {\n  disc = circle(center: (0, 0), diameter: base_d)\n}\nplatter = extrude(platter_sketch, distance: platter_t)\n\nhub_sketch = sketch(on: platter_plane) {\n  hub = circle(center: (0, 0), diameter: hub_d)\n}\nhub = extrude(hub_sketch, distance: hub_h, join: platter)\n\nplatter_turn = hinge(platter, on: drive, axis: Z, at: (0, 0, flange_z), from: 0 deg, to: 360 deg)\n\nbore_sketch = sketch(on: hub.top) {\n  bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: platter)\n\nexpect(size: (base_d, base_d, hub_top))\n\nThe whole part is 120 wide (X), 120 deep (Y) and 67 high (Z). Correct these lines with edit_model. Leave the rest of the program as it is.",
+     "picture": true,
+     "errors": [
+      "MISSING_SETTING"
+     ]
+    },
+    {
+     "t": "say",
+     "at": 80118,
+     "text": "The plane needs an explicit offset, so I'll set it to zero."
+    },
+    {
+     "t": "call",
+     "at": 81329,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"cavity_plane = plane(XY)\",\n   \"replace\": \"cavity_plane = plane(XY, offset: 0 mm)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 4 of 14. BUILT: every step built (18 steps).\n\nBODIES\n- base \"Base\": 120 x 120 x 47 mm (x -60 to 60, y -60 to 60, z 0 to 47), volume 105.98 cm3 (16% of its box), 1 solid, 18 faces\n    flat faces: base.bottom looks -Z (down) at z = 0; base.top looks +Z (up) at z = 47; cavity.top looks -Z (down) at z = 43; head_recess.bottom looks +Z (up) at z = 44; head_recess.bottom looks +Z (up) at z = 44; head_recess.bottom looks +Z (up) at z = 44; head_recess.bottom looks +Z (up) at z = 44\n    round, diameter 120 mm along Z: (0, 0, 23.5)\n    round, diameter 112 mm along Z: (0, 0, 21.5)\n    round, diameter 6 mm along Z: (-15.5, -15.5, 45.5) (15.5, -15.5, 45.5) (-15.5, 15.5, 45.5) (15.5, 15.5, 45.5)\n    round, diameter 22.3 mm along Z: (0, 0, 45)\n    round, diameter 3.4 mm along Z: (-15.5, -15.5, 43.5) (15.5, -15.5, 43.5) (-15.5, 15.5, 43.5) (15.5, 15.5, 43.5)\n- drive \"Drive\": 42.3 x 42.3 x 62 mm (x -21.15 to 21.15, y -21.15 to 21.15, z 5 to 67), volume 67.84 cm3 (61% of its box), 1 solid, 22 faces\n    round, diameter 3 mm along Z: (-15.5, -15.5, 40.75) (15.5, -15.5, 40.75) (-15.5, 15.5, 40.75) (15.5, 15.5, 40.75)\n    round, diameter 22 mm along Z: (0, 0, 44)\n    round, diameter 5 mm along Z: (0, 0, 56)\n- bolts \"Bolts\": 36.5 x 36.5 x 8.5 mm (x -18.25 to 18.25, y -18.25 to 18.25, z 38.5 to 47), volume 0.41 cm3 (4% of its box), 4 solids, 48 faces\n    round, diameter 3 mm along Z: (15.5, -15.5, 41.25) (-15.5, -15.5, 41.25) (15.5, 15.5, 41.25) (-15.5, 15.5, 41.25)\n    round, diameter 5.5 mm along Z: (15.5, -15.5, 45.5) (-15.5, -15.5, 45.5) (15.5, 15.5, 45.5) (-15.5, 15.5, 45.5)\n- platter \"Platter\": 120 x 120 x 19.5 mm (x -60 to 60, y -60 to 60, z 47.5 to 67), volume 68.99 cm3 (25% of its box), 1 solid, 6 faces\n    flat faces: hub.bottom looks -Z (down) at z = 47.5; platter.top looks +Z (up) at z = 53.5; hub.top looks +Z (up) at z = 67\n    round, diameter 120 mm along Z: (0, 0, 50.5)\n    round, diameter 5.1 mm along Z: (0, 0, 57.25)\n    round, diameter 12 mm along Z: (0, 0, 60.25)\n\nWHERE THINGS ARE (seen from the front)\n- cavity, cut away: x -55.95 to 56, y -55.99 to 55.99, z 0 to 43: 4.05 mm from the left edge and 4 mm from the right edge; centred front to back\n- shaft_hole_cut, cut away: x -17.2 to 17.2, y -17.2 to 17.2, z 43 to 47: centred left to right; centred front to back\n- head_recess, cut away: x -18.49 to 18.5, y -18.5 to 18.5, z 44 to 47: centred left to right; centred front to back\n- hub, added: x -59.95 to 60, y -59.99 to 59.99, z 47.5 to 67: 0.05 mm from the left edge and at the right edge; the whole way from front to back\n- bore_cut, cut away: x -2.55 to 2.55, y -2.55 to 2.55, z 47.5 to 67: centred left to right; centred front to back\n\nEXPECTED: 1 of 1 are as the program expects.\n\nPARTS LIST\n- make: 1 x Base\n- make: 1 x Platter\n- buy: 1 x NEMA 17 stepper motor, 38 mm long\n- buy: 4 x M3 x 5.5 socket head screw, ISO 4762\n\nPUTTING IT TOGETHER (in this order)\n1. base\n2. bolts: goes in towards -Z, at base\n3. platter: goes in towards -Z, at base\n4. drive: goes in towards Z, at base\n\nON THE MOTOR\n- the shaft of drive ends inside platter\n\nMOVING PARTS\n- platter_turn: platter turns from 0 deg to 360 deg: no part runs into another on the way\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: way up: for printing, lay upside down: base (77 mm2 hangs over, not 9415). Tell the person, and leave them in the program as they are\n\nTHE PROGRAM NOW\nmodel(\"Photo turntable\")\n\nparam base_d = 120 mm\nparam wall = 4 mm\nparam floor_t = 3 mm\nparam motor_len = 40 mm\nparam flange_z = floor_t + motor_len\nparam plate_t = 4 mm\nparam plate_top = flange_z + plate_t\nparam head_h = 3 mm\nparam hole_depth = 4.5 mm\nparam screw_sp = 31 mm\nparam q = screw_sp / 2\nparam gap = 0.5 mm\nparam platter_bottom = plate_top + gap\nparam platter_t = 6 mm\nparam hub_d = 12 mm\nparam shaft_len = 24 mm\nparam hub_top = flange_z + shaft_len\nparam hub_h = hub_top - platter_bottom\n\nbase_sketch = sketch(on: XY) {\n  outline = circle(center: (0, 0), diameter: base_d)\n}\nbase = extrude(base_sketch, distance: plate_top)\n\ncavity_plane = plane(XY, offset: 0 mm)\ncavity_sketch = sketch(on: cavity_plane) {\n  inner = circle(center: (0, 0), diameter: base_d - 2 * wall)\n}\ncavity = extrude(cavity_sketch, distance: flange_z, cut: base)\n\nshaft_holes = sketch(on: base.top) {\n  pilot = circle(center: (0, 0), diameter: 22 mm + sliding)\n  screw_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nshaft_hole_cut = extrude(shaft_holes, distance: plate_t, cut: base)\n\nhead_sketch = sketch(on: base.top) {\n  heads = grid(circle(diameter: 6 mm), center: (0, 0), count: (2, 2), spacing: (screw_sp, screw_sp))\n}\nhead_recess = extrude(head_sketch, distance: head_h, cut: base)\n\ndrive = motor(\"NEMA17\", at: (0, 0, flange_z))\n\nbolts = screw(\"M3\", length: plate_t - head_h + hole_depth, at: [(q, q, plate_top - head_h), (-q, q, plate_top - head_h), (-q, -q, plate_top - head_h), (q, -q, plate_top - head_h)])\n\nplatter_plane = plane(XY, offset: platter_bottom)\nplatter_sketch = sketch(on: platter_plane) {\n  disc = circle(center: (0, 0), diameter: base_d)\n}\nplatter = extrude(platter_sketch, distance: platter_t)\n\nhub_sketch = sketch(on: platter_plane) {\n  hub = circle(center: (0, 0), diameter: hub_d)\n}\nhub = extrude(hub_sketch, distance: hub_h, join: platter)\n\nplatter_turn = hinge(platter, on: drive, axis: Z, at: (0, 0, flange_z), from: 0 deg, to: 360 deg)\n\nbore_sketch = sketch(on: hub.top) {\n  bore = circle(center: (0, 0), diameter: 5 mm + tight)\n}\nbore_cut = extrude(bore_sketch, through: true, cut: platter)\n\nexpect(size: (base_d, base_d, hub_top))\n\n'bolts' is in 4 separate pieces that do not touch, since the step 'bolts'. A cut there goes right through the body, or a joined shape does not reach it. Make that step smaller, or put it in another place. A part must be one piece, unless the request says otherwise. ",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 85029,
+     "text": "The turntable is modelled and builds with no errors. It is a 120 mm base with the platter on top, and the NEMA 17 motor and its four M3 screws are in the model as bought parts.\n\n- **Base:** 120 mm across and 47 mm high, with a 4 mm wall. The bottom is open so the motor slides in from below. A 22 mm pilot hole and four M3 clearance holes sit in the top plate, with counterbores so the screw heads sit flush under the platter.\n- **Motor:** a NEMA 17 at the centre, with its flange at 43 mm and its shaft up through the top plate.\n- **Screws:** four M3 screws from the top plate into the motor's 4.5 mm holes at 31 mm spacing.\n- **Platter:** 120 mm disc, 6 mm thick, with a 12 mm hub. It sits 0.5 mm above the plate, and its 5.1 mm bore takes the motor shaft flush at 67 mm. It is set to turn on the shaft.\n\nThings I could not confirm or had to assume:\n- The motor body length: the library gives 38 mm, so the cavity has about 2 mm spare below it. The shaft length of 24 mm is measured from the flange.\n- The platter is held only by the shaft, with no bearing or set screw. Add a bearing or a bottom cover if it wobbles.\n- The open bottom shows the motor from below. You will need a cover, and a cable hole if you want one.\n- The build warns that the screws are four separate pieces, which is expected."
+    }
+   ],
+   "picture": "everyday-5-turntable.png"
+  }
+ ]
+}

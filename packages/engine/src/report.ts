@@ -11,6 +11,7 @@ import { meantOverlaps, takeApart, type FitStep } from './exploded';
 import { looksOf } from './looks';
 import { partHints, partsList, weigh, weightText, withWeights, type PartLine } from './parts';
 import { onShafts, shaftLine, slipping, type OnShaft } from './shaft';
+import { belowWheels, belowWheelsLine, type BelowWheels } from './standing';
 import { Solid } from './solid';
 import { slidesOff } from './stays-on';
 import { noWayIn } from './way-in';
@@ -59,6 +60,8 @@ export interface BuildReport {
   readonly fit: readonly FitStep[];
   /** What sits on the shafts of the motors. */
   readonly shafts: readonly OnShaft[];
+  /** What hangs lower than the wheels, when it has wheels and does not stand on them. */
+  readonly below?: BelowWheels;
 }
 
 const n = (x: number, digits = 2): string => String(Number(x.toFixed(digits)) + 0);
@@ -581,6 +584,20 @@ function screwHint(compiled: Compiled, o: { readonly a: string; readonly b: stri
   return h ? `A screw makes no hole. For ${h.designation} cut one of ${h.clearance.normal} mm that it passes through, or ${h.tapDrill} mm that its thread bites into, along its whole length, and room for its head.` : undefined;
 }
 
+/** For two gears that run together with tooth on tooth: each was put in its place by hand, and nothing turned one to fit the other. */
+function teethHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
+  const j = compiled.joints.find((x) => x.kind === 'gears' && !x.rack && ((x.body === o.a && x.by === o.b) || (x.body === o.b && x.by === o.a)));
+  if (j?.kind !== 'gears' || j.axis.kind !== 'gear' || j.byAxis.kind !== 'gear') return undefined;
+  const gears = [j.axis.sketchId, j.byAxis.sketchId].flatMap((id) => {
+    const st = compiled.steps.get(id);
+    const g = st?.value.t === 'call' ? st.value.block?.find((x) => x.value.t === 'call' && x.value.path[0]?.name === 'gear') : undefined;
+    return st && g?.name && g.value.t === 'call' ? [{ from: st.span.start, ref: `${id}.${g.name.name}`, name: g.name.name, fitted: g.value.args.some((x) => x.name?.name === 'meets') }] : [];
+  }).sort((x, y) => x.from - y.from);
+  const [first, second] = gears;
+  if (!first || !second || first.fitted || second.fitted) return undefined;
+  return `The teeth lie on each other. Teeth that run together do not touch in the model. Draw ${second.name} with meets: ${first.ref} in place of its center: and module:, and with toward: the angle at which it lies from ${first.name}. That gives it its place, and turns its teeth into the gaps.`;
+}
+
 /** A direction in words: an axis, or its three numbers. */
 function towards(d: readonly number[]): string {
   const long = Math.hypot(...d);
@@ -601,7 +618,7 @@ function withoutKnobs(m: MotionReport, bodies: readonly BodyFacts3D[], controls:
 function collisions(compiled: Compiled, m: MotionReport): Diag[] {
   const span = (id: string): Diag['span'] => (compiled.steps.get(id) ?? compiled.names.find((s) => s.name?.name === id))?.span ?? { start: 0, end: 0 };
   return [
-    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: screwHint(compiled, o) ?? 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
+    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: screwHint(compiled, o) ?? teethHint(compiled, o) ?? 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
     ...m.apart.map((x): Diag => ({ severity: 'warning', code: 'ATTACHED_APART', message: `'${x.a}' is attached to '${x.b}', and the two do not touch anywhere`, span: span(x.id), hint: 'Nothing would hold it there. Let them meet: make one longer, add a pin or a hub between them, or make them one part with join:.' })),
     ...m.travels.flatMap((t) => t.hits.map((h): Diag => ({ severity: 'warning', code: 'PARTS_COLLIDE', message: `with '${t.drive.id}' at ${setting(t.drive, h.value)}, '${h.a}' runs into '${h.b}', near ${place(h.at)}`, span: span(t.drive.id), hint: 'If it goes the wrong way, change the signs: from: -110 deg, to: 0 deg in place of to: 110 deg. Otherwise give it more room there, move the axis, or make the range smaller.' }))),
   ];
@@ -660,13 +677,14 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   if (ok) missed.push(...lostJoints(mechanism), ...insertHoles(compiled, made, meshes, hints));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   const shafts = ok ? onShafts(compiled, bodies) : [];
+  const below = ok ? belowWheels(compiled, bodies) : undefined;
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
   if (ok) missed.push(...withoutPlay(compiled, made, solids));
   if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }));
   const visible = bodies.filter((b) => b.visible);
   const weights = weigh(doc, looksOf(compiled), visible);
   const weight = ok && made.some((b) => weights.has(b.id)) ? { grams: [...weights.values()].reduce((k, w) => k + w.grams, 0), without: visible.length - weights.size } : undefined;
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts: result ? withWeights(partsList(doc, bodies, result.paramValues), weight ? weights : new Map()) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts: result ? withWeights(partsList(doc, bodies, result.paramValues), weight ? weights : new Map()) : [], fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -720,6 +738,7 @@ export function formatReport(source: string, r: BuildReport): string {
     r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.dir ? towards(s.dir.map((x) => -x)) : s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}${s.last ? `, then ${n(Math.hypot(...s.last), 1)} mm towards ${towards(s.last)} into its place` : ''}, at ${s.on}`}`));
   }
   if (r.shafts.length > 0) out.push('', 'ON THE MOTOR', ...r.shafts.map(shaftLine));
+  if (r.below) out.push('', 'STANDING', belowWheelsLine(r.below));
   if (r.motion && r.motion.travels.length > 0) {
     out.push('', 'MOVING PARTS');
     for (const t of r.motion.travels) {

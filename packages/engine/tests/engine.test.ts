@@ -385,6 +385,24 @@ describe('the workbench of a language model', () => {
     expect(bench.lastGood).toContain('distance: 12 mm');
   });
 
+  it('a model that adds a motor which turns nothing is asked about it once', async () => {
+    const mount = `${PLATE}\ndrive = motor("NEMA17", at: (0, 0, 60 mm), facing: Z)`;
+    const bench = open();
+    expect(bench.askOnce()).toBeNull();
+    await bench.run('write_model', { program: mount }, false);
+    expect(bench.unfinished).toBeNull();
+    expect(bench.askOnce()).toMatch(/drive turns nothing.*hinge\(part, on: drive/);
+    expect(bench.askOnce()).toBeNull();
+    // A motor that was there before the task is not asked about, and nor is one that turns something.
+    const later = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => mount });
+    await later.run('edit_model', { edits: [{ find: 'distance: 6 mm', replace: 'distance: 7 mm' }] }, false);
+    expect(later.askOnce()).toBeNull();
+    const turning = open();
+    await turning.run('write_model', { program: `${mount}\nturn = hinge(plate, on: drive, axis: Z)` }, false);
+    expect(turning.lastGood).not.toBeNull();
+    expect(turning.askOnce()).toBeNull();
+  });
+
   it('a change of which one edit did not fit is not finished either', async () => {
     const bench = new CadWorkbench({ build: (s) => buildProgram(engine, s), source: () => PLATE });
     await bench.run('edit_model', { edits: [{ find: 'distance: 6 mm', replace: 'distance: 12 mm' }, { find: 'nowhere', replace: 'x' }] }, false);

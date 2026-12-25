@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 05:16
+Updated: 2026-12-25 05:45
 
 ## Decisions
 
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 05:45 | Three things the build now says for itself: a motor that turns nothing is asked about before the assistant may finish, two gears with tooth on tooth hear how to fit them, and a car hears what hangs lower than its wheels. Found by letting Haiku do the turntable (100%) and the toy car (22%) again |
 | 2026-12-25 05:16 | 62 more things to buy: propellers from 3 to 10 inch, bearings with a flange, springs, aluminium profile 30 x 30 and more standoffs. The library now has 455 parts beside its screws, bearings and motors |
 | 2026-12-25 05:05 | The code that reads a program is five files in place of one of 1,756 lines, with nothing changed in what it does |
 | 2026-12-25 04:52 | Haiku and Opus did every task. That showed two faults of ours. A gear fixed to an axle lost its link with the other gear, and the build warned of a collision that was not there: mended. The marking of the car did not see wheels from the parts library: Haiku's car goes from 37% to 100%, and its score for the machines and assemblies to 91% |

@@ -30,6 +30,18 @@ describe('the design loop', () => {
     expect(b.lastGood?.trim()).toBe(GOOD.trim());
   });
 
+  it('asks once about a motor that turns nothing, and takes the answer that follows', async () => {
+    const heard: string[] = [];
+    const replies = [
+      { ok: true, text: '', calls: write(`${GOOD}m = motor("NEMA17", at: (0, 0, 60 mm), facing: Z)\n`) },
+      { ok: true, text: 'The mount is ready.', calls: new Map() },
+      { ok: true, text: 'Only a mount was asked for.', calls: new Map() },
+    ];
+    const end = await runDesignLoop({ messages: start, send: async (m, round) => (heard.push(JSON.stringify(m.at(-1))), replies[round]!), open: bench, images: false, keep: 1, maxRounds: 10 });
+    expect(end).toMatchObject({ end: 'answered', rounds: 3, answer: 'Only a mount was asked for.' });
+    expect(heard[2]).toContain('m turns nothing');
+  });
+
   it('gives up nudging after three times', async () => {
     const end = await runDesignLoop({ messages: start, send: async (_m, round) => (round === 0 ? { ok: true, text: '', calls: write(BAD) } : { ok: true, text: 'Done', calls: new Map() }), open: bench, images: false, keep: 1, maxRounds: 30 });
     expect(end).toMatchObject({ end: 'answered', rounds: 5 });

@@ -171,6 +171,24 @@ drive = gears(pinion, gear_b)
     expect(codes(await buildProgram(engine, two))).toContain('TURNS_IN_PIECES');
   });
 
+  it('gears that were each put in place by hand hear how their teeth are fitted', async () => {
+    const pair = (second: string): string => `model("A")\na = sketch(on: XY) { big = gear(teeth: 36, module: 1 mm, center: (0, 0)) }\nwheel = extrude(a, distance: 6 mm)\nb = sketch(on: XY) { small = gear(teeth: 10, ${second}) }\npinion = extrude(b, distance: 6 mm)\nrun = gears(pinion, wheel)\n`;
+    const byHand = await buildProgram(engine, pair('module: 1 mm, center: (23, 0)'));
+    expect(byHand.report.diagnostics).toMatchObject([{ code: 'PARTS_OVERLAP', hint: expect.stringMatching(/Draw small with meets: a\.big/) }]);
+    expect(codes(await buildProgram(engine, pair('meets: a.big')))).toEqual([]);
+  });
+
+  it('says what hangs lower than the wheels, and nothing when it stands on them', async () => {
+    const cart = (low: number): string => {
+      const wheel = (id: string, x: number): string => `${id}_plane = plane(XZ, offset: 20 mm)\n${id}_s = sketch(on: ${id}_plane) {\n  rim = circle(center: (${x}, 10), diameter: 20 mm)\n  bore = circle(center: (${x}, 10), diameter: 4 mm)\n}\n${id} = extrude(${id}_s, distance: 5 mm)\n${id}_turn = hinge(${id}, on: deck, axis: Y, at: (${x}, 0, 10))\n`;
+      return `model("A")\n${box('deck', 0, 0, low, [60, 30, 30 - low])}${wheel('front', 20)}${wheel('back', -20)}`;
+    };
+    const hangs = await buildProgram(engine, cart(-3));
+    expect(hangs.report.below).toEqual({ wheels: ['front', 'back'], lower: [{ id: 'deck', by: expect.closeTo(3, 3) }] });
+    expect(formatReport('', hangs.report)).toMatch(/CHECK: deck hangs 3 mm lower than front, back/);
+    expect((await buildProgram(engine, cart(4))).report.below).toBeUndefined();
+  });
+
   it('two parts in one place are reported, and parts that only touch are not', async () => {
     const program = (z: number): string => `model("A")\n${box('one', 0, 0, 0, [20, 20, 10])}${box('two', 0, 0, z, [20, 20, 10])}`;
     expect(codes(await buildProgram(engine, program(10)))).toEqual([]);

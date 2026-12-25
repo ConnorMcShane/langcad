@@ -125,6 +125,7 @@ export async function runDesignLoop(o: DesignLoopOptions): Promise<DesignLoopEnd
         doubted = true;
         open = NO_CHANGE;
       }
+      if (open === null && round + 1 < o.maxRounds) open = bench?.askOnce() ?? null;
       told = open ?? '';
       if (open === null || nudges-- <= 0 || round + 1 >= o.maxRounds) return done('answered');
       o.onWithdrawn?.();
