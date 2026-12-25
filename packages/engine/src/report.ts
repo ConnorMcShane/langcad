@@ -712,6 +712,16 @@ function withoutKnobs(m: MotionReport, bodies: readonly BodyFacts3D[], controls:
   return { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !(h.a === t.drive.body && sits(h.a, h.b)) && !(h.b === t.drive.body && sits(h.b, h.a))) })) };
 }
 
+/** A cable that is bent more sharply than cables like. */
+function sharpBends(compiled: Compiled, params: RegenResult['paramValues']): Diag[] {
+  const value = valueIn(compiled.document, params);
+  return compiled.document.features.flatMap((f): Diag[] => {
+    const [across, bend] = f.kind === 'cable' && f.bend && !f.suppressed && f.route.length > 2 ? [value(f.diameter.expr), value(f.bend.expr)] : [];
+    if (across === undefined || bend === undefined || bend >= 2 * across - 1e-6) return [];
+    return [{ severity: 'warning', code: 'SHARP_BEND', message: `'${f.id}' is ${Number(across.toFixed(2))} mm thick and bends with a radius of ${Number(bend.toFixed(2))} mm`, span: compiled.steps.get(f.id)?.span ?? { start: 0, end: 0 }, hint: `Such a bend can break the wires in time. Give it ${Number((across * 3).toFixed(1))} mm, or at least ${Number((across * 2).toFixed(1))} mm: a longer way round, or via places further apart.` }];
+  });
+}
+
 /** A cable is drawn as it lies before anything moves. A real one gives way, so what a joint does to it is not looked at. */
 function withoutCables(m: MotionReport, cables: ReadonlySet<string>): MotionReport {
   return cables.size === 0 ? m : { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !cables.has(h.a) && !cables.has(h.b)) })) };
@@ -719,7 +729,7 @@ function withoutCables(m: MotionReport, cables: ReadonlySet<string>): MotionRepo
 
 function cableHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
   const f = compiled.document.features.find((x) => x.kind === 'cable' && (x.id === o.a || x.id === o.b));
-  return f && `A cable ends at the face of a socket and goes round parts: move its via places, or cut a hole or a channel wider than '${f.id}' where it goes through.`;
+  return f && `A cable ends at the face of a socket and goes round parts: move its via places, or cut room for it: channel(${o.a === f.id ? o.b : o.a}, cable: ${f.id}, open: Z), or without open: for a hole through a wall.`;
 }
 
 function collisions(compiled: Compiled, m: MotionReport): Diag[] {
@@ -786,6 +796,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const motion = ok && bodies.length > 1 ? withoutCables(withoutKnobs(checkMotion(mechanism, meshes, meant.bite), bodies, controls), cables) : undefined;
   const fit = ok && bodies.length > 1 ? takeApart(solids, hints) : [];
   if (ok && result) missed.push(...textOff(doc, compiled, result, all));
+  if (ok && result) missed.push(...sharpBends(compiled, result.paramValues));
   if (ok) missed.push(...lostJoints(mechanism), ...insertHoles(compiled, made, meshes, hints), ...(made.length > 0 && bodies.every((b) => b.visible) ? holdNothing(compiled, solids, hints) : []));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   const shafts = ok ? onShafts(compiled, bodies) : [];

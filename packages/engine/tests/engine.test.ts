@@ -783,6 +783,7 @@ describe('the recipe for a request', () => {
   it('is chosen by the words of the request, the special thing first', () => {
     expect(recipeFor('A plate with a threaded hole for a knob')?.name).toBe('screw-thread');
     expect(recipeFor('a pulley for a cable')?.name).toBe('knob');
+    expect(recipeFor('a base with room for the power cable')?.name).toBe('cable-in-a-groove');
     expect(recipeFor('a turntable with a belt drive and a NEMA 17')?.name).toBe('belt-drive');
     expect(recipeFor('a skateboard rack with four wheels')?.name).toBe('wheels-on-an-axle');
     expect(recipeFor('a phone holder for the car')?.name).not.toBe('wheels-on-an-axle');

@@ -6,6 +6,8 @@ export interface CableRoute {
   /** The way it sets off, of length 1. */
   readonly dir: V3;
   readonly segments: readonly SweepSegmentSpec[];
+  /** For each segment: where it starts, the way it goes there, and the way it goes at its end. */
+  readonly legs: readonly { readonly from: V3; readonly dir: V3; readonly end: V3 }[];
   readonly length: number;
 }
 
@@ -41,19 +43,27 @@ export function cableRoute(places: readonly V3[], bend: number): CableRoute | Ro
     if (needs > has + 1e-6) return { kind: 'tight', at: i, needs, has };
   }
   const segments: SweepSegmentSpec[] = [];
+  const legs: CableRoute['legs'][number][] = [];
+  let at = places[0]!;
   let length = 0;
   for (const [i, has] of gaps.entries()) {
     const straight = has - takes[i]! - takes[i + 1]!;
     if (straight > 1e-6) {
-      segments.push({ kind: 'line', to: along(places[i + 1]!, dirs[i]!, -takes[i + 1]!), label: `run${i + 1}` });
+      const to = along(places[i + 1]!, dirs[i]!, -takes[i + 1]!);
+      segments.push({ kind: 'line', to, label: `run${i + 1}` });
+      legs.push({ from: at, dir: dirs[i]!, end: dirs[i]! });
+      at = to;
       length += straight;
     }
     if (takes[i + 1]! === 0) continue;
     const turn = turns[i + 1]!;
     const inward = unit(sub(dirs[i + 1]!, dirs[i]!));
     const middle = along(places[i + 1]!, inward, bend / Math.cos(turn / 2) - bend);
-    segments.push({ kind: 'arc', via: middle, to: along(places[i + 1]!, dirs[i + 1]!, takes[i + 1]!), label: `bend${i + 1}` });
+    const to = along(places[i + 1]!, dirs[i + 1]!, takes[i + 1]!);
+    segments.push({ kind: 'arc', via: middle, to, label: `bend${i + 1}` });
+    legs.push({ from: at, dir: dirs[i]!, end: dirs[i + 1]! });
+    at = to;
     length += bend * turn;
   }
-  return { start: places[0]!, dir: dirs[0]!, segments, length };
+  return { start: places[0]!, dir: dirs[0]!, segments, legs, length };
 }

@@ -370,6 +370,8 @@ class Printer {
           f.copy && 'copy: true',
           ...c,
         ]);
+      case 'channel':
+        return call('channel', [q(f.target), `cable: ${q(f.cable.featureId)}`, f.open && `open: ${f.open}`, f.play && `play: ${f.play.expr}`, ...c]);
       case 'cable': {
         const spots = f.route.map((p) => tuple(...p.map((x) => x.expr)));
         return call('cable', [

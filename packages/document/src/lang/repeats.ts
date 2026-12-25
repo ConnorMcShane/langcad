@@ -1,7 +1,7 @@
 import { parseProgram, quoteName, type Statement } from './syntax';
 
 /** Steps that change a body, and so are often written as `part = fillet(...)`, the way a variable is set again in other languages. */
-const CHANGES = new Set(['fillet', 'chamfer', 'shell', 'hole', 'thread', 'draft', 'move', 'rotate', 'place', 'scale', 'mirror', 'linear_pattern', 'circular_pattern', 'union', 'subtract', 'common', 'split']);
+const CHANGES = new Set(['fillet', 'chamfer', 'shell', 'hole', 'thread', 'channel', 'draft', 'move', 'rotate', 'place', 'scale', 'mirror', 'linear_pattern', 'circular_pattern', 'union', 'subtract', 'common', 'split']);
 
 export interface Renamed {
   readonly from: string;

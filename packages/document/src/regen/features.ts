@@ -54,7 +54,7 @@ import { evalHelix, type HelixCurve } from './kinds/helix';
 import { evalThread } from './kinds/thread';
 import { evalImport } from './kinds/import';
 import { evalMove } from './kinds/move';
-import { evalCable } from './kinds/cable';
+import { evalCable, evalChannel } from './kinds/cable';
 import { evalPlace } from './kinds/place';
 import { evalRotate } from './kinds/rotate';
 import { evalScale } from './kinds/scale';
@@ -1516,6 +1516,8 @@ export async function evaluateActive(f: Feature, ctx: EvalContext): Promise<Outc
       return evalPlace(f, ctx);
     case 'cable':
       return evalCable(f, ctx);
+    case 'channel':
+      return evalChannel(f, ctx);
     case 'scale':
       return evalScale(f, ctx);
     case 'rib':

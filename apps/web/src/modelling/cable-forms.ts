@@ -1,7 +1,7 @@
 // A cable between two faces that are clicked (the Cable dialog, ADR-042). It leaves the middle of each face straight, and finds a way
 // from the one to the other with room for its bends. It does not look at what is between them: the check after the build does.
 
-import { cableRoute, EASY_BEND, LENGTH, type CableFeature } from '@cad/document';
+import { cableRoute, EASY_BEND, LENGTH, type CableFeature, type ChannelFeature, type Id } from '@cad/document';
 import { checkScalar, fail, nameCheck, type BuildContext, type BuildResult, type FieldErrors, type Pick } from './feature-forms';
 
 type V3 = readonly [number, number, number];
@@ -14,14 +14,17 @@ export interface CableDraft {
   readonly bend: string;
   /** The way of a stored cable. It stays until two faces are clicked. */
   readonly route?: CableFeature['route'];
+  /** Only for a new cable: the part that gets room for it, and the side from which it is laid in. No side: a round hole. */
+  readonly roomIn: Id | '';
+  readonly open: NonNullable<ChannelFeature['open']> | '';
 }
 
 export function defaultCableDraft(name: string): CableDraft {
-  return { kind: 'cable', name, diameter: '3 mm', bend: '' };
+  return { kind: 'cable', name, diameter: '3 mm', bend: '', roomIn: '', open: 'Z' };
 }
 
 export function draftFromCable(f: CableFeature): CableDraft {
-  return { kind: 'cable', name: f.name, diameter: f.diameter.expr, bend: f.bend?.expr ?? '', route: f.route };
+  return { kind: 'cable', name: f.name, diameter: f.diameter.expr, bend: f.bend?.expr ?? '', route: f.route, roomIn: '', open: 'Z' };
 }
 
 interface End {
@@ -91,4 +94,10 @@ export function buildCable(d: CableDraft, picks: readonly Pick[], ctx: BuildCont
       route, diameter: { expr: diameter.expr }, ...(bend?.ok ? { bend: { expr: bend.expr } } : {}),
     },
   };
+}
+
+/** The step that makes room for a new cable, when that was asked. */
+export function roomFor(d: CableDraft, cable: CableFeature): ChannelFeature | undefined {
+  if (d.roomIn === '') return undefined;
+  return { id: `${cable.id}_room`, name: `${cable.name} room`, kind: 'channel', suppressed: false, target: d.roomIn, cable: { featureId: cable.id }, ...(d.open === '' ? {} : { open: d.open }) };
 }

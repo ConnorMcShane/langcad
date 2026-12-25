@@ -400,6 +400,35 @@ fork_bore = extrude(fork_hole, through: true, cut: foot)
 lift = hinge(arm, on: foot, axis: axle.side(rod), from: -70 deg, to: 70 deg)
 hold = attach(axle, to: foot)`,
   },
+  {
+    name: 'cable-in-a-groove',
+    asks: /\b(cables?|wires?|wiring|cords?)\b/i,
+    shows: 'A cable from place to place, the groove it is laid in, small tabs that hold it down and a slot where it leaves through a wall.',
+    program: `model("Cable in a base")
+param width = 110 mm
+param depth = 60 mm
+param thick = 9 mm
+param wall = 3 mm
+param wire = 4 mm # over its sleeve
+param low = thick - 1.6 mm - wire / 2 # the middle of the cable: the holding tabs fit over it
+param out = 14 mm # how high it leaves through the back wall
+base_sketch = sketch(on: XY) { outline = rect(center: (0, 0), size: (width, depth), corner_radius: 6 mm) }
+base = extrude(base_sketch, distance: thick)
+back_sketch = sketch(on: base.top) { outline = rect(center: (0, depth / 2 - wall / 2), size: (70 mm, wall)) }
+back = extrude(back_sketch, distance: 20 mm, join: base)
+# The cable first, from the front edge to behind the back wall. It turns only where there is room for its bends.
+power = cable(from: (-30 mm, -depth / 2, low), to: (15 mm, depth / 2 + 8 mm, thick + out), via: [(-30 mm, -10 mm, low), (15 mm, -10 mm, low), (15 mm, 8 mm, low), (15 mm, 20 mm, thick + out)], diameter: wire, bend: 8 mm)
+# Then its room: a groove that is open above, also in the wall. Without open: it is a round hole all along.
+groove = channel(base, cable: power, open: Z)
+# Small tabs from one side and the other hold it down. They cover half of the groove, so it can be pushed in past them.
+tab_plane = plane(XY, offset: thick - 1.2 mm)
+tabs_sketch = sketch(on: tab_plane) {
+  one = rect(center: (-31.3 mm, -22 mm), size: (2.4 mm, 5 mm))
+  two = rect(center: (-10 mm, -8.7 mm), size: (5 mm, 2.4 mm))
+}
+tabs = extrude(tabs_sketch, distance: 1.2 mm, join: base)
+soft = chamfer(edges(base.bottom), distance: 0.8 mm)`,
+  },
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */

@@ -49,3 +49,36 @@ describe('a cable', () => {
     expect(b.report.diagnostics.filter((d) => d.code === 'PARTS_COLLIDE').every((d) => !/wire|w2/.test(d.message))).toBe(true);
   });
 });
+
+describe('room for a cable', () => {
+  const WIRE = 'power = cable(from: (-60, -20, 2), to: (0, 30, 9), via: [(-10, -20, 2), (0, 0, 2), (0, 14, 2), (0, 20, 9)], diameter: 2 mm, bend: 5 mm)\n';
+  const base = async (more: string) => {
+    const b = await build(WIRE + more);
+    return { b, facts: b.report.bodies.find((x) => x.id === 'base')!, codes: b.report.diagnostics.map((d) => d.code) };
+  };
+  it('a groove takes the cable, open above also where it climbs', async () => {
+    expect((await base('')).codes).toEqual(['PARTS_OVERLAP']);
+    const round = await base('room = channel(base, cable: power)');
+    const open = await base('room = channel(base, cable: power, open: Z)');
+    expect(round.codes).toEqual([]);
+    expect(open.codes).toEqual([]);
+    expect(open.facts.solids).toBe(1);
+    expect(open.facts.volume!).toBeLessThan(round.facts.volume!);
+  });
+  it('leaves the play that is asked for, and refuses one that is wider than the bend', async () => {
+    const [small, wide] = [await base('room = channel(base, cable: power, play: 0.1 mm)'), await base('room = channel(base, cable: power, play: 0.8 mm)')];
+    expect(wide.facts.volume!).toBeLessThan(small.facts.volume!);
+    const { b } = await base('room = channel(base, cable: power, play: 4 mm)');
+    expect(b.report.diagnostics[0]!.message).toContain('would run into itself');
+  });
+  it('says so when the cable passes the part by', async () => {
+    const b = await build('far = cable(from: (0, 0, 40), to: (30, 0, 40), diameter: 2 mm)\nroom = channel(base, cable: far)');
+    expect(b.report.ok).toBe(false);
+    expect(b.report.diagnostics[0]!.message).toContain('removes nothing');
+  });
+  it('a sharp bend gets a warning', async () => {
+    const sharp = (bend: string) => build(`w = cable(from: (0, 0, 10), to: (0, 20, 40), via: [(0, 0, 40)], diameter: 4 mm, bend: ${bend})`);
+    expect((await sharp('5 mm')).report.diagnostics.map((d) => d.code)).toEqual(['SHARP_BEND']);
+    expect((await sharp('8 mm')).report.diagnostics).toEqual([]);
+  });
+});

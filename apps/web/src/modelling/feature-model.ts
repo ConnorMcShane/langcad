@@ -57,6 +57,7 @@ export function featureKindLabel(kind: RowKind): string {
     case 'surface':
     case 'standardPart':
     case 'cable':
+    case 'channel':
       return KIND_LABELS[kind];
     case 'unknown':
       return 'Feature';
@@ -83,6 +84,7 @@ export function featureIcon(kind: RowKind): 'sketch' | 'extrude' | 'revolve' | '
     case 'place':
       return 'place';
     case 'cable':
+    case 'channel':
       return 'cable';
     case 'rotate':
       return 'rotate';

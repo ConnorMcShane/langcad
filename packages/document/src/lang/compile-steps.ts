@@ -339,6 +339,16 @@ export abstract class Steps extends Places {
       case 'rotate':
         if (!b.flag('copy')) this.movesAll('rotate', b.need('body'));
         return { ...base, kind: 'rotate', target: this.body(b.need('body')), axis: this.axis(b.need('about')), angle: this.scalar(b.need('angle'), 'angle'), copy: b.flag('copy') };
+      case 'channel': {
+        const v = b.need('cable');
+        const cable = v.t === 'ref' && v.path.length === 1 ? this.step(v.path[0]!.name, v.span, 'a cable') : this.fail('NOT_A_CABLE', 'cable is the name of a cable step', v.span, 'Such as channel(base, cable: power, open: Z).');
+        if (cable.kind !== 'cable') this.fail('NOT_A_CABLE', `'${cable.id}' is no cable`, v.span, 'Draw the cable first: power = cable(from: ..., to: ..., diameter: 3 mm).');
+        const side = b.get('open');
+        const said = side ? this.words(side.span).replace(/[\s+]/g, '') : undefined;
+        const open = side ? (FACINGS.find((x) => x === said) ?? this.fail('BAD_DIRECTION', 'expected a direction: X, -X, Y, -Y, Z or -Z', side.span)) : undefined;
+        const play = b.get('play');
+        return { ...base, kind: 'channel', target: this.body(b.need('body')), cable: { featureId: cable.id }, ...(open ? { open } : {}), ...(play ? { play: this.scalar(play, 'length') } : {}) };
+      }
       case 'cable': {
         const spot = (p: Value, what: string): readonly [ScalarInput, ScalarInput, ScalarInput] => {
           if (p.t !== 'tuple' || p.items.length !== 3) this.fail('EXPECTED_POINT', `${what} is a place in space, (x, y, z)`, p.span, 'Such as cable(from: (0, 0, 5), to: (60, 20, 5), via: [(30, 0, 12)], diameter: 2 mm).');

@@ -71,7 +71,7 @@ A round face is an axis too: `axis: bore.side(circle)`. A joint makes no shape: 
 
 ## Parts that are bought
 
-`at` is a place on the face the part sits on, `facing` the way it stands out of it. The shaft of a screw goes the other way. Or `at` names a hole or shape of a sketch, also on a slope: it faces out of that.
+`at` is a place on the face the part sits on, `facing` the way it stands out of it. The shaft of a screw goes the other way. Or `at` names a shape of a sketch, also on a slope: it faces out of that.
 
 ```
 bolts = screw("M5", length: 20 mm, at: [(-15, 0, 12), (15, 0, 12)])
@@ -80,7 +80,7 @@ lid_inserts = insert("M3", at: (0, 0, 15))
 drive = motor("NEMA17", at: (0, 0, 0))  # at: where its shaft comes out
 ```
 
-They make no holes: cut the hole, and a `polygon` pocket for a nut, `sliding` wider. A screw is as long as what it passes through, plus its nut. To screw into printed plastic, use a brass `insert`. Sizes are in the references, other parts in `find_part`. Show each wire with `cable`, from socket to socket.
+They make no holes: cut the hole, and a `polygon` pocket for a nut, `sliding` wider. A screw is as long as what it passes through, plus its nut. To screw into printed plastic, use a brass `insert`. Sizes are in the references, other parts in `find_part`. Show wires with `cable`, socket to socket.
 
 ## Holes
 
@@ -120,10 +120,10 @@ rim = edge(post.top, post.side(outline))  # to use later: fillet(rim, radius: 1 
 
 1. List what was asked: every size, hole and relation. Decide the origin, and for each piece the plane that shows its outline.
    Think of the part in use. What it holds could move in six directions: give each one a stop, such as a lip, a hook or a screw. Say how it goes in and out, what tightens each clamp and holds each adjustment. Make the usual sizes of what it fits on params.
-2. Under the params, write what was asked as `expect` lines: `expect(size: (80, 50, 60))` for the whole part, and `expect(hole: 5.5 mm, at: (25, 0, 45))` for each hole whose place was given. Take them from the request.
+2. Under the params, write `expect` lines: `expect(size: (80, 50, 60))` for the whole part, and `expect(hole: 5.5 mm, at: (25, 0, 45))` for each hole whose place was given. Take them from the request.
 3. Write the main body, then joins, cuts and holes, patterns, fillets and chamfers.
 4. Build, and fix the first error first.
-5. Check the report and the picture against your list: size, solids, each hole.
+5. Check the report and the picture against your list.
 6. Stop when every item is confirmed. Fix a weakness that you would have to mention.
 
 ## Example
@@ -465,6 +465,12 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - thickness: length, required. how much
   - direction: outward | inward. default outward
   - body: body. the body to change; needed only when it is not clear from the other settings
+**channel** Room for a cable in a part, along the whole cable. With open it is a groove in which the cable is laid from that side; without, a round hole through the part.
+  - body (no name needed) body, required. the part to cut
+  - cable: cable step, required. the cable it is for
+  - open: Z. the open side: X, -X, Y, -Y, Z or -Z.
+  - play: length. room on each side of the cable (default 0.3 mm)
+  - Example: `power_groove = channel(base, cable: power, open: Z)`
 
 ### Repeats
 
@@ -632,7 +638,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - turn: angle. turns it about that direction
   - sha256: "hash". for a saved part: its stored shape, from find_part
   - Example: `volume = part("potentiometer-16mm", at: (0, 0, 27))`
-**cable** A cable or a wire that you can see, with its length in the parts list. It runs straight from place to place and bends round at each via. It makes no hole or channel, and it does not follow a joint.
+**cable** A cable or a wire that you can see, with its length in the parts list. It runs straight from place to place and bends round at each via. It makes no room for itself: that is channel. It does not follow a joint.
   - from: (x, y, z), required. where it starts, such as the face of a socket
   - to: (x, y, z), required. where it ends
   - via: [(x, y, z), ...]. the places between, in order. Start and end with one straight out of each socket

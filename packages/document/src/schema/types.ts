@@ -674,6 +674,18 @@ export interface CableFeature extends FeatureBase {
 }
 
 /**
+ * Room for a cable in the body `target` (ADR-042). It follows the cable, with `play` round it (0.3 mm when absent). With `open` it is a
+ * groove that is open on that side; without, a round hole.
+ */
+export interface ChannelFeature extends FeatureBase {
+  readonly kind: 'channel';
+  readonly target: Id;
+  readonly cable: { readonly featureId: Id };
+  readonly open?: 'X' | '-X' | 'Y' | '-Y' | 'Z' | '-Z';
+  readonly play?: ScalarInput;
+}
+
+/**
  * A feature whose kind this build does not know. It is kept verbatim, so a file saved by a
  * newer build is not corrupted by an older one. It is reported as unsupported, never evaluated.
  */
@@ -711,6 +723,7 @@ export type Feature =
   | StandardPartFeature
   | PlaceFeature
   | CableFeature
+  | ChannelFeature
   | UnknownFeature;
 
 export type FeatureKind = Feature['kind'];

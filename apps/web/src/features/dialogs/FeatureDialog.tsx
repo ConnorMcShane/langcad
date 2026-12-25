@@ -58,7 +58,7 @@ import { StandardPartFields } from './StandardPartFields';
 import { buildMotor, buildStandardPart, fillsHoles, insertName, openingsFor, seatOfPick, sitsOnFace, wallOfPick, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { CableFields } from './CableFields';
 import { PlaceFields } from './PlaceFields';
-import { buildCable, type CableDraft } from '../../modelling/cable-forms';
+import { buildCable, roomFor, type CableDraft } from '../../modelling/cable-forms';
 import { buildPlace, facesOfPlace, fitOf, pairsOf, type PlaceDraft } from '../../modelling/place-forms';
 import { MoveFields, RotateFields, ScaleFields } from './TransformFields';
 import { ThickenFields, TiltFields } from './ThickenFields';
@@ -508,7 +508,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         modelling.discardPreview();
         return;
       }
-      void modelling.preview(previewLabel(session), changeFor(session, previewOf(r.feature), stepsBefore(draft, session, picks, ctx))).then((o) => {
+      void modelling.preview(previewLabel(session), changeFor(session, previewOf(r.feature), stepsBefore(draft, session, picks, ctx), stepsAfter(draft, session, r.feature))).then((o) => {
         if (mine === seq.current) setRefusal(o.status === 'refused' ? { code: o.code, message: o.message } : null);
       });
     }, PREVIEW_DELAY_MS);
@@ -600,8 +600,8 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
     setSubmitError(null);
     try {
       const before = stepsBefore(draft, session, picks, ctx);
-      let out = await modelling.preview(previewLabel(session), changeFor(session, result.feature, before));
-      if (out.status === 'superseded') out = await modelling.preview(previewLabel(session), changeFor(session, result.feature, before));
+      let out = await modelling.preview(previewLabel(session), changeFor(session, result.feature, before, stepsAfter(draft, session, result.feature)));
+      if (out.status === 'superseded') out = await modelling.preview(previewLabel(session), changeFor(session, result.feature, before, stepsAfter(draft, session, result.feature)));
       if (out.status === 'unchanged') {
         keepViewOfDialog();
         closeFeatureDialog();
@@ -863,7 +863,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
         ) : null}
         {draft.kind === 'cable' ? (
           <>
-            <CableFields draft={draft} update={update as (p: Partial<CableDraft>) => void} errors={errors} attempted={attempted} env={env} picked={picks.length} />
+            <CableFields draft={draft} update={update as (p: Partial<CableDraft>) => void} errors={errors} attempted={attempted} env={env} picked={picks.length} doc={docBefore} parts={session.editing ? [] : inputIds} />
             {picks.length > 0 ? <PickList title="Faces" kind="face" picks={picks} doc={docBefore} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} /> : null}
           </>
         ) : null}
@@ -982,11 +982,11 @@ function previewLabel(session: Session): string {
 }
 
 /** The document change that makes the feature: added at the end of the tree, or replacing the edited feature. */
-function changeFor(session: Session, feature: Feature, before: readonly Feature[] = []): (doc: ReturnType<typeof modelling.getState>['document']) => ReturnType<typeof modelling.getState>['document'] {
+function changeFor(session: Session, feature: Feature, before: readonly Feature[] = [], after: readonly Feature[] = []): (doc: ReturnType<typeof modelling.getState>['document']) => ReturnType<typeof modelling.getState>['document'] {
   if (session.editing) return (d) => editFeature(d, session.featureId, () => feature);
   if (feature.kind === 'hole') return (d) => addHole(d, feature);
   if (feature.kind === 'pattern') return (d) => (feature.spec.type === 'mirror' ? addMirror(d, feature) : addPattern(d, feature));
-  return (d) => [...before, feature].reduce((doc, f) => addFeature(doc, f), d);
+  return (d) => [...before, feature, ...after].reduce((doc, f) => addFeature(doc, f), d);
 }
 
 /** Points of one sketch, by id, as the document stores them (construction points are not offered). */
@@ -1053,6 +1053,12 @@ function seatsOf(picks: readonly Pick[], ctx: BuildContext): (Seat | null)[] {
 function wallUnder(picks: readonly Pick[], ctx: BuildContext): MotorWall | null | undefined {
   const pick = picks.at(-1);
   return pick && wallOfPick(pick, ctx, bodyCatalog.getState().bodies[pick.bodyId]);
+}
+
+/** Steps that go in with a new feature, just after it. */
+function stepsAfter(draft: FeatureDraft, session: Session, feature: Feature): Feature[] {
+  const room = draft.kind === 'cable' && feature.kind === 'cable' && !session.editing ? roomFor(draft, feature) : undefined;
+  return room ? [room] : [];
 }
 
 /** Steps that go in with a new feature, just before it. */

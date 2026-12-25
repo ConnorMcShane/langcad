@@ -52,3 +52,31 @@ test('a cable runs between two faces that are clicked, and can be made thicker',
   await expect(text(page)).toHaveValue(/diameter: 4 mm, bend: 9 mm\)/);
   expect(errors).toEqual([]);
 });
+
+test('a new cable can get a groove to lie in', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await open(page);
+  await page.getByTestId('program-toggle').click();
+  await text(page).fill(`${PARTS}c = sketch(on: XY) {
+  r = rect(center: (0, 0), size: (58, 30))
+}
+middle = extrude(c, distance: 40 mm)
+`);
+  await text(page).press('ControlOrMeta+Enter');
+  await expect.poll(async () => (await bodyVolumes(page)).length, { timeout: 20_000 }).toBe(3);
+  await waitIdle(page);
+  await page.getByTestId('program-toggle').click();
+  await page.getByTestId('new-cable').click();
+  await settleCamera(page);
+  await clickFace(page, [-46, 0, 15]);
+  await clickFace(page, [45, 0, 25]);
+  await page.getByTestId('field-cable-room').selectOption('middle');
+  await expect(page.getByTestId('field-cable-open')).toHaveValue('Z');
+  await page.getByTestId('dialog-ok').click();
+  await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 30_000 });
+  await waitIdle(page);
+  await page.getByTestId('program-toggle').click();
+  await expect(text(page)).toHaveValue(/channel\(middle, cable: \w+, open: Z\)/);
+  expect(await bodyVolumes(page)).toHaveLength(4);
+  expect(errors).toEqual([]);
+});

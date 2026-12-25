@@ -633,6 +633,8 @@ The window reads the program that it would write before it is kept, so a belt th
 
 A cable is bought, not made: it is in the parts list with its length, and the print checks leave it out. It bends, so it goes in last, needs no straight way in and is in no other part's way. One that runs through a part as drawn is reported. What a joint does to a cable is not looked at.
 
+**Room for it.** `channel(body, cable, open, play)` cuts a body along the whole cable, 0.3 mm wider on each side. With `open` it is a groove up to past the body on that side, also where the cable climbs; without, a round hole. It refers to the cable, so it follows when the program changes the cable. Clips are drawn as small tabs, in an example, and are no step of their own.
+
 **Why not a sweep.** A sweep needs a sketch for its path, and that is flat. A cable goes from any place to any other.
 
 **Limits.** The places are numbers or formulas and do not follow a part that is moved by hand. The way does not avoid parts by itself. Nothing is known of pins, current or thickness of the copper.

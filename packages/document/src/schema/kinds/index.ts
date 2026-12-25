@@ -11,7 +11,7 @@ import { helixKind } from './helix';
 import { importKind } from './import';
 import { loftKind } from './loft';
 import { moveKind } from './move';
-import { cableKind } from './cable';
+import { cableKind, channelKind } from './cable';
 import { placeKind } from './place';
 import { ribKind } from './rib';
 import { rotateKind } from './rotate';
@@ -43,6 +43,7 @@ export const NEW_KIND_SPECS = {
   standardPart: standardPartKind,
   place: placeKind,
   cable: cableKind,
+  channel: channelKind,
 } as const;
 
 export type NewKind = keyof typeof NEW_KIND_SPECS;

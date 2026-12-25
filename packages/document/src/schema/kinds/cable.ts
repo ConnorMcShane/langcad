@@ -1,7 +1,8 @@
 // A cable (kind `cable`, ADR-042): a round wire through places in space, with smooth bends. It makes one body with this step's id.
-import type { CableFeature } from '../types';
-import { compact, listProblem, scalarProblem } from './common';
+import type { CableFeature, ChannelFeature } from '../types';
+import { compact, enumProblem, idProblem, listProblem, scalarProblem } from './common';
 import { NO_BODIES, type KindSpec } from './spec';
+import { FACINGS } from './standard-part';
 
 export const cableKind: KindSpec<CableFeature> = {
   label: 'Cable',
@@ -13,5 +14,19 @@ export const cableKind: KindSpec<CableFeature> = {
   ]),
   writes: () => undefined,
   creates: () => true,
+  consumes: () => NO_BODIES,
+};
+
+/** Room for a cable, cut into a body (kind `channel`). */
+export const channelKind: KindSpec<ChannelFeature> = {
+  label: 'Channel',
+  problems: (f) => compact([
+    idProblem(f.target, 'The body to cut'),
+    idProblem((f.cable as ChannelFeature['cable'] | undefined)?.featureId, 'The cable'),
+    f.open === undefined ? null : enumProblem(f.open, FACINGS, 'The open side'),
+    f.play === undefined ? null : scalarProblem(f.play, 'The play', 'length', 'zero'),
+  ]),
+  writes: (f) => f.target,
+  creates: () => false,
   consumes: () => NO_BODIES,
 };
