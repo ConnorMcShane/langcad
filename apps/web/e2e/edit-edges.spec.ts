@@ -56,7 +56,7 @@ test('each piece of an edge that is in two pieces can be rounded, and edited lat
     await page.getByTestId('field-size').fill('2 mm');
     await page.getByTestId('dialog-ok').click();
     await expect(page.getByTestId('feature-dialog')).toHaveCount(0, { timeout: 20_000 });
-    const made = /fillet\(edges\(block\.top, near: \((-?[\d.]+), -10, 10\)\), radius: 2 mm\)/.exec(await text(page));
+    const made = /fillet\(edge\(block\.top, block\.side\(r_bottom\), near: \((-?[\d.]+), -10, 10\)\), radius: 2 mm\)/.exec(await text(page));
     expect(made, await text(page)).not.toBeNull();
     expect(Number(made?.[1])).toBeCloseTo(x, 3);
     // Opened again, it finds the same piece.

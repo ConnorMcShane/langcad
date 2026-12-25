@@ -192,6 +192,8 @@ export interface TopoSelect {
   readonly madeBy?: Id;
   /** Faces: only these. Edges: only edges on one of these faces. Provenance keys. */
   readonly on?: readonly string[];
+  /** Edges: only the ones where these two faces meet. Two faces can meet along several edges, and `near` tells them apart. */
+  readonly between?: readonly [string, string];
   /** Straight edges along this direction, or flat faces that contain it. */
   readonly parallel?: readonly [number, number, number];
   /** Flat faces that look this way. */

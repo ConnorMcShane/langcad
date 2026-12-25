@@ -193,7 +193,7 @@ export function PlaneDialog({ state }: { state: PlaneDialogState }) {
           return;
         }
         if (hit.kind === 'edge') {
-          setAxis({ kind: 'edge', edge: { ...topo, cardinality: 'one' } });
+          setAxis({ kind: 'edge', edge: topo });
           setAxisLabel(`Edge ${hit.index + 1}`);
         } else {
           setAxis({ kind: 'cylinder', face: topo });

@@ -26,6 +26,29 @@ describe('history -> text -> history', () => {
   });
 });
 
+describe('one of several edges between the same two faces', () => {
+  const PLATE = `model("A")
+param wide = 40 mm
+s = sketch(on: XY) { o = rect(center: (0, 0), size: (wide, 40)) }
+plate = extrude(s, distance: 10 mm)
+`;
+  it.each(['(12, -20, 10)', '(wide / 2 - 8 mm, -20 mm, 10 mm)'])('is named with near: %s, and comes back the same', (near) => {
+    const c = compileProgram(`${PLATE}soft = fillet(edge(plate.top, plate.side(o_bottom), near: ${near}), radius: 1 mm)\n`);
+    expect(c.diagnostics).toEqual([]);
+    const soft = c.document.features.find((f) => f.id === 'soft');
+    expect(soft?.kind === 'fillet' && soft.edges[0]).toMatchObject({ cardinality: 'one', query: { kind: 'select', between: ['plate/cap:top', 'plate/lat:o_bottom'], near: [12, -20, 10] } });
+    const { text, raw } = roundTrip(c.document);
+    expect(raw).toEqual([]);
+    expect(text).toContain('edge(plate.top, plate.side(o_bottom), near: (');
+  });
+
+  it('near: needs a place, and does not go with many:', () => {
+    const code = (more: string) => compileProgram(`${PLATE}soft = fillet(edge(plate.top, plate.side(o_bottom), ${more}), radius: 1 mm)\n`).diagnostics[0]?.code;
+    expect(code('near: 4 mm')).toBe('EXPECTED_POINT');
+    expect(code('near: (0, 0, 0), many: true')).toBe('NAMED_FACES');
+  });
+});
+
 describe('parts that are placed, and fits as words (ADR-024)', () => {
   const PARTS = `model("A")
 param rod = 6 mm

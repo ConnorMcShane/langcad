@@ -109,9 +109,9 @@ corner = fillet(edge(channel.side(outline_5), channel.side(outline_6)), radius: 
 ```
 edges(plate, parallel: Z)  # upright edges of the whole body
 edges(plate.top)  # all edges of one face
-edges(boss)  # edges of what the step boss made
+edges(boss)  # what the step boss made
 edges(plate, parallel: X, near: (0, width / 2, t))  # the edge nearest to a place
-edge(plate.top, plate.side(outline_right))  # one edge: where two faces meet
+edge(plate.top, plate.side(outline_right))  # where two faces meet
 faces(plate, normal: +Z, furthest: +Z)  # the highest flat face
 rim = edge(post.top, post.side(outline))  # to use later: fillet(rim, radius: 1 mm)
 ```
@@ -577,6 +577,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - b (no name needed) face. the other
   - of: step. the step that made it
   - many: true. every piece of it
+  - near: (x, y, z). if there are several: the nearest
 **face** A face by its full name, as the report prints it.
   - key (no name needed) "name", required. the name
   - of: step. the step that made it

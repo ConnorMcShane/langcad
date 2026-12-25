@@ -49,7 +49,8 @@ class Printer {
   }
 
   topo(ref: TopoRef): string {
-    if (ref.query?.kind === 'select') return this.select(ref, ref.query);
+    const rule = ref.query?.kind === 'select' ? ref.query : undefined;
+    if (rule && !rule.between) return this.select(ref, rule);
     const many = ref.cardinality === 'many' && 'many: true';
     if (ref.type === 'vertex') return call('vertex', [str(ref.key), ref.key.split('/')[0] !== ref.featureId && `of: ${q(ref.featureId)}`]);
     if (ref.type === 'face') {
@@ -57,11 +58,15 @@ class Printer {
       if (!many) return t;
       return call('face', [str(ref.key), ref.key.split('/')[0] !== ref.featureId && `of: ${q(ref.featureId)}`, many]);
     }
-    const pair = facesOfEdgeKey(ref.key);
+    const pair = rule?.between ?? facesOfEdgeKey(ref.key);
     if (!pair) return call('edge', [str(ref.key), ref.key.split('/')[0] !== ref.featureId && `of: ${q(ref.featureId)}`, many]);
     const maker = (k: string): Id => k.split('/')[0]!;
     const [a, b] = maker(pair[0]) === ref.featureId || maker(pair[1]) !== ref.featureId ? pair : [pair[1], pair[0]];
-    return call('edge', [this.face(a, maker(a)), this.face(b, maker(b)), maker(a) !== ref.featureId && `of: ${q(ref.featureId)}`, many]);
+    return call('edge', [this.face(a, maker(a)), this.face(b, maker(b)), maker(a) !== ref.featureId && `of: ${q(ref.featureId)}`, many, rule && this.near(rule)]);
+  }
+
+  private near(s: TopoSelect): string | undefined {
+    return s.nearBy ? `near: (${s.nearBy.map((x) => x.expr).join(', ')})` : s.near && `near: ${tuple(...s.near)}`;
   }
 
   private select(ref: TopoRef, s: TopoSelect): string {
@@ -76,7 +81,7 @@ class Printer {
       s.geom !== undefined && `kind: ${/^[a-z]+$/i.test(s.geom) ? s.geom : str(s.geom)}`,
       s.radiusBy ? `radius: ${s.radiusBy.expr}` : s.radius !== undefined && `radius: ${fmt(s.radius)} mm`,
       s.furthest && `furthest: ${direction(s.furthest, true)}`,
-      s.nearBy ? `near: (${s.nearBy.map((x) => x.expr).join(', ')})` : s.near && `near: ${tuple(...s.near)}`,
+      this.near(s),
     ]);
   }
 

@@ -4,7 +4,7 @@ import { LENGTH, evaluateSource } from '../expr';
 import { frameOnFace } from '../geometry/frames';
 import type { PlaneFrame } from '../geometry/frames';
 import { offsetFrame, ORIGIN_FRAMES, yDirOf } from '../geometry/frames';
-import { edgeKeyFromFaces } from '../schema/edge-keys';
+import { edgeKeyFromFaces, facesOfEdgeKey } from '../schema/edge-keys';
 import type { AxisRef, ExtrudeFeature, Feature, Id, OriginPlane, PlaneRef, ProfileRef, ScalarInput, TopoRef, TopoSelect, TopoType } from '../schema/types';
 import { OP_BY_NAME, OPS, closest } from './catalog';
 import type { DetectedRegion } from '../sketch/profiles';
@@ -162,16 +162,24 @@ export abstract class Places extends Values {
       const b = this.bind(spare ? { ...v, args: v.args.slice(1) } : v, OP_BY_NAME.get('edge')!);
       const av = b.need('a');
       const many = b.flag('many');
+      const near = b.get('near');
+      if (near && many) this.fail('NAMED_FACES', 'near: chooses one edge, and many: takes them all', near.span, 'Leave one of the two out.');
+      // Two faces can meet along several edges. The place then says which one.
+      const between = (key: string, by: Id): { refs: TopoRef[]; body: Id } => {
+        if (!near) return one(key, by, undefined, many);
+        const pair = facesOfEdgeKey(key) ?? this.fail('NAMED_FACES', 'near: needs an edge named by its two faces', near.span, 'Such as edge(plate.top, plate.side(outline_right), near: (10, 0, 5)).');
+        return one(this.written(v), by, { kind: 'select', between: pair, ...this.nearest(near) });
+      };
       if (av.t === 'str') {
         const by = this.maker(b.get('of'), av);
-        return one(av.value, by, undefined, many);
+        return between(av.value, by);
       }
       const x = this.topo(av, 'face');
       const y = this.topo(b.get('b') ?? this.fail('MISSING_SETTING', 'edge needs two faces', v.span, 'Such as edge(plate.top, plate.side(outline_right)).'), 'face');
       const [p, q] = [x.refs[0]!, y.refs[0]!];
       if (x.refs.length !== 1 || y.refs.length !== 1 || p.query || q.query) this.fail('NAMED_FACES', 'edge needs two faces by name, such as plate.top and plate.side(...)', v.span, 'To choose by position use edges(body, on: face, ...).');
       const by = b.get('of') ? this.maker(b.get('of'), av) : p.featureId;
-      return one(edgeKeyFromFaces(p.key, q.key), by, undefined, many);
+      return between(edgeKeyFromFaces(p.key, q.key), by);
     }
     if ((op === 'face' && type === 'face') || (op === 'vertex' && type === 'vertex')) {
       const b = this.bind(v, OP_BY_NAME.get(op)!);
@@ -201,7 +209,6 @@ export abstract class Places extends Values {
       };
       const size = (x: Value) => this.quantity(x, LENGTH, 'length');
       const near = b.get('near');
-      if (near && (near.t !== 'tuple' || near.items.length !== 3)) this.fail('EXPECTED_POINT', 'near is a place (x, y, z)', near.span);
       const kind = b.get('kind');
       const radius = b.get('radius');
       const parallel = dir('parallel');
@@ -210,10 +217,7 @@ export abstract class Places extends Values {
       const on = [...(onFaces?.keys ?? []), ...(extra?.keys ?? [])];
       if (onFaces && extra) this.fail('NAMED_FACES', 'give the faces once: either first or with on:', also!.span);
       // With a param in it, the formula is kept too, so the choice follows the part when a size changes.
-      const by = (what: 'near' | 'radius', r: readonly (Len & { constant: boolean })[]): Partial<TopoSelect> => {
-        const formulas = r.every((x) => x.constant) ? undefined : r.map((x) => ({ expr: x.text }));
-        return what === 'near' ? { near: r.map((x) => x.num) as unknown as [number, number, number], ...(formulas ? { nearBy: formulas } : {}) } : { radius: r[0]!.num, ...(formulas ? { radiusBy: formulas[0]! } : {}) };
-      };
+      const round = (r: Len & { constant: boolean }): Partial<TopoSelect> => ({ radius: r.num, ...(r.constant ? {} : { radiusBy: { expr: r.text } }) });
       const query: TopoSelect = {
         kind: 'select',
         ...(scope && scope.id !== body ? { madeBy: scope.id } : {}),
@@ -221,9 +225,9 @@ export abstract class Places extends Values {
         ...(parallel ? { parallel } : {}),
         ...(normal ? { normal } : {}),
         ...(kind ? { geom: kind.t === 'str' ? kind.value : kind.t === 'ref' ? kind.path[0]!.name : this.fail('BAD_WORD', 'expected a kind such as line, circle, plane or cylinder', kind.span) } : {}),
-        ...(radius ? by('radius', [size(radius)]) : {}),
+        ...(radius ? round(size(radius)) : {}),
         ...(furthest ? { furthest } : {}),
-        ...(near?.t === 'tuple' ? by('near', near.items.map(size)) : {}),
+        ...(near ? this.nearest(near) : {}),
       };
       return one(this.written(v), body, query, true);
     }
@@ -231,6 +235,13 @@ export abstract class Places extends Values {
     const near = closest(op, OPS.filter((o) => o.group === 'select').map((o) => o.name));
     if (v.path.length === 1 && v.path[0]!.name === 'plane') this.fail('PLANE_INSIDE', 'a plane is a step of its own, and a sketch takes its name', v.span, 'Write it above the sketch, such as: mid = plane(YZ, offset: 10 mm), and then sketch(on: mid).', this.ownLine(v, 'plane'));
     return this.fail(`EXPECTED_${type.toUpperCase()}`, `'${v.path.map((p) => p.name).join('.')}(...)' does not give ${type}s`, v.span, near ? `Did you mean ${near}?` : type === 'edge' ? 'Use edges(...) or edge(face, face).' : 'Use step.top, step.side(curve) or faces(...).');
+  }
+
+  /** The place of `near:`. With a param in it, the formulas are kept too, so the choice follows the part when a size changes. */
+  private nearest(v: Value): Partial<TopoSelect> {
+    if (v.t !== 'tuple' || v.items.length !== 3) this.fail('EXPECTED_POINT', 'near is a place (x, y, z)', v.span);
+    const at = v.items.map((x) => this.quantity(x, LENGTH, 'length'));
+    return { near: at.map((x) => x.num) as unknown as [number, number, number], ...(at.every((x) => x.constant) ? {} : { nearBy: at.map((x) => ({ expr: x.text })) }) };
   }
 
   /** For edges(edge(A, B)): the edges( ) around an edge that says nothing more. */

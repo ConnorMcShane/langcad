@@ -115,9 +115,9 @@ corner = fillet(edge(channel.side(outline_5), channel.side(outline_6)), radius: 
 \`\`\`
 edges(plate, parallel: Z)  # upright edges of the whole body
 edges(plate.top)  # all edges of one face
-edges(boss)  # edges of what the step boss made
+edges(boss)  # what the step boss made
 edges(plate, parallel: X, near: (0, width / 2, t))  # the edge nearest to a place
-edge(plate.top, plate.side(outline_right))  # one edge: where two faces meet
+edge(plate.top, plate.side(outline_right))  # where two faces meet
 faces(plate, normal: +Z, furthest: +Z)  # the highest flat face
 rim = edge(post.top, post.side(outline))  # to use later: fillet(rim, radius: 1 mm)
 \`\`\`

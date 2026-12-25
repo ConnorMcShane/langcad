@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { edgeKeyFromFaces, type Fingerprint, type PlaneFrame, type TopoRef, type V3 } from '@cad/language';
+import { indexOfShownKey, shownKeyOf } from '../src/display/keys';
 import type { HistoryMapping, KernelResult, OutSubshape, ProfileRegion } from '../src/contracts/kernel';
-import { fingerprintScore, generatedKey, resolveRef, splitKey, trackShape, type TrackedShape } from '../src/provenance/provenance';
+import { fingerprintScore, generatedKey, resolveRef, splitKey, topoRefTo, trackShape, type TrackedShape } from '../src/provenance/provenance';
 
 const XY: PlaneFrame = { origin: [0, 0, 0], xDir: [1, 0, 0], normal: [0, 0, 1] };
 
@@ -50,6 +51,27 @@ function shape(items: [string, Fingerprint][], aliases: [string, number][] = [])
     aliases: new Map(aliases),
   };
 }
+
+describe('provenance: two edges between the same two faces', () => {
+  const arc = (index: number, x: number, key = 'd/lat:a&d/lat:b') => ({ kind: 'edge' as const, index, key, fingerprint: { type: 'edge' as const, geom: 'circle', length: 90, centroid: [x, 0, 16] as V3 }, createdBy: 'd' });
+  const s: TrackedShape = { items: [arc(0, 9, 'd/lat:b&d/lat:c'), arc(1, 37.70412), arc(2, -37.70412)], aliases: new Map() };
+
+  it('each has a display key of its own, which leads back to it', () => {
+    const keys = [0, 1, 2].map((i) => shownKeyOf(s, 'edge', i)!);
+    expect(new Set(keys).size).toBe(3);
+    expect(keys.map((k) => indexOfShownKey(s, 'edge', k))).toEqual([0, 1, 2]);
+    expect(indexOfShownKey(s, 'edge', `${keys[1]}#3`)).toBeUndefined();
+  });
+
+  it('a reference to one of them says where it is, and finds that one, also when the part has grown', () => {
+    const ref = topoRefTo(s, 'edge', 2)!;
+    expect(ref.query).toEqual({ kind: 'select', between: ['d/lat:a', 'd/lat:b'], near: [-37.7, 0, 16] });
+    expect(resolveRef(ref, s)).toMatchObject({ state: 'resolved', targets: [2] });
+    const grown: TrackedShape = { ...s, items: [arc(0, -37.7, 'd/lat:b&d/lat:c'), arc(1, -60), arc(2, 60)] };
+    expect(resolveRef(ref, grown)).toMatchObject({ state: 'resolved', targets: [1] });
+    expect(topoRefTo(s, 'edge', 0)).not.toHaveProperty('query');
+  });
+});
 
 describe('provenance: resolver', () => {
   it('exact key resolves to one target', () => {

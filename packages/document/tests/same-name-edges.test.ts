@@ -15,7 +15,7 @@ describe('edges with the same name', () => {
   });
   it('are told apart by their place, each leading to itself', () => {
     for (const i of [0, 2]) expect(resolveRef(topoRefTo(shape, 'edge', i)!, shape)).toMatchObject({ state: 'resolved', targets: [i] });
-    expect(topoRefTo(shape, 'edge', 0)!.query).toEqual({ kind: 'select', on: ['block/cap:top'], near: [-17.5, -10, 10] });
+    expect(topoRefTo(shape, 'edge', 0)!.query).toEqual({ kind: 'select', between: ['block/cap:top', 'block/lat:front'], near: [-17.5, -10, 10] });
   });
   it('and an edge with a name of its own goes by that name', () => {
     expect(topoRefTo(shape, 'edge', 1)!.query).toBeUndefined();

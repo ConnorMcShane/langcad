@@ -106,6 +106,13 @@ export function selectTopo(type: TopoType, rule: TopoSelect, shape: TrackedShape
     const on = rule.on;
     found = found.filter((i) => on.some((k) => (type === 'face' ? isKey(i.key, k) : (facesOfEdgeKey(i.key) ?? []).some((f) => isKey(f, k)))));
   }
+  if (rule.between) {
+    const [a, b] = rule.between;
+    found = found.filter((i) => {
+      const f = facesOfEdgeKey(i.key);
+      return f !== undefined && ((isKey(f[0], a) && isKey(f[1], b)) || (isKey(f[0], b) && isKey(f[1], a)));
+    });
+  }
   if (rule.geom !== undefined) found = found.filter((i) => i.fingerprint.geom === rule.geom);
   if (rule.radius !== undefined) found = found.filter((i) => i.fingerprint.radius !== undefined && Math.abs(i.fingerprint.radius - rule.radius!) < LENGTH_TOLERANCE);
   if (rule.parallel) {
@@ -368,8 +375,9 @@ export function topoRefTo(shape: TrackedShape, kind: 'face' | 'edge', index: num
   if (!item) return undefined;
   const ref: TopoRef = { featureId: item.createdBy, type: kind, key: item.key, fingerprint: item.fingerprint, cardinality: 'one' };
   // A rim that something stands on is several edges between the same two faces, so the name alone does not say which. The place does.
-  const faces = kind === 'edge' && shape.items.some((i) => i !== item && i.kind === kind && i.key === item.key) ? facesOfEdgeKey(item.key) : undefined;
-  if (!faces) return ref;
-  const [x, y, z] = item.fingerprint.centroid.map((v) => Math.round(v * 1000) / 1000 + 0);
-  return { ...ref, cardinality: 'many', query: { kind: 'select', on: [faces[0]], near: [x!, y!, z!] } };
+  const between = kind === 'edge' && shape.items.some((i) => i !== item && i.kind === kind && i.key === item.key) ? facesOfEdgeKey(item.key) : undefined;
+  if (!between) return ref;
+  // Read by people in the program, so to a hundredth of a millimetre.
+  const [x, y, z] = item.fingerprint.centroid.map((v) => Math.round(v * 100) / 100 + 0);
+  return { ...ref, query: { kind: 'select', between, near: [x!, y!, z!] } };
 }

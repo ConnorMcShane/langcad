@@ -76,7 +76,7 @@ export function readClicks<P extends JointPick>(d: JointDraft, picks: readonly P
     return k < 0 ? undefined : (`${ref.fingerprint.axis![k]! < 0 ? '-' : ''}${'XYZ'[k]!}` as WorldWay);
   };
   const line = edge && refOf(edge, 'edge');
-  const axis = line ? ({ kind: 'edge', edge: { ...line, cardinality: 'one' } } as const) : (axisOf(own) ?? axisOf(held));
+  const axis = line ? ({ kind: 'edge', edge: line } as const) : (axisOf(own) ?? axisOf(held));
   const used = picks.filter((p) => p === own || p === held || p === edge);
   return { body, other: held?.bodyId ?? d.other, ...(axis ? { axis } : {}), used };
 }

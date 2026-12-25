@@ -54,7 +54,7 @@ export function buildHelix(d: HelixDraft, ctx: BuildContext): BuildResult<HelixF
 
   let start: HelixFeature['start'] | undefined;
   if (d.startEdge) {
-    start = { kind: 'circularEdge', edge: d.startEdge.query ? { ...d.startEdge, cardinality: 'one' } : d.startEdge };
+    start = { kind: 'circularEdge', edge: d.startEdge };
   } else {
     const r = positiveLength(d.radius, ctx.env);
     if (!r.ok) errors.radius = r.message;
