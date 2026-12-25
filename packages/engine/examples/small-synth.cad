@@ -19,8 +19,8 @@ param key_plate = 1.5 mm
 param pot_x = 0 mm
 param pot_y = 42 mm
 param pot_pitch = 40 mm
-param fader_x = 0 mm
-param fader_y = -12 mm
+param fader_x = -1.5 * key_pitch
+param fader_y = -3 mm
 param pad_x = 3 * key_pitch
 param pad_y = -12 mm
 param cap_z = 4.6 mm
@@ -96,8 +96,8 @@ pot_holes = extrude(pot_sketch, distance: panel, cut: case)
 
 # fader
 fader_sketch = sketch(on: under_plane) {
-  lever_slot = rect(center: (fader_x, fader_y), size: (52 mm, 3 mm))
-  fader_screws = grid(circle(diameter: 2.4 mm), center: (fader_x, fader_y), count: (2, 1), spacing: (56 mm, 10 mm))
+  lever_slots = grid(rect(size: (3 mm, 52 mm)), center: (0, fader_y), count: (4, 1), spacing: (key_pitch, 10 mm))
+  fader_screws = grid(circle(diameter: 2.4 mm), center: (0, fader_y), count: (4, 2), spacing: (key_pitch, 56 mm))
 }
 fader_holes = extrude(fader_sketch, distance: panel, cut: case)
 
@@ -170,16 +170,16 @@ base_holes = hole(base_spots, diameter: 3.4 mm, through: true, countersink: (6.8
 # ---- printed caps ----
 fader_cap_plane = plane(XY, offset: height + 3.5 mm)
 fader_cap_sketch = sketch(on: fader_cap_plane) {
-  outline = rect(center: (fader_x, fader_y), size: (9 mm, 16 mm), corner_radius: 1.5 mm)
+  outline = rect(center: (fader_x, fader_y), size: (14 mm, 9 mm), corner_radius: 1.5 mm)
 }
 fader_cap = extrude(fader_cap_sketch, distance: 10.5 mm)
 fader_cap_edge = chamfer(edges(fader_cap.top), distance: 1 mm)
 fader_socket_sketch = sketch(on: fader_cap_plane) {
-  socket = rect(center: (fader_x, fader_y), size: (4 mm + tight_size, 1.2 mm + tight_size))
+  socket = rect(center: (fader_x, fader_y), size: (1.2 mm + tight_size, 4 mm + tight_size))
 }
 fader_socket = extrude(fader_socket_sketch, distance: 8.7 mm, cut: fader_cap)
 fader_mark_sketch = sketch(on: fader_cap.top) {
-  mark = rect(center: (fader_x, fader_y), size: (1.2 mm, 20 mm))
+  mark = rect(center: (fader_x, fader_y), size: (18 mm, 1.2 mm))
 }
 fader_mark = extrude(fader_mark_sketch, distance: 0.6 mm, cut: fader_cap)
 
@@ -190,8 +190,11 @@ keys = part("keycap-1u", at: [(key_x0 + 0 * key_pitch, key_y, height + cap_z), (
 pads = part("keycap-1u", at: [(pad_x - key_pitch / 2, pad_y - key_pitch / 2, height + cap_z), (pad_x + key_pitch / 2, pad_y - key_pitch / 2, height + cap_z), (pad_x - key_pitch / 2, pad_y + key_pitch / 2, height + cap_z), (pad_x + key_pitch / 2, pad_y + key_pitch / 2, height + cap_z)])
 pots = part("potentiometer-16mm", at: [(pot_x - 1.5 * pot_pitch, pot_y, panel_under), (pot_x - 0.5 * pot_pitch, pot_y, panel_under), (pot_x + 0.5 * pot_pitch, pot_y, panel_under), (pot_x + 1.5 * pot_pitch, pot_y, panel_under)])
 knobs = part("knob-metal-20mm", at: [(pot_x - 1.5 * pot_pitch, pot_y, height + 0.5 mm), (pot_x - 0.5 * pot_pitch, pot_y, height + 0.5 mm), (pot_x + 0.5 * pot_pitch, pot_y, height + 0.5 mm), (pot_x + 1.5 * pot_pitch, pot_y, height + 0.5 mm)])
-fader = part("fader-45mm", at: (fader_x, fader_y, panel_under))
-fader_bolts = screw("M2", length: 5 mm, at: [(fader_x - 28 mm, fader_y, height), (fader_x + 28 mm, fader_y, height)])
+faders = part("fader-45mm", turn: 90 deg, at: [(fader_x + 0 * key_pitch, fader_y, panel_under), (fader_x + 1 * key_pitch, fader_y, panel_under), (fader_x + 2 * key_pitch, fader_y, panel_under), (fader_x + 3 * key_pitch, fader_y, panel_under)])
+fader_cap_2 = move(fader_cap, by: (1 * key_pitch, 0, 0), copy: true)
+fader_cap_3 = move(fader_cap, by: (2 * key_pitch, 0, 0), copy: true)
+fader_cap_4 = move(fader_cap, by: (3 * key_pitch, 0, 0), copy: true)
+fader_bolts = screw("M2", length: 5 mm, at: [(fader_x + 0 * key_pitch, fader_y - 28 mm, height), (fader_x + 0 * key_pitch, fader_y + 28 mm, height), (fader_x + 1 * key_pitch, fader_y - 28 mm, height), (fader_x + 1 * key_pitch, fader_y + 28 mm, height), (fader_x + 2 * key_pitch, fader_y - 28 mm, height), (fader_x + 2 * key_pitch, fader_y + 28 mm, height), (fader_x + 3 * key_pitch, fader_y - 28 mm, height), (fader_x + 3 * key_pitch, fader_y + 28 mm, height)])
 oled = part("oled-1.3", at: (oled_x, oled_y, panel_under))
 oled_bolts = screw("M2.5", length: 5 mm, facing: -Z, at: [(oled_x - 15.24 mm, oled_y - 13.97 mm, panel_under - oled_post - oled_board), (oled_x + 15.24 mm, oled_y - 13.97 mm, panel_under - oled_post - oled_board), (oled_x + 15.24 mm, oled_y + 13.97 mm, panel_under - oled_post - oled_board), (oled_x - 15.24 mm, oled_y + 13.97 mm, panel_under - oled_post - oled_board)])
 pico = part("raspberry-pi-pico-2", at: (pico_x, pico_y, pico_z))
@@ -207,3 +210,6 @@ look(fader_cap, material: pla, color: orange)
 look(keys, color: white)
 look(pads, color: orange)
 look(knobs, color: silver)
+look(fader_cap_2, material: pla, color: orange)
+look(fader_cap_3, material: pla, color: orange)
+look(fader_cap_4, material: pla, color: orange)
