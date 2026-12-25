@@ -600,3 +600,13 @@ The window reads the program that it would write before it is kept, so a belt th
 **Why.** Places in space with `facing:` along X, Y or Z cannot say anything about a face that leans, such as the front of a console. The numbers had to be worked out by hand, and were wrong after each change.
 
 **Limits.** The Insert window still puts parts only on faces and in holes along X, Y or Z; it keeps a part that sits on a sketch where it is. A hinge on a motor that sits on a sketch needs `axis:`.
+
+## ADR-040: PDF drawings are read by pdf.js, as pictures
+
+**Date:** 2026-12-25. **Status:** accepted (D11, agreed by the user).
+
+**Decision.** `pdfjs-dist` 6.5.438 (Mozilla, Apache 2.0) is a dependency of the web app. It turns pages into pictures of 2000 pixels in the browser, and these go to the assistant like any attached picture. It is loaded only when a PDF is attached.
+
+**Why pictures.** Every model that reads pictures can use them, also a local one, and a drawing is lines more than text. No provider's own PDF feature is needed.
+
+**Licences.** The Liberation fonts in the package are under the GPL version 2 with exceptions. They are not shipped: the fonts of the computer stand in for them. The Foxit fonts, the CMap tables and the JBIG2 and JPEG 2000 readers are shipped, each under a BSD licence, and are in the notices. The readers for colour profiles and for scripts in a PDF are left out: scripts never run.

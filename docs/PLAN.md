@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 09:37
+Updated: 2026-12-25 09:54
 
 ## Decisions
 
@@ -18,7 +18,6 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| D11 | Attach a PDF drawing directly. The app needs a library to read PDF files: `pdfjs-dist` by Mozilla, from npm, Apache 2.0 licence. It is a download, so it needs a yes in the chat | Add it / Pictures only: take a screenshot of the PDF | Add it: drawings from shops and makers are nearly always PDFs | 2026-12-25 |
 
 ## Left to do
 
@@ -39,7 +38,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Room to work | A calmer toolbar | live | The tools you use most, and the rest under More, sorted by what they do. Fuller again since 2026-12-25, as you asked. Pin a tool there to keep it on the bar; right-click one on the bar to take it off |
 | Look and weight | Colour and material of each part | live | Right-click a part and choose Colour and material. Seen in the 3D view, in pictures, in the guide and in 3MF and GLB files |
 | Look and weight | Weight | live | From the material and the volume, in Properties and in the parts list. Printed parts are counted as solid |
-| Drawings | Drawing to editable part | live | Attach a picture of a drawing with sizes to a message, and get the part. Tried on three sheets made by the app: Opus made all three exactly on its first build, and Haiku came to 99.4% or more of the shape. A PDF still has to be a picture first, see D11 |
+| Drawings | Drawing to editable part | live | Attach a picture of a drawing with sizes to a message, and get the part. Tried on three sheets made by the app: Opus made all three exactly on its first build, and Haiku came to 99.4% or more of the shape. A PDF works too: a short one attaches at once, and from a long one you choose the pages |
 | Drawings | Add your own sizes and notes to a drawing | live | A few clicks on the sheet. Drag them to move them. Saved with the model, and a size that no longer fits the part turns red |
 | Printed look | Parts that look printed, not cut from sheet | building | Asked by the user, with a robot arm as the example. The assistant learns curved shells, tapered arms, blended joints and rounded edges that suit printing; the app gets what it lacks for that; the build says when a design is only bare flat plates |
 | Wiring | Cables from part to part | planned | Asked by the user. Cables you can see, with their length in the parts list |
@@ -53,6 +52,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Later | Largest code files split | building | Easier to work on; nothing you would see. The largest, which reads the program, is now five files. Next: projects, feature steps and the feature window |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
+| Last | New name: LangCAD | planned | Asked by the user. The name in the app (saved projects carry over), then the GitHub repository, then the folder on the Mac. First check that nobody uses the name |
 
 ## Releases
 
@@ -80,6 +80,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 09:54 | Attach a PDF to a message (D11, agreed by the user): the app turns its pages into pictures on this computer, and from a long PDF you choose the pages by their small pictures (ADR-040) |
 | 2026-12-25 09:48 | Test prints taken off the plan, as you asked: you do them when you are back home |
 | 2026-12-25 09:37 | Screws, inserts, motors and library parts can sit on a point or a shape of a sketch, also on a slope: `at: front.volume` (language 1.20, ADR-039) |
 | 2026-12-25 09:37 | A project opens where you left off, also with work that was not saved. No question at the start any more (asked by the user) |

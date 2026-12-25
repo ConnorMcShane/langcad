@@ -2,7 +2,8 @@
 // stops a reply that is running. Images can be attached by button, paste or drop.
 
 import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
-import { IMAGE_LIMITS, formatMegabytes } from '../domain/attachments';
+import { IMAGE_LIMITS, formatMegabytes, isPdf } from '../domain/attachments';
+import { PdfPicker } from './PdfPicker';
 import { DEV_FAULT_MARKER } from '../domain/config';
 import { imageCapableFor, sendGate } from '../domain/gates';
 import { describeHeld } from '../domain/sharing';
@@ -12,7 +13,7 @@ import { ToolButton } from '../../ui/ToolButton';
 import { Icon } from '../../ui/Icon';
 import { ClearIcon, PaperclipIcon, SendIcon, StopIcon } from './icons';
 
-const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf';
 const CONFIRM_NAME = { llamacpp: 'this Mac', anthropic: 'Anthropic', openai: 'OpenAI' } as const;
 
 function gateOf(s: ConversationStore) {
@@ -71,7 +72,7 @@ export function Composer() {
   };
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
-    const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+    const files = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/') || isPdf(f));
     if (files.length === 0) return;
     e.preventDefault();
     void store.getState().addImages(files);
@@ -101,6 +102,7 @@ export function Composer() {
           </div>
         </section>
       ) : null}
+      <PdfPicker />
       {pending.length > 0 ? (
         <ul className="assistant-chips" aria-label="Images to send">
           {pending.map((img) => (
@@ -138,7 +140,7 @@ export function Composer() {
         />
         <div className="assistant-input-actions">
           <ToolButton
-            label={canAttach ? `Attach image (PNG, JPEG, WebP or GIF, up to ${formatMegabytes(IMAGE_LIMITS.maxBytes)} each)` : 'The selected model cannot read images'}
+            label={canAttach ? `Attach a picture or a PDF (PNG, JPEG, WebP or GIF up to ${formatMegabytes(IMAGE_LIMITS.maxBytes)}, or pages of a PDF)` : 'The selected model cannot read images'}
             onActivate={() => fileRef.current?.click()}
             disabled={!canAttach}
             testId="attach-button"

@@ -8,8 +8,14 @@
     "where": "Compiled into occt-wasm.wasm. The kernel worker loads that file.",
     "notice": "This software uses facilities of the Open CASCADE Technology software. Open Cascade Technology (OCCT) is licensed under LGPL-2.1-only with the Open CASCADE exception (version 1.0).",
     "files": [
-      { "label": "GNU LGPL 2.1 (verbatim, from occt-wasm)", "path": "node_modules/occt-wasm/LICENSE_LGPL_21.txt" },
-      { "label": "Open CASCADE exception 1.0 (verbatim, from occt-wasm)", "path": "node_modules/occt-wasm/OCCT_LGPL_EXCEPTION.txt" }
+      {
+        "label": "GNU LGPL 2.1 (verbatim, from occt-wasm)",
+        "path": "node_modules/occt-wasm/LICENSE_LGPL_21.txt"
+      },
+      {
+        "label": "Open CASCADE exception 1.0 (verbatim, from occt-wasm)",
+        "path": "node_modules/occt-wasm/OCCT_LGPL_EXCEPTION.txt"
+      }
     ],
     "sources": [
       "https://github.com/Open-Cascade-SAS/OCCT/commit/a9620f61e167ebaef90a15d61d25ebe00a6a8720",
@@ -24,8 +30,15 @@
     "shipped": true,
     "where": "Compiled into occt-wasm.wasm (the glTF writer).",
     "notice": "Copyright (C) 2015 THL A29 Limited, a Tencent company, and Milo Yip.",
-    "files": [{ "label": "RapidJSON licence (verbatim, from occt-wasm)", "path": "node_modules/occt-wasm/LICENSE_RAPIDJSON.txt" }],
-    "sources": ["https://github.com/Tencent/rapidjson"]
+    "files": [
+      {
+        "label": "RapidJSON licence (verbatim, from occt-wasm)",
+        "path": "node_modules/occt-wasm/LICENSE_RAPIDJSON.txt"
+      }
+    ],
+    "sources": [
+      "https://github.com/Tencent/rapidjson"
+    ]
   },
   {
     "id": "planegcs-freecad",
@@ -35,7 +48,12 @@
     "shipped": true,
     "where": "Compiled into planegcs.wasm. The solver worker loads that file.",
     "notice": "planegcs is a WebAssembly build of PlaneGCS, the geometric constraint solver from FreeCAD. Copyright (C) 2011 Konstantinos Poulios (FreeCAD PlaneGCS sources). Copyright (C) 2023 Miroslav Šerý and Jiří Hon, Salusoft89 (wrapper and bindings).",
-    "files": [{ "label": "LICENSE of @salusoft89/planegcs 1.3.0 (LGPL-2.1 text, verbatim)", "path": "node_modules/@salusoft89/planegcs/LICENSE" }],
+    "files": [
+      {
+        "label": "LICENSE of @salusoft89/planegcs 1.3.0 (LGPL-2.1 text, verbatim)",
+        "path": "node_modules/@salusoft89/planegcs/LICENSE"
+      }
+    ],
     "sources": [
       "https://github.com/Salusoft89/planegcs (release tag 1.3)",
       "https://github.com/FreeCAD/FreeCAD/commit/5f8eac49f31626354ee69bf40616bac801ca5560 (from the licence audit; the npm package has no commit.txt, so this pin is not verified)"
@@ -50,7 +68,9 @@
     "where": "Compiled into planegcs.wasm.",
     "notice": "Eigen's Source Code Form is covered by the Mozilla Public License 2.0. The version inside planegcs 1.3.0 is not recorded, so the source link cannot yet name it.",
     "files": [],
-    "sources": ["https://gitlab.com/libeigen/eigen (the exact version is not yet known)"],
+    "sources": [
+      "https://gitlab.com/libeigen/eigen (the exact version is not yet known)"
+    ],
     "note": "Missing: the MPL-2.0 text (COPYING.MPL2) at the Eigen version used. Copy it in when the version is known."
   },
   {
@@ -62,7 +82,9 @@
     "where": "Compiled into planegcs.wasm, according to the licence audit.",
     "notice": "Boost Software License 1.0.",
     "files": [],
-    "sources": ["https://www.boost.org/LICENSE_1_0.txt"],
+    "sources": [
+      "https://www.boost.org/LICENSE_1_0.txt"
+    ],
     "note": "Missing: the Boost version used, and a check that Boost is in the build at all."
   },
   {
@@ -73,8 +95,15 @@
     "shipped": false,
     "where": "Not in the app. The server starts a llama-server binary that the user installs.",
     "notice": "Copyright (c) 2023-2026 The ggml authors.",
-    "files": [{ "label": "llama.cpp LICENSE (verbatim copy of the b13269 release file)", "path": "scripts/third-party/texts/llama.cpp-LICENSE.txt" }],
-    "sources": ["https://github.com/ggml-org/llama.cpp"]
+    "files": [
+      {
+        "label": "llama.cpp LICENSE (verbatim copy of the b13269 release file)",
+        "path": "scripts/third-party/texts/llama.cpp-LICENSE.txt"
+      }
+    ],
+    "sources": [
+      "https://github.com/ggml-org/llama.cpp"
+    ]
   },
   {
     "id": "gemma-4-e4b",
@@ -84,8 +113,15 @@
     "shipped": false,
     "where": "Not in the app. The user downloads the weights.",
     "notice": "Licence as recorded in docs/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.",
-    "files": [{ "label": "Apache License 2.0 (verbatim copy of the standard text)", "path": "scripts/third-party/texts/Apache-2.0.txt" }],
-    "sources": ["https://huggingface.co/google/gemma-4-E4B-it"]
+    "files": [
+      {
+        "label": "Apache License 2.0 (verbatim copy of the standard text)",
+        "path": "scripts/third-party/texts/Apache-2.0.txt"
+      }
+    ],
+    "sources": [
+      "https://huggingface.co/google/gemma-4-E4B-it"
+    ]
   },
   {
     "id": "qwen4",
@@ -95,8 +131,16 @@
     "shipped": false,
     "where": "Not in the app. The user downloads the weights.",
     "notice": "Licence as stated on the model page of the 2-bit version, read on 2026-12-23.",
-    "files": [{ "label": "Apache License 2.0 (verbatim copy of the standard text)", "path": "scripts/third-party/texts/Apache-2.0.txt" }],
-    "sources": ["https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF", "https://huggingface.co/Qwen/Qwen4-35B-A3B"]
+    "files": [
+      {
+        "label": "Apache License 2.0 (verbatim copy of the standard text)",
+        "path": "scripts/third-party/texts/Apache-2.0.txt"
+      }
+    ],
+    "sources": [
+      "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+      "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+    ]
   },
   {
     "id": "qwen3.5",
@@ -106,8 +150,15 @@
     "shipped": false,
     "where": "Not in the app. The user downloads the weights.",
     "notice": "Copyright 2026 Alibaba Cloud. Licence as recorded in docs/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.",
-    "files": [{ "label": "Apache License 2.0 (verbatim copy of the standard text)", "path": "scripts/third-party/texts/Apache-2.0.txt" }],
-    "sources": ["https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE"]
+    "files": [
+      {
+        "label": "Apache License 2.0 (verbatim copy of the standard text)",
+        "path": "scripts/third-party/texts/Apache-2.0.txt"
+      }
+    ],
+    "sources": [
+      "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE"
+    ]
   },
   {
     "id": "helvetiker",
@@ -125,6 +176,86 @@
     ],
     "sources": [
       "https://github.com/mrdoob/three.js/tree/dev/examples/fonts"
+    ]
+  },
+  {
+    "id": "pdfjs-foxit-fonts",
+    "name": "Foxit fonts (stand-ins for the standard fonts of a PDF)",
+    "version": "as in pdfjs-dist 6.5.438",
+    "licence": "BSD-3-Clause",
+    "shipped": true,
+    "where": "Font files of the web app. Fetched when a PDF needs one.",
+    "notice": "Copyright 2014 PDFium Authors.",
+    "files": [
+      {
+        "label": "Licence (verbatim, from pdfjs-dist)",
+        "path": "node_modules/pdfjs-dist/standard_fonts/LICENSE_FOXIT"
+      }
+    ],
+    "sources": [
+      "https://github.com/mozilla/pdf.js/tree/v6.5.438/external"
+    ]
+  },
+  {
+    "id": "pdfjs-cmaps",
+    "name": "Adobe CMap resources (tables for Asian text in a PDF)",
+    "version": "as in pdfjs-dist 6.5.438",
+    "licence": "BSD-3-Clause",
+    "shipped": true,
+    "where": "Data files of the web app. Fetched when a PDF needs one.",
+    "notice": "Copyright 1990-2009 Adobe Systems Incorporated. See the licence text.",
+    "files": [
+      {
+        "label": "Licence (verbatim, from pdfjs-dist)",
+        "path": "node_modules/pdfjs-dist/cmaps/LICENSE"
+      }
+    ],
+    "sources": [
+      "https://github.com/mozilla/pdf.js/tree/v6.5.438/external"
+    ]
+  },
+  {
+    "id": "pdfjs-jbig2",
+    "name": "PDFium JBIG2 reader (scanned pages in a PDF)",
+    "version": "as in pdfjs-dist 6.5.438",
+    "licence": "BSD-3-Clause AND Apache-2.0",
+    "shipped": true,
+    "where": "jbig2.wasm. Fetched when a PDF needs it.",
+    "notice": "Copyright 2014 The PDFium Authors. Copyright 2026 Mozilla Foundation.",
+    "files": [
+      {
+        "label": "PDFium licence (verbatim, from pdfjs-dist)",
+        "path": "node_modules/pdfjs-dist/wasm/LICENSE_JBIG2"
+      },
+      {
+        "label": "pdf.js licence (verbatim, from pdfjs-dist)",
+        "path": "node_modules/pdfjs-dist/wasm/LICENSE_PDFJS_JBIG2"
+      }
+    ],
+    "sources": [
+      "https://github.com/mozilla/pdf.js/tree/v6.5.438/external"
+    ]
+  },
+  {
+    "id": "pdfjs-openjpeg",
+    "name": "OpenJPEG (JPEG 2000 pictures in a PDF)",
+    "version": "as in pdfjs-dist 6.5.438",
+    "licence": "BSD-2-Clause AND Apache-2.0",
+    "shipped": true,
+    "where": "openjpeg.wasm. Fetched when a PDF needs it.",
+    "notice": "See the licence text for the copyright holders.",
+    "files": [
+      {
+        "label": "OpenJPEG licence (verbatim, from pdfjs-dist)",
+        "path": "node_modules/pdfjs-dist/wasm/LICENSE_OPENJPEG"
+      },
+      {
+        "label": "pdf.js licence (verbatim, from pdfjs-dist)",
+        "path": "node_modules/pdfjs-dist/wasm/LICENSE_PDFJS_OPENJPEG"
+      }
+    ],
+    "sources": [
+      "https://github.com/mozilla/pdf.js/tree/v6.5.438/external"
     ]
   }
 ]

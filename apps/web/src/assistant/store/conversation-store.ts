@@ -13,7 +13,8 @@ import { DEFAULT_LOCAL_MODEL, DESIGN_OUTPUT_TOKENS, MAX_ROUNDS, designPrompt, HI
 import { buildHistory } from '../domain/history';
 import { heldDraft, isHeld, mayBeSentTo, type HeldDraft } from '../domain/sharing';
 import { imageCapableFor, sendGate, type GateInput } from '../domain/gates';
-import { readImageFile, roomFor, type ImageSourceLike } from '../domain/attachments';
+import { IMAGE_LIMITS, PDF_LIMITS, bytesToBase64, formatMegabytes, isPdf, readImageFile, roomFor, type ImageSourceLike } from '../domain/attachments';
+import type { PdfPages } from '../pdf/pdf-pages';
 import type { AttachedImage, CadStep, ChatMessage } from '../domain/model';
 import type { AssistantCad } from '../cad/assistant-cad';
 import { stepLabel, stepResult } from '../cad/steps';
@@ -63,6 +64,8 @@ export interface ConversationState {
   /** Set when a held draft is waiting for the user to confirm, or cancel, before it is sent. */
   confirm: PendingConfirm | undefined;
   pendingImages: AttachedImage[];
+  /** An open PDF, while the person chooses pages from it. */
+  pdf: { id: string; name: string; pages: number; busy: boolean } | undefined;
   /** Why the last attachment was refused, shown next to the composer. */
   attachmentNotice: string | undefined;
   /** Why the last action was refused or failed, shown above the composer. */
@@ -89,6 +92,13 @@ export interface ConversationActions {
   setDraft(text: string): void;
   addImages(files: readonly ImageSourceLike[]): Promise<void>;
   removeImage(id: string): void;
+  /** How many more pictures the message can hold. */
+  imageRoom(): number;
+  /** A small picture of a page of the open PDF, as an address for an image. */
+  pdfPreview(page: number): Promise<string>;
+  /** Attaches these pages of the open PDF as pictures, and closes it. */
+  attachPdfPages(pages: readonly number[]): Promise<void>;
+  closePdf(): void;
   send(): Promise<void>;
   retry(): Promise<void>;
   stop(): void;
@@ -114,6 +124,8 @@ export interface ConversationDeps {
   pollMs?: number;
   /** The open model, for a model that can use tools. Without it the assistant only talks. */
   cad?: AssistantCad;
+  /** Reads a PDF. Loaded when the first one is attached. */
+  openPdf?: (bytes: Uint8Array) => Promise<PdfPages>;
 }
 
 const DEFAULT_POLL_MS = 1500;
@@ -158,6 +170,9 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
   const newId = deps.newId ?? (() => randomId('m-'));
   const newRequestId = deps.newRequestId ?? (() => randomId('turn-'));
   const pollMs = deps.pollMs ?? DEFAULT_POLL_MS;
+  const openPdf = deps.openPdf ?? (async (bytes: Uint8Array) => (await import('../pdf/pdf-pages')).openPdf(bytes));
+  /** The open PDF itself. Not data, so not in the state. */
+  let pdfPages: PdfPages | undefined;
 
   /** The one turn in flight. Kept outside the state, because an AbortController is not data. */
   let active: { requestId: string; assistantId: string; controller: AbortController; userStopped: boolean } | undefined;
@@ -170,6 +185,64 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
     };
 
     const isActive = (requestId: string) => active?.requestId === requestId;
+
+    /** Puts a picture on the message, or says why there is no room for it. Reads the state anew: another may have been added meanwhile. */
+    function keepImage(image: AttachedImage): boolean {
+      const now = get();
+      const conversationBytes = [...now.messages.flatMap((m) => m.images), ...now.pendingImages].reduce((n, img) => n + img.bytes, 0);
+      const room = roomFor({ count: now.pendingImages.length, conversationBytes }, image.bytes);
+      if (room) {
+        set({ attachmentNotice: room });
+        return false;
+      }
+      set({ pendingImages: [...now.pendingImages, image], attachmentNotice: undefined, confirm: undefined });
+      return true;
+    }
+
+    /** Draws the pages and attaches them. Gives back why one could not be drawn. */
+    async function attachPages(from: PdfPages, name: string, pages: readonly number[], origin: ProviderChoice): Promise<string | undefined> {
+      for (const page of pages) {
+        try {
+          const { bytes, type } = await from.picture(page, PDF_LIMITS.pagePixels);
+          const base64 = bytesToBase64(bytes);
+          const label = from.count > 1 ? `${name}, page ${page}` : name;
+          if (!keepImage({ id: newId(), name: label, mediaType: type, bytes: bytes.length, base64, previewUrl: `data:${type};base64,${base64}`, origin })) return undefined;
+        } catch {
+          return `Page ${page} of ${name} could not be drawn.`;
+        }
+      }
+      return undefined;
+    }
+
+    /** A PDF whose pages all fit is attached at once. From a longer one the person chooses. False stops the files after it. */
+    async function addPdf(file: ImageSourceLike): Promise<boolean> {
+      const refuse = (why: string): boolean => {
+        set({ attachmentNotice: why });
+        return true;
+      };
+      if (file.size > PDF_LIMITS.maxBytes) return refuse(`${file.name} is ${formatMegabytes(file.size)}. A PDF must be ${formatMegabytes(PDF_LIMITS.maxBytes)} or smaller.`);
+      const room = get().imageRoom();
+      if (room <= 0) {
+        set({ attachmentNotice: roomFor({ count: IMAGE_LIMITS.maxPerMessage, conversationBytes: 0 }, 0) });
+        return false;
+      }
+      const origin = get().provider;
+      let opened: PdfPages;
+      try {
+        opened = await openPdf(new Uint8Array(await file.arrayBuffer()));
+      } catch (e) {
+        return refuse(`${file.name} ${e instanceof Error && /^(is|cannot) /.test(e.message) ? e.message : 'could not be opened'}.`);
+      }
+      if (opened.count <= room) {
+        const failed = await attachPages(opened, file.name, Array.from({ length: opened.count }, (_, i) => i + 1), origin);
+        opened.close();
+        return failed ? refuse(failed) : true;
+      }
+      get().closePdf();
+      pdfPages = opened;
+      set({ pdf: { id: newId(), name: file.name, pages: opened.count, busy: false }, attachmentNotice: undefined });
+      return true;
+    }
 
     const addNotice = (m: ChatMessage, note: string): ChatMessage => {
       if (m.notices.includes(note) || m.notices.length >= NOTICE_LIMIT) return m;
@@ -537,6 +610,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
       draftOrigin: undefined,
       confirm: undefined,
       pendingImages: [],
+      pdf: undefined,
       attachmentNotice: undefined,
       notice: undefined,
       turn: undefined,
@@ -625,22 +699,43 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
             set({ attachmentNotice: 'The selected model cannot read images. Choose a model that can, or send text only.' });
             return;
           }
+          if (isPdf(file)) {
+            if (!(await addPdf(file))) return;
+            continue;
+          }
           // The file's own limits are checked first, inside readImageFile, before any bytes are kept.
           const result = await readImageFile(file, newId());
           if (!result.ok) {
             set({ attachmentNotice: result.reason });
             continue;
           }
-          // Re-read the state after the read: another file may have been added while this one was loading.
-          const now = get();
-          const conversationBytes = [...now.messages.flatMap((m) => m.images), ...now.pendingImages].reduce((n, img) => n + img.bytes, 0);
-          const room = roomFor({ count: now.pendingImages.length, conversationBytes }, result.image.bytes);
-          if (room) {
-            set({ attachmentNotice: room });
-            return;
-          }
-          set({ pendingImages: [...now.pendingImages, { ...result.image, origin: attachedUnder }], attachmentNotice: undefined, confirm: undefined });
+          if (!keepImage({ ...result.image, origin: attachedUnder })) return;
         }
+      },
+
+      imageRoom: () => IMAGE_LIMITS.maxPerMessage - get().pendingImages.length,
+
+      async pdfPreview(page) {
+        if (!pdfPages) throw new Error('no PDF is open');
+        const { bytes, type } = await pdfPages.picture(page, PDF_LIMITS.previewPixels);
+        return `data:${type};base64,${bytesToBase64(bytes)}`;
+      },
+
+      async attachPdfPages(pages) {
+        const { pdf, provider } = get();
+        const from = pdfPages;
+        if (!pdf || !from || pdf.busy) return;
+        set({ pdf: { ...pdf, busy: true } });
+        const failed = await attachPages(from, pdf.name, pages, provider);
+        // Another PDF may have been opened, or this one closed, while the pages were drawn.
+        if (get().pdf?.id === pdf.id) get().closePdf();
+        if (failed) set({ attachmentNotice: failed });
+      },
+
+      closePdf() {
+        pdfPages?.close();
+        pdfPages = undefined;
+        set({ pdf: undefined });
       },
 
       removeImage(id) {
@@ -687,6 +782,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
           active = undefined;
         }
         pollGeneration++;
+        get().closePdf();
         set({ messages: [], pendingImages: [], attachmentNotice: undefined, notice: undefined, turn: undefined, announcement: '', pendingCadAction: undefined });
       },
 

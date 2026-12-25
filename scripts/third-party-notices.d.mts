@@ -65,6 +65,7 @@ export const ROOT: string;
 export const NOTICE_FILE: string;
 export const DATA_FILE: string;
 export const SHIPPED_WORKSPACES: readonly string[];
+export const NOT_IN_THE_APP: Readonly<Record<string, string>>;
 export function readPolicy(): LicencePolicy;
 export function readComponents(): unknown[];
 export function productName(): string;

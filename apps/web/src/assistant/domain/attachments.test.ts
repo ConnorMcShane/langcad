@@ -48,7 +48,7 @@ describe('readImageFile', () => {
     const r = await readImageFile(source('photo.jpg', PNG), 'x');
     expect(r.ok && r.image.mediaType).toBe('image/png');
     const bad = await readImageFile(source('photo.png', new TextEncoder().encode('<html>')), 'x');
-    expect(bad).toEqual({ ok: false, reason: 'photo.png is not a PNG, JPEG, WebP or GIF image.' });
+    expect(bad).toEqual({ ok: false, reason: 'photo.png is not a PNG, JPEG, WebP or GIF image, or a PDF.' });
   });
 
   it('refuses files over the size limit before reading them', async () => {

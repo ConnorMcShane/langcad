@@ -475,10 +475,53 @@ describe('conversation store: attachments', () => {
     const store = makeStore(client);
     await readyLocal(store, client);
     await store.getState().addImages([{ name: 'notes.txt', size: 5, arrayBuffer: async () => new TextEncoder().encode('hello').buffer }]);
-    expect(store.getState().attachmentNotice).toBe('notes.txt is not a PNG, JPEG, WebP or GIF image.');
+    expect(store.getState().attachmentNotice).toBe('notes.txt is not a PNG, JPEG, WebP or GIF image, or a PDF.');
     await store.getState().addImages([{ name: 'huge.png', size: 9 * 1024 * 1024, arrayBuffer: async () => new ArrayBuffer(0) }]);
     expect(store.getState().attachmentNotice).toContain('huge.png is 9.0 MB');
     expect(store.getState().pendingImages).toEqual([]);
+  });
+
+  const pdf = (count: number, name = 'sheet.pdf') => {
+    const drawn: string[] = [];
+    let closed = 0;
+    return {
+      file: { name, size: 100, type: 'application/pdf', arrayBuffer: async () => new ArrayBuffer(8) },
+      drawn,
+      closed: () => closed,
+      openPdf: async () => ({ count, picture: async (page: number, side: number) => (drawn.push(`${page}@${side}`), { bytes: PNG.slice(), type: 'image/png' as const }), close: () => void closed++ }),
+    };
+  };
+
+  it('attaches a short PDF at once, one picture for each page', async () => {
+    const client = fakeClient();
+    const doc = pdf(2);
+    const store = createConversationStore({ client, openPdf: doc.openPdf });
+    await readyLocal(store, client);
+    await store.getState().addImages([doc.file]);
+    expect(store.getState().pendingImages.map((i) => i.name)).toEqual(['sheet.pdf, page 1', 'sheet.pdf, page 2']);
+    expect(doc.drawn).toEqual(['1@2000', '2@2000']);
+    expect(store.getState().pdf).toBeUndefined();
+    expect(doc.closed()).toBe(1);
+  });
+
+  it('lets the person choose from a long PDF, and says why one cannot be read', async () => {
+    const client = fakeClient();
+    const doc = pdf(12, 'motor.pdf');
+    const store = createConversationStore({ client, openPdf: doc.openPdf });
+    await readyLocal(store, client);
+    await store.getState().addImages([png(), doc.file]);
+    expect(store.getState().pdf).toMatchObject({ name: 'motor.pdf', pages: 12 });
+    expect(store.getState().imageRoom()).toBe(3);
+    expect(await store.getState().pdfPreview(7)).toMatch(/^data:image\/png;base64,/);
+    await store.getState().attachPdfPages([7, 9]);
+    expect(store.getState().pendingImages.map((i) => i.name)).toEqual(['part.png', 'motor.pdf, page 7', 'motor.pdf, page 9']);
+    expect(store.getState().pdf).toBeUndefined();
+    expect(doc.closed()).toBe(1);
+
+    const locked = createConversationStore({ client, openPdf: async () => Promise.reject(new Error('is locked with a password')) });
+    await readyLocal(locked, client);
+    await locked.getState().addImages([doc.file]);
+    expect(locked.getState().attachmentNotice).toBe('motor.pdf is locked with a password.');
   });
 
   it('allows at most four images on one message', async () => {
