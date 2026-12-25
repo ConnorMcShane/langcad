@@ -364,7 +364,7 @@ export abstract class Places extends Values {
     });
   }
 
-  protected region(sketchId: Id, sk: SketchBuilder['data'], regions: readonly DetectedRegion[], ids: (r: (typeof regions)[number]) => ProfileRef, describe: () => string, outer: readonly Value[], holes: Value | undefined, span: SourceSpan): ProfileRef[] {
+  protected region(sketchId: Id, sk: SketchBuilder['data'], regions: readonly DetectedRegion[], ids: (r: DetectedRegion) => ProfileRef, describe: () => string, outer: readonly Value[], holes: Value | undefined, span: SourceSpan): ProfileRef[] {
     const names = this.curves(sketchId, sk, outer);
     if (holes) {
       if (holes.t !== 'list') this.fail('EXPECTED_LIST', 'holes is a list of outlines: [[a, b], [c]]', holes.span);

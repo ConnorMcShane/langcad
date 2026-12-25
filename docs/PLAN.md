@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 13:19
+Updated: 2026-12-25 13:28
 
 ## Decisions
 
@@ -54,7 +54,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Language by itself | The language in a package of its own | live | Parser, compiler, writer, guide and parts library are a package that uses no other. A test fails when a package reaches over its border |
 | Language by itself | The engine as a tool anyone can use | live | A program goes in; a report, a picture, a guide, drawings and files for printing come out, without the app. The app writes its files with the same code |
-| Language by itself | Ready to publish | planned | Its own page, examples, version rules, licences checked. Publishing waits for a yes from the user |
+| Language by itself | Ready to publish | live | The language and the engine can each be packed for others, with a page, examples, version rules and their licences. Tried from an outside folder. Nothing is published: that waits for the name and your yes |
 | Later | Local models again | planned | After the app is finished, as you decided |
 | Later | Largest code files split | building | Easier to work on; nothing you would see. The largest, which reads the program, is now five files. Next: projects, feature steps and the feature window |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
@@ -87,6 +87,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 13:28 | The language and the engine can be packed for others and work outside this project. Not published |
 | 2026-12-25 13:19 | The engine works as a tool by itself: `npm run cad -- part.cad --export part.3mf` writes files for printing and other CAD programs, `--made` leaves out what is bought, `--json` gives the report to another program |
 | 2026-12-25 13:11 | The language is a package of its own, `packages/language`, and uses nothing else of the project. Nothing changes in the app |
 | 2026-12-25 12:54 | The user wants the language released by itself, with this app as its first user: three new steps. The name LangCAD: no software found with it on the web, GitHub, npm or PyPI |

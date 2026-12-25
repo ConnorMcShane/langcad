@@ -684,3 +684,15 @@ A screw holds a part when there is material round its thread, and an insert, a n
 **Why.** Without files for a printer the engine was only half a tool without the app, and two sets of writers would drift apart.
 
 **Limits.** The command line writes no file from a program with errors, and `openCad` leaves that to its user. A program that imports a file of its own cannot be built on the command line yet: the file is kept by the app. The parts stand in the file as they do in the program, not turned for the printer.
+
+## ADR-047: the language and the engine can be packed for others
+
+**Date:** 2026-12-25. **Status:** accepted. Nothing is published: that needs the user's yes, and a name (LangCAD is proposed).
+
+**Decision.** `npm run pack` makes two npm packages in `dist/packages`: the language, with no dependencies, and the engine with its command. Each is plain JavaScript with types, a page, and its licences. `occt-wasm` and `planegcs` stay packages of their own, so that a user can replace them as the LGPL asks. The script stops when code of somebody else would end up inside a package. Both are marked private, so `npm publish` refuses them.
+
+A test packs both, uses them from a folder outside the repository with plain Node, and checks their types under strict rules.
+
+**Versions.** `LANGUAGE_VERSION` is the version of the language, and `packages/language/CHANGELOG.md` says what each brought. The version of a package is apart from it.
+
+**Limits.** The engine works in Node only when packed: the app uses its source, with workers. A lawyer has not looked at the licences.

@@ -65,9 +65,9 @@ The project has its own benchmark: 21 design tasks from text, drawings, photos a
 |---|---|
 | `apps/web` | The app: React interface and Three.js view |
 | `apps/server` | Local backend for AI models and keys. It listens only on your own computer |
-| `packages/language` | The CAD language by itself: it uses no other package |
+| [`packages/language`](packages/language/README.md) | The CAD language by itself: it uses no other package |
 | `packages/document` | The model around a program: rebuilding, undo and project files |
-| `packages/engine` | Builds and checks a program without an interface, and holds the AI's tools |
+| [`packages/engine`](packages/engine/README.md) | Builds and checks a program without an interface, and holds the AI's tools |
 | `packages/kernel` | Solid geometry, with OpenCascade in WebAssembly |
 | `packages/solver` | Sketch constraints, with planegcs in WebAssembly |
 | `packages/persistence` | Saving and recovery in the browser |
