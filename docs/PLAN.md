@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 17:32
+Updated: 2026-12-25 18:03
 
 ## Decisions
 
@@ -52,7 +52,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Parts to buy | Insert into a slanted hole | live | Click a hole on a face that leans: the screw, nut or insert sits square to that face. Needs a flat face at that end of the hole |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
-| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 16:35: 599 passed, none failed, 1 skipped |
+| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 18:03: 600 passed, none failed, 1 skipped |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Language by itself | The language in a package of its own | live | Parser, compiler, writer, guide and parts library are a package that uses no other. A test fails when a package reaches over its border |
 | Language by itself | The engine as a tool anyone can use | live | A program goes in; a report, a picture, a guide, drawings and files for printing come out, without the app. The app writes its files with the same code |
@@ -77,18 +77,19 @@ Dates after today are rough estimates from the pace so far: one session working 
 | R5 | Mechanical parts | Holes, patterns, mirror, combine and split, custom planes, measuring | live | 2026-12-20 | 2026-12-23 |
 | R6 | Sweeps, lofts and threads | Sweep, loft, helix, printable threads, rib, draft | live | 2026-12-18 | 2026-12-21 |
 | R7 | CAD as a language | One text is the model: the tools, the assistant and the file all use it. The assistant writes, checks and corrects complete parts | live | 2026-12-21 | 2026-12-23 |
-| R8 | Better AI for every model | Measure how well models design parts, and improve the language and its messages for all of them | building | 2026-12-23 | 2026-12-27 |
-| R10 | A clean base | A good README, one guide for every model, tidy code and documents, and a faster way of working | building | 2026-12-24 | 2026-12-29 |
-| R11 | Assemblies | Several parts in one model, placed by how they fit together, with standard screws, nuts, bearings and motors and a parts list | building | 2026-12-29 | 2027-01-04 |
-| R12 | Moving parts | Hinges, sliders and gears that move together, by dragging or with a slider, with a check that nothing collides | building | 2027-01-04 | 2027-01-09 |
-| R13 | Exploded views and assembly guides | Drawings with sizes, an exploded view with numbers and a parts list, and a step-by-step guide to print or save as PDF | live | 2027-01-09 | 2027-01-15 |
-| R14 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | planned | 2027-01-15 | 2027-01-19 |
-| R9 | Hardening | Speed, large models, full tests, licences, known faults | planned | 2027-01-19 | 2027-01-23 |
+| R8 | Better AI for every model | Measure how well models design parts, and improve the language and its messages for all of them | live | 2026-12-23 | 2026-12-25 |
+| R10 | A clean base | A good README, one guide for every model, tidy code and documents, and a faster way of working | live | 2026-12-24 | 2026-12-25 |
+| R11 | Assemblies | Several parts in one model, placed by how they fit together, with standard screws, nuts, bearings and motors and a parts list | live | 2026-12-24 | 2026-12-25 |
+| R12 | Moving parts | Hinges, sliders and gears that move together, by dragging or with a slider, with a check that nothing collides | live | 2026-12-24 | 2026-12-25 |
+| R13 | Exploded views and assembly guides | Drawings with sizes, an exploded view with numbers and a parts list, and a step-by-step guide to print or save as PDF | live | 2026-12-24 | 2026-12-25 |
+| R14 | Photos and drawings to CAD | Turn a photo or drawing plus a known size into an editable part | live | 2026-12-24 | 2026-12-25 |
+| R9 | Hardening | Speed, large models, full tests, licences, known faults | building | 2026-12-25 | 2027-01-23 |
 
 ## History
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 17:39 | The Releases table brought up to date: R8 and R10 to R14 are live, and R9 (speed, large models, full tests, licences) has begun |
 | 2026-12-25 17:32 | Narrow windows: the page no longer scrolls sideways, one side panel is open at a time, and all buttons of the Program bar stay in view |
 | 2026-12-25 17:22 | Large designs open faster again: parts that do not touch are put side by side without cutting, and a join that merges nothing is checked once, not twice |
 | 2026-12-25 17:05 | Your own library can be saved to a file and added again, here or in another browser. Until now it was in one browser only, and lost when that was cleared |
