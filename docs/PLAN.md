@@ -18,6 +18,8 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
+| D12 | The new name, LangCAD: may I search the web to see if another product or project uses it? | Yes, search / No, just rename / Another name | Yes, search first. After that I rename the app, then the GitHub repository, then the folder on the Mac | 2026-12-25 |
+| D13 | The console and the synth: which parts do you want to build with? | Console: which smart home system, such as Home Assistant. Synth: keys, pads or knobs. And which electronics you have already | Tell me what you have, and I start from that | 2026-12-25 |
 
 ## Left to do
 
