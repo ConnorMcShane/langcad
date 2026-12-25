@@ -1,0 +1,119 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-07-31-31-iq4xs-cache3",
+ "startedAt": "2026-12-25T07:31:31.405Z",
+ "finishedAt": "2026-12-25T08:32:06.002Z",
+ "note": "4-bit (UD-IQ4_XS), 3 GB expert cache, thinking on, 90 minutes: complex parts",
+ "model": {
+  "key": "iq4xs-cache3",
+  "label": "Qwen4 35B, iq4xs-cache3",
+  "provider": "llama.cpp",
+  "resolved": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "where": "local",
+  "images": true
+ },
+ "config": {
+  "service": "llama.cpp on this computer",
+  "model": "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+  "context": "16384 tokens",
+  "longest reply": "8192 tokens",
+  "thinking": "on",
+  "temperature": "0, and higher after a repeated mistake",
+  "tools": "the five CAD tools",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "90 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.12",
+  "guide": "8bc6f5cc9770",
+  "app": "0.1.0",
+  "commit": "829803b",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.5,
+  "byCategory": {
+   "complex": {
+    "score": 0.5,
+    "taken": 2,
+    "total": 2,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "heldOut": {
+   "score": 0,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 0
+  },
+  "all": {
+   "score": 0.5,
+   "taken": 2,
+   "total": 2,
+   "passed": 1,
+   "completed": 1
+  },
+  "ms": 3633372,
+  "usage": {
+   "input": 17661,
+   "cached": 0,
+   "output": 17570
+  },
+  "failures": {
+   "providerError": 1,
+   "noProgram": 1
+  },
+  "errors": {
+   "PATH_CLOSED": 1,
+   "HOLE_MISSES_BODY": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "complex-3-pipe-bend",
+   "title": "Pipe bend with two flanges",
+   "category": "complex",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "97b187182f21",
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "ms": 2105172,
+   "builds": 4,
+   "failures": [],
+   "picture": "complex-3-pipe-bend.png"
+  },
+  {
+   "taskId": "complex-h-hinge",
+   "title": "Hinge that is printed in one go",
+   "category": "complex",
+   "level": 3,
+   "heldOut": true,
+   "taskHash": "67ed7fbcc525",
+   "status": "failed",
+   "score": 0,
+   "completed": false,
+   "ms": 1528200,
+   "builds": 0,
+   "failures": [
+    "providerError",
+    "noProgram"
+   ],
+   "picture": null
+  }
+ ]
+}
