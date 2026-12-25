@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 12:48
+Updated: 2026-12-25 12:54
 
 ## Decisions
 
@@ -18,8 +18,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
-| D12 | The new name, LangCAD: may I search the web to see if another product or project uses it? | Yes, search / No, just rename / Another name | Yes, search first. After that I rename the app, then the GitHub repository, then the folder on the Mac | 2026-12-25 |
-| D13 | The console and the synth: which parts do you want to build with? | Console: which smart home system, such as Home Assistant. Synth: keys, pads or knobs. And which electronics you have already | Tell me what you have, and I start from that | 2026-12-25 |
+| D14 | LangCAD: the name of the language, of the app, or of both? | Language LangCAD and app LangCAD Studio / Both LangCAD / Only the app | LangCAD for the language and LangCAD Studio for the app, as the language is to be released by itself. No software with this name was found. langcad.com and langcad.org are registered by someone since June and December 2026 | 2026-12-25 |
 
 ## Left to do
 
@@ -32,7 +31,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Electronics: controls and lights | live | Potentiometers, encoders, faders, knobs, push, arcade, toggle, rocker and lever switches, keypads, LED rings, sticks and number displays |
 | Ambitious designs | Electronics: boards and screens | live | Raspberry Pi, Arduino, ESP32, Teensy and STM32 boards, 15 screens from 0.9 to 7 inch, and over 80 small boards |
 | Ambitious designs | Electronics: sound | live | A microphone, small amplifiers, nine speakers, and audio, headphone and XLR sockets |
-| Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. Next: the real thing, once the user has chosen the parts |
+| Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. The console: a board with own code, for Philips bulbs. The synth: a bit of everything. Next: the real thing, once the user has chosen the parts |
 | Ambitious designs | Lamp parts | live | LED bulbs, E27 and E14 holders of ready-made cord sets, and the ring that holds a shade. Cords by brand are not in: their makers do not give the sizes |
 | Ambitious designs | Parts for drones and robots | live | Motors and servos, brushless motors, propellers, bearings with and without a flange, springs, brackets, hubs, wheels, ball casters, rails, linear bearings, aluminium profile, standoffs, motor drivers and battery holders. More parts are added when a project needs them |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
@@ -53,11 +52,14 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
 | Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 08:56: 592 passed, none failed, 1 skipped |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
+| Language by itself | The language in a package of its own | planned | Parser, compiler, writer and guide come out of the package that also holds undo and saving. Clean borders, with a test that keeps them |
+| Language by itself | The engine as a tool anyone can use | planned | A program goes in; a report, a picture and files for printing come out, without the app. The app is its first user |
+| Language by itself | Ready to publish | planned | Its own page, examples, version rules, licences checked. Publishing waits for a yes from the user |
 | Later | Local models again | planned | After the app is finished, as you decided |
 | Later | Largest code files split | building | Easier to work on; nothing you would see. The largest, which reads the program, is now five files. Next: projects, feature steps and the feature window |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
-| Last | New name: LangCAD | planned | Asked by the user. The name in the app (saved projects carry over), then the GitHub repository, then the folder on the Mac. First check that nobody uses the name |
+| Last | New name: LangCAD | planned | Asked by the user. The name in the app (saved projects carry over), then the GitHub repository, then the folder on the Mac. Waits for D14 |
 
 ## Releases
 
@@ -85,6 +87,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 12:54 | The user wants the language released by itself, with this app as its first user: three new steps. The name LangCAD: no software found with it on the web, GitHub, npm or PyPI |
 | 2026-12-25 12:48 | Full browser suite: 581 passed at first, 17 failed. All 17 looked for a tool under More that has its place beside its main button since this morning. The tools worked; the tests' helper now opens that menu, and the eight files with failures pass |
 | 2026-12-25 12:05 | The Insert window takes holes on slanted faces: it draws a small sketch on the face, with a point for each part, and puts the parts there |
 | 2026-12-25 11:55 | The assembly guide builds in groups: parts that are screwed together inside are put together apart from the rest, and then go in as one. Wires from a group to the rest are joined just before it goes in. The exploded view shows the same |
