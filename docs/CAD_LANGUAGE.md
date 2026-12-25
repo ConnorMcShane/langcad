@@ -663,6 +663,20 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - material: petg | steel | .... what it is made of
   - color: red | "#ea7f2e". a name, or red, green and blue as "#rrggbb"
   - Example: `look(lid, material: petg, color: orange)`
+**drawing_size** A size added to the drawing of a part. Places are in the view, from its lower left corner. The text above or below the two points measures across, beside them it measures up, and else straight from one to the other. The build does not use it.
+  - body (no name needed) body, required. the part
+  - view: front | top | right, required. the view it is in
+  - from: (x, y), required. the first point
+  - to: (x, y), required. the second point
+  - at: (x, y), required. where the number stands
+  - Example: `drawing_size(plate, view: top, from: (10, 5), to: (50, 5), at: (30, -8))`
+**drawing_note** Words added to the drawing of a part, with a line to what they are about.
+  - body (no name needed) body, required. the part
+  - view: front | top | right, required. the view it is in
+  - to: (x, y), required. what it points at, from the lower left corner of the view
+  - at: (x, y), required. where the words stand
+  - text: "text", required. the words
+  - Example: `drawing_note(plate, view: front, to: (20, 10), at: (30, 25), text: "Sand this face")`
 **rollback** Steps after this line are not built.
 
 **variant** A named set of other parameter values. In its block: name = value, or suppress(step).

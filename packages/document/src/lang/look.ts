@@ -1,6 +1,7 @@
 // Writes the material and the colour of a part into a program: one look(...) line for each part.
 import { COLOURS } from '../data/materials';
 import { compileProgram } from './compile';
+import { withoutLine } from './sheet';
 import { quoteName } from './syntax';
 
 export interface Look {
@@ -19,8 +20,5 @@ export function withLook(source: string, body: string, look: Look): string {
   if (!known) return line === '' ? source : `${source.trimEnd()}\n${line}\n`;
   const { start, end } = known.span;
   if (line !== '') return source.slice(0, start) + line + source.slice(end);
-  const from = source.lastIndexOf('\n', start - 1) + 1;
-  const to = source.indexOf('\n', end);
-  const alone = (source.slice(from, start) + (to < 0 ? source.slice(end) : source.slice(end, to))).trim() === '';
-  return alone ? source.slice(0, from) + (to < 0 ? '' : source.slice(to + 1)) : source.slice(0, start) + source.slice(end);
+  return withoutLine(source, known.span);
 }

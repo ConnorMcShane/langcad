@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 00:03
+Updated: 2026-12-25 00:10
 
 ## Decisions
 
@@ -40,7 +40,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Look and weight | Colour and material of each part | live | Right-click a part and choose Colour and material. Seen in the 3D view, in pictures, in the guide and in 3MF and GLB files |
 | Look and weight | Weight | live | From the material and the volume, in Properties and in the parts list. Printed parts are counted as solid |
 | Drawings | Drawing to editable part | live | Attach a picture of a drawing with sizes to a message, and get the part. Tried on three sheets made by the app: Opus made all three exactly on its first build, and Haiku came to 99.4% or more of the shape. A PDF still has to be a picture first, see D11 |
-| Drawings | Move and add sizes and notes on a drawing | planned | Your own changes to the sheets that are made for you |
+| Drawings | Add your own sizes and notes to a drawing | live | A few clicks on the sheet. Drag them to move them. Saved with the model, and a size that no longer fits the part turns red |
 | Release check | Every part checked for being closed and valid | built | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | planned | What it tells you is what happened |
 | Release check | All browser tests, and all tasks by Haiku and Opus | planned | A score for the finished app |
@@ -77,6 +77,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 00:10 | Your own sizes and notes on a drawing, with clicks on the sheet (language 1.17) |
 | 2026-12-25 00:03 | Drawing to part, tried as a round trip: three parts drawn by the app and made again from the sheet alone. Opus 3 of 3 exact, Haiku 99.4% to 100%. The sheets now say where the ends of a slot are, both diameters of a cone, and slot ends apart from pocket corners |
 | 2026-12-24 23:50 | Colour, material and weight of each part: by right-click, by the assistant or in the program. Colours go into 3MF and GLB files. The key switch in the library has its real cross, with a cap to buy |
 | 2026-12-24 23:42 | The library has 405 parts: standoffs, spacers, magnets, hinges, rails, aluminium profile, bulbs, coin cells, brushless motors, more knobs, keypads and speakers |

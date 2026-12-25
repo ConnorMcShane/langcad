@@ -1,7 +1,7 @@
 // A drawing of one part with its sizes: front, top and right view, and one from the corner, on an A4 sheet at a true scale. Lines and
 // sizes come from the finished shape, so a drawing cannot say something else than the part. Lines stay lines (SVG): they print sharp.
 
-import type { TessellatedBody } from '@cad/document';
+import type { SheetMark, TessellatedBody } from '@cad/document';
 import { AA, cross, dot, paint } from './render';
 import { Solid, type V3 } from './solid';
 
@@ -95,7 +95,7 @@ function coneOf(positions: Float32Array, normals: Float32Array, count: number): 
   const [u, v] = [((axis + 1) % 3) as K, ((axis + 2) % 3) as K];
   const wide = Math.hypot(normals[u]!, normals[v]!);
   // At each end of it, two points across from each other give the middle and the radius.
-  let best: Cone | null = null;
+  let best = null as Cone | null;
   const all = Array.from({ length: count }, (_, i) => i);
   const heights = all.map((i) => at3(positions, i)[axis]);
   for (const h of [Math.min(...heights), Math.max(...heights)]) {
@@ -373,7 +373,7 @@ const CORNER: Side = { eye: [T, -T, T], right: [Math.SQRT1_2, Math.SQRT1_2, 0], 
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const f1 = (x: number): string => x.toFixed(2);
-const pathOf = (lines: readonly (readonly P2[])[], to: (p: P2) => P2): string => lines.map((l) => l.map((p, i) => `${i === 0 ? 'M' : 'L'}${to(p).map(f1).join(' ')}`).join('')).join('');
+const pathOf = (lines: readonly (readonly P2[])[], to: (p: P2) => P2): string => lines.map((l) => l.map((p, i) => `${i === 0 ? 'M' : 'L'}${to(p).map((x) => x.toFixed(3)).join(' ')}`).join('')).join('');
 const line = (a: P2, b: P2, more = 'class="size"'): string => `<line ${more} x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}"/>`;
 const words = (at: P2, s: string, more = ''): string => `<text x="${f1(at[0])}" y="${f1(at[1])}"${more}>${esc(s)}</text>`;
 
@@ -401,10 +401,14 @@ const MOST_SLANTS = 12;
 const MOST = 14;
 
 /** The places that get a size along one side of a view: flat faces and middles of holes. With too many, the first of each row stay. */
-function marks(m: Measures, along: K, axis: K | null, withFaces: boolean): { readonly list: number[]; readonly left: boolean } {
+function placesAlong(m: Measures, along: K, axis: K | null, withFaces: boolean): number[] {
   const middles = m.rounds.filter((r) => r.axis === axis && (r.kind !== 'corner' || r.half)).map((r) => r.middle[along]);
   const leaning = m.slants.filter((s) => s.axis === axis).flatMap((s) => s.ends.map((p) => p[along]));
-  const all = [...new Set([...(withFaces ? m.levels[along] : []), ...middles, ...leaning, m.min[along], m.max[along]].map((x) => Math.round(x * 100) / 100))].sort((a, b) => a - b);
+  return [...new Set([...(withFaces ? m.levels[along] : []), ...middles, ...leaning, m.min[along], m.max[along]].map((x) => Math.round(x * 100) / 100))].sort((a, b) => a - b);
+}
+
+function marks(m: Measures, along: K, axis: K | null, withFaces: boolean): { readonly list: number[]; readonly left: boolean } {
+  const all = placesAlong(m, along, axis, withFaces);
   if (all.length <= MOST) return { list: all, left: false };
   const must = new Set([all[0]!, all.at(-1)!]);
   const every = Math.ceil(all.length / (MOST - 2));
@@ -413,10 +417,59 @@ function marks(m: Measures, along: K, axis: K | null, withFaces: boolean): { rea
 
 const PLAIN: Readonly<Record<string, string>> = { hole: 'hole', boss: 'round', corner: 'corner' };
 
+/** A size or a note that was added by hand. `index` is its place among those of the program. */
+export type AddedMark = Pick<SheetMark, 'view' | 'from' | 'to' | 'at' | 'text'> & { readonly index: number };
+
 export interface DrawnPart {
+  readonly id?: string;
+  readonly added?: readonly AddedMark[];
   readonly name: string;
   readonly count: number;
   readonly mesh: TessellatedBody;
+}
+
+/** Whether a place of the view, from its corner, is an end of a line or the middle of something round. */
+function onShape(p: P2, lines: Drawn, middles: readonly P2[]): boolean {
+  const [x, y] = [p[0] + lines.low[0], p[1] + lines.low[1]];
+  const here = (q: P2): boolean => Math.abs(q[0] - x) < 0.06 && Math.abs(q[1] - y) < 0.06;
+  return middles.some(here) || [...lines.seen, ...lines.hidden].some((l) => l.some(here));
+}
+
+/** A size or a note that was added by hand. A size whose points are no longer on the part says so: a drawing must not lie. */
+function addedMark(a: AddedMark, lines: Drawn, middles: readonly P2[], to: (p: P2) => P2): string {
+  const paper = (p: P2): P2 => to([p[0] + lines.low[0], p[1] + lines.low[1]]);
+  const [end, at] = [paper(a.to), paper(a.at)];
+  const group = (lost: boolean, inside: string): string => `<g class="added${lost ? ' lost' : ''}" data-mark="${a.index}">${inside}</g>`;
+  if (!a.from) {
+    const left = end[0] <= at[0];
+    return group(false, line(end, [at[0] + (left ? -0.8 : 0.8), at[1] - 1]) + `<circle class="dot" cx="${f1(end[0])}" cy="${f1(end[1])}" r="0.5"/>` + words(at, a.text ?? '', left ? '' : ' text-anchor="end"'));
+  }
+  const start = paper(a.from);
+  const lost = !onShape(a.from, lines, middles) || !onShape(a.to, lines, middles);
+  const between = (k: 0 | 1): boolean => at[k] >= Math.min(start[k], end[k]) && at[k] <= Math.max(start[k], end[k]);
+  const d = [a.to[0] - a.from[0], a.to[1] - a.from[1]] as const;
+  // Above or below the points: across. Beside them: up. Else straight from one to the other.
+  const way = Math.abs(d[1]) < 1e-3 || (between(0) && !between(1)) ? 0 : Math.abs(d[0]) < 1e-3 || (between(1) && !between(0)) ? 1 : 2;
+  let [p, q]: [P2, P2] = way === 0 ? [[start[0], at[1]], [end[0], at[1]]] : way === 1 ? [[at[0], start[1]], [at[0], end[1]]] : [start, end];
+  if (way === 2) {
+    const long = Math.hypot(end[0] - start[0], end[1] - start[1]) || 1;
+    const n: P2 = [(start[1] - end[1]) / long, (end[0] - start[0]) / long];
+    const off = (at[0] - start[0]) * n[0] + (at[1] - start[1]) * n[1];
+    [p, q] = [[start[0] + n[0] * off, start[1] + n[1] * off], [end[0] + n[0] * off, end[1] + n[1] * off]];
+  }
+  const value = num(way === 2 ? Math.hypot(d[0], d[1]) : Math.abs(d[way]));
+  const long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+  const e: P2 = [(q[0] - p[0]) / long, (q[1] - p[1]) / long];
+  const arrow = (tip: P2, s: number): string => `<path class="tip" d="M${f1(tip[0])} ${f1(tip[1])}L${f1(tip[0] + s * e[0] * 1.8 - e[1] * 0.5)} ${f1(tip[1] + s * e[1] * 1.8 + e[0] * 0.5)}L${f1(tip[0] + s * e[0] * 1.8 + e[1] * 0.5)} ${f1(tip[1] + s * e[1] * 1.8 - e[0] * 0.5)}Z"/>`;
+  // The number stands on the line where it was put, and is read from the left or from below.
+  const along = Math.min(long, Math.max(0, (at[0] - p[0]) * e[0] + (at[1] - p[1]) * e[1]));
+  let turn = (Math.atan2(e[1], e[0]) * 180) / Math.PI;
+  if (turn >= 89.9) turn -= 180;
+  if (turn < -90.1) turn += 180;
+  const middle: P2 = [p[0] + e[0] * along, p[1] + e[1] * along];
+  const t = (turn * Math.PI) / 180;
+  const above: P2 = [middle[0] + Math.sin(t) * 0.9, middle[1] - Math.cos(t) * 0.9];
+  return group(lost, line(start, p) + line(end, q) + line(p, q) + arrow(p, 1) + arrow(q, -1) + `<text transform="translate(${f1(above[0])} ${f1(above[1])}) rotate(${f1(turn)})" text-anchor="middle">${lost ? 'moved: place it again' : value}</text>`);
 }
 
 /** One sheet for one part, as an SVG of its own. */
@@ -446,7 +499,9 @@ export function drawPart(part: DrawnPart, title: string): string | null {
     const [ox, oy] = corner[key];
     const to = (p: P2): P2 => [ox + (p[0] - lines.low[0]) * scale, oy - (p[1] - lines.low[1]) * scale];
     const [wide, high] = [(lines.high[0] - lines.low[0]) * scale, (lines.high[1] - lines.low[1]) * scale];
-    out.push(`<g data-view="${key}"><path class="hidden" d="${pathOf(lines.hidden, to)}"/><path class="seen" d="${pathOf(lines.seen, to)}"/>`);
+    // What a click on the sheet needs to know: where the view lies, its scale, and the exact places in it.
+    const exact = [v.u, v.v].map((k) => placesAlong(m, k, v.axis, true).map((x) => num(x - lines.low[k === v.u ? 0 : 1], 3)).join(' '));
+    out.push(`<g data-view="${key}" data-x="${f1(ox)}" data-y="${f1(oy)}" data-scale="${scale}" data-wide="${f1(wide)}" data-high="${f1(high)}" data-across="${exact[0]}" data-upward="${exact[1]}"><path class="hidden" d="${pathOf(lines.hidden, to)}"/><path class="seen" d="${pathOf(lines.seen, to)}"/>`);
     out.push(words([ox + wide / 2, oy - high - (key === 'top' ? 13 : 4)], v.title, ' class="view"'));
 
     // Middle lines, and one label for each kind of hole or corner that is seen round from here.
@@ -527,6 +582,7 @@ export function drawPart(part: DrawnPart, title: string): string | null {
       });
     }
     out.push('</g>');
+    for (const a of part.added ?? []) if (a.view === key) out.push(addedMark(a, lines, m.rounds.filter((r) => r.axis === v.axis).map((r) => [r.middle[v.u], r.middle[v.v]]), to));
   }
   const iso = linesOf(part.mesh, CORNER);
   // Above the right view, or beside it: where it can be drawn larger.
@@ -549,13 +605,13 @@ export function drawPart(part: DrawnPart, title: string): string | null {
     [EDGE + 170, 'Size (mm)', `${num(size[0])} × ${num(size[1])} × ${num(size[2])}`],
     [EDGE + 240, 'Scale on A4', ratio],
   ];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SHEET[0]} ${SHEET[1]}" width="${SHEET[0]}mm" height="${SHEET[1]}mm" role="img" aria-label="${esc(`Drawing of ${part.name}`)}"><style>${INK}</style><rect width="${SHEET[0]}" height="${SHEET[1]}" fill="#fff"/><rect class="frame" x="${EDGE}" y="${EDGE}" width="${SHEET[0] - 2 * EDGE}" height="${SHEET[1] - 2 * EDGE}"/>${line([EDGE, base - TITLE], [SHEET[0] - EDGE, base - TITLE], 'class="frame"')}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SHEET[0]} ${SHEET[1]}" width="${SHEET[0]}mm" height="${SHEET[1]}mm" role="img"${part.id === undefined ? '' : ` data-body="${esc(part.id)}"`} aria-label="${esc(`Drawing of ${part.name}`)}"><style>${INK}</style><rect width="${SHEET[0]}" height="${SHEET[1]}" fill="#fff"/><rect class="frame" x="${EDGE}" y="${EDGE}" width="${SHEET[0] - 2 * EDGE}" height="${SHEET[1] - 2 * EDGE}"/>${line([EDGE, base - TITLE], [SHEET[0] - EDGE, base - TITLE], 'class="frame"')}
 ${out.join('\n')}
 ${cells.map(([x, head, text]) => words([x, base - TITLE + 5], head, ' class="head"') + words([x, base - 4.5], text.length > 42 ? `${text.slice(0, 40)}…` : text, ' class="title"')).join('')}
 ${some ? words([EDGE + 3, EDGE + 5], 'Not every size is written here.', ' class="head"') : ''}</svg>`;
 }
 
-const INK = `path{fill:none;stroke-linecap:round;stroke-linejoin:round}.seen{stroke:#111;stroke-width:.35}.hidden{stroke:#8a8f98;stroke-width:.18;stroke-dasharray:1.6 1}.size{stroke:#2563a8;stroke-width:.13}.middle{stroke:#b45309;stroke-width:.13;stroke-dasharray:2.4 .6 .5 .6}.dot{fill:#2563a8}.frame{fill:none;stroke:#111;stroke-width:.35}text{font:2.8px system-ui,sans-serif;fill:#1c2028}.view{font-size:3px;fill:#5a6270;text-anchor:middle}.head{font-size:2.5px;fill:#5a6270}.title{font-size:4.2px;font-weight:600}`;
+const INK = `path{fill:none;stroke-linecap:round;stroke-linejoin:round}.seen{stroke:#111;stroke-width:.35}.hidden{stroke:#8a8f98;stroke-width:.18;stroke-dasharray:1.6 1}.size{stroke:#2563a8;stroke-width:.13}.middle{stroke:#b45309;stroke-width:.13;stroke-dasharray:2.4 .6 .5 .6}.dot{fill:#2563a8}.tip{fill:#2563a8;stroke:none}.lost .size{stroke:#c62828}.lost text{fill:#c62828}.lost .tip{fill:#c62828}.frame{fill:none;stroke:#111;stroke-width:.35}text{font:2.8px system-ui,sans-serif;fill:#1c2028}.view{font-size:3px;fill:#5a6270;text-anchor:middle}.head{font-size:2.5px;fill:#5a6270}.title{font-size:4.2px;font-weight:600}`;
 
 /** All drawings on one page of HTML, one A4 sheet each, to read, to print and to keep. */
 export function drawingsPage(title: string, sheets: readonly string[]): string {

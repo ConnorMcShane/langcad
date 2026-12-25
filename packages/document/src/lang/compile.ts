@@ -52,10 +52,28 @@ export interface Compiled {
   readonly exploded: ReadonlyMap<Id, { readonly by: readonly [number, number, number]; readonly span: SourceSpan }>;
   /** The material and the colour of a body, when the program says it (look). The colour is '#rrggbb'. */
   readonly looks: ReadonlyMap<Id, { readonly material?: string; readonly color?: string; readonly span: SourceSpan }>;
+  /** Sizes and notes that were added to the drawings, in the order of the text. */
+  readonly sheet: readonly SheetMark[];
   /** Statements that make no step: they only name a face, an edge or a body for later use. */
   readonly names: readonly Statement[];
   /** Per sketch, the points and circles whose place is a guess, with where it stands in the text. A `raw` sketch is not listed. */
   readonly guesses: ReadonlyMap<Id, ReadonlyMap<Id, SourceSpan>>;
+}
+
+export type SheetView = 'front' | 'top' | 'right';
+
+/** Something added to the drawing of a part. Places are in mm of the part, from the lower left corner of the view. */
+export interface SheetMark {
+  readonly body: Id;
+  readonly view: SheetView;
+  /** Where a size begins. A note has none. */
+  readonly from?: readonly [number, number];
+  /** Where a size ends, or what a note points at. */
+  readonly to: readonly [number, number];
+  /** Where the number or the words stand. */
+  readonly at: readonly [number, number];
+  readonly text?: string;
+  readonly span: SourceSpan;
 }
 
 /** One expectation. Lengths are in mm. */
@@ -156,6 +174,7 @@ export class Compiler {
   /** Names whose step has an error. A step that uses one is left out silently: one mistake gives one error. */
   private readonly broken = new Set<string>();
   readonly looks = new Map<Id, { readonly material?: string; readonly color?: string; readonly span: SourceSpan }>();
+  readonly sheet: SheetMark[] = [];
   private readonly shown = new Map<Id, { name?: string; visible?: boolean }>();
   private readonly configurations: Configuration[] = [{ id: 'default', name: 'Default', parameterOverrides: {}, suppressionOverrides: {} }];
   private active = 'default';
@@ -1134,6 +1153,18 @@ export class Compiler {
         this.names.push(st);
         return;
       }
+      case 'drawing_size':
+      case 'drawing_note': {
+        const place = (n: string): readonly [number, number] => {
+          const v = b.need(n);
+          if (v.t !== 'tuple' || v.items.length !== 2) this.fail('EXPECTED_POINT', `${n} is two lengths: (x, y)`, v.span);
+          return v.items.map((x) => this.quantity(x, LENGTH, 'length').num) as [number, number];
+        };
+        const common = { body: this.body(b.need('body')), view: this.word(b.need('view'), ['front', 'top', 'right'] as const), to: place('to'), at: place('at'), span: st.span };
+        this.sheet.push(op === 'drawing_size' ? { ...common, from: place('from') } : { ...common, text: this.string(b.need('text')) });
+        this.names.push(st);
+        return;
+      }
       case 'look': {
         const body = this.body(b.need('body'));
         const [material, color] = [b.get('material'), b.get('color')];
@@ -1720,6 +1751,6 @@ export function compileProgram(source: string, options: CompileOptions = {}): Co
   const c = new Compiler();
   c.run(source, program);
   const diagnostics = [...c.diags].sort((x, y) => x.span.start - y.span.start);
-  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, expected: c.expected, joints: c.joints, exploded: c.exploded, looks: c.looks, guesses: c.guesses };
+  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, expected: c.expected, joints: c.joints, exploded: c.exploded, looks: c.looks, sheet: c.sheet, guesses: c.guesses };
 }
 

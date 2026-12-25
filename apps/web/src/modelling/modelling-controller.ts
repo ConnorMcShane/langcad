@@ -40,6 +40,7 @@
 //   reportKernelCrash()            called when the kernel worker was replaced (counted in the state)
 //   dispose()                      removes the bodies, releases the tokens and stops the worker
 
+import type { SheetMark } from '@cad/document';
 import { looksIn, type SeenAs } from '@cad/engine/looks';
 import { jointsOf, NOTHING_MOVES, type Mechanism } from '@cad/engine/moving';
 import { compileProgram, ProgramError, type Diag } from '@cad/document';
@@ -208,6 +209,8 @@ export interface ModellingState {
   readonly mechanism: Mechanism;
   /** The material and colour of the bodies, from the look lines of the program. */
   readonly looks: ReadonlyMap<Id, SeenAs>;
+  /** The sizes and notes that were added to the drawings, in the order of the program. */
+  readonly sheet: readonly SheetMark[];
   /** The value of each parameter in the latest committed run, by parameter id. Empty before the first run. */
   readonly paramValues: ReadonlyMap<Id, Value>;
   /** Why a parameter's expression could not be evaluated, by parameter id. */
@@ -499,6 +502,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
     helices: new Map(),
     mechanism: NOTHING_MOVES,
     looks: new Map(),
+    sheet: [],
     paramValues: new Map(),
     paramIssues: {},
     preview: null,
@@ -625,6 +629,11 @@ export function createModellingController(options: ModellingOptions): ModellingC
     }
   };
 
+  const sheetMarks = (): readonly SheetMark[] => {
+    const text = programText();
+    return /\bdrawing_(size|note)\(/.test(text) ? compileProgram(text).sheet : [];
+  };
+
   /** The joints are only in the program text, so they are read from it. */
   const movingParts = (run: RegenRun['current']): Mechanism => {
     try {
@@ -653,6 +662,7 @@ export function createModellingController(options: ModellingOptions): ModellingC
       helices: run.current.helices,
       mechanism: run.current.status === 'ok' ? movingParts(run.current) : NOTHING_MOVES,
       looks: looksIn(programText()),
+      sheet: sheetMarks(),
       paramValues: run.current.paramValues,
       paramIssues,
       rebuildCancelled: false,

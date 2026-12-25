@@ -2,6 +2,7 @@
 // text back with the model, a wrong program changes nothing, and the file holds the text.
 import { describe, expect, it } from 'vitest';
 import { compileProgram } from '../src/lang/compile';
+import { withMark, withoutMark } from '../src/lang/sheet';
 import { withLook } from '../src/lang/look';
 import { withExploded, withoutExploded } from '../src/lang/exploded';
 import { reconcile } from '../src/lang/reconcile';
@@ -192,5 +193,18 @@ describe('the look of a part', () => {
     expect(code('look(plate, material: cheese)')).toEqual(['BAD_WORD']);
     expect(code('look(plate, color: "#12")')).toEqual(['BAD_WORD']);
     expect(code('look(plate, color: red)\nlook(plate, color: blue)')).toEqual(['DUPLICATE_NAME']);
+  });
+});
+
+describe('sizes and notes on a drawing', () => {
+  it('are written, changed and taken out by their place among them', () => {
+    const one = withMark(SOURCE, { body: 'plate', view: 'top', from: [0, 0], to: [10.004, 0], at: [5, -8] });
+    expect(one).toBe(`${SOURCE}drawing_size(plate, view: top, from: (0, 0), to: (10, 0), at: (5, -8))\n`);
+    const two = withMark(one, { body: 'plate', view: 'front', to: [1, 2], at: [3, 4], text: 'Say "no"' });
+    expect(compileProgram(two).diagnostics).toEqual([]);
+    expect(compileProgram(two).sheet).toMatchObject([{ from: [0, 0], to: [10, 0] }, { view: 'front', at: [3, 4], text: 'Say "no"' }]);
+    const moved = withMark(two, { body: 'plate', view: 'top', from: [0, 0], to: [10, 0], at: [5, 20] }, 0);
+    expect(compileProgram(moved).sheet.map((m) => m.at)).toEqual([[5, 20], [3, 4]]);
+    expect(withoutMark(withoutMark(moved, 1), 0)).toBe(SOURCE);
   });
 });

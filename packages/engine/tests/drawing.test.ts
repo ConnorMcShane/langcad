@@ -108,4 +108,21 @@ drill = hole(spots, diameter: 5.5 mm, through: true, countersink: (11 mm, 90 deg
     expect(many).not.toContain('°');
     expect(many).toContain('Not every size is written here.');
   });
+
+  it('draws the sizes and notes that were added, and says when the part changed under a size', async () => {
+    const mesh = await meshOf(PLATE, 'plate');
+    // From the lower left corner of the view: the two holes are at 10 and 50, 20 up.
+    const sheet = (to: readonly [number, number], at: readonly [number, number] = [30, -10]) =>
+      drawPart({ id: 'plate', name: 'Plate', count: 1, mesh, added: [{ index: 0, view: 'top', from: [10, 20], to, at }, { index: 1, view: 'front', to: [0, 0], at: [5, 5], text: 'Sand <this>' }] }, 'Plate')!;
+    const own = (svg: string, i: number): string => svg.slice(svg.indexOf(`data-mark="${i}"`)).split('</g>')[0]!;
+    expect(own(sheet([50, 20]), 0)).toContain('>40</text>');
+    expect(own(sheet([50, 20]), 1)).toContain('Sand &#60;this&#62;');
+    // Corner of the plate at (4, 0): across below the points, up beside them, and straight on the line between.
+    expect(own(sheet([4, 0], [7, -10]), 0)).toContain('>6</text>');
+    expect(own(sheet([4, 0], [-10, 10]), 0)).toContain('>20</text>');
+    expect(own(sheet([4, 0], [7, 10]), 0)).toContain('>20.88</text>');
+    const lost = sheet([48, 20]);
+    expect(lost).toContain('class="added lost"');
+    expect(own(lost, 0)).not.toContain('>38</text>');
+  });
 });

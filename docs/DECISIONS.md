@@ -572,3 +572,13 @@ The window reads the program that it would write before it is kept, so a belt th
 **Without it** nothing changes: each part has a colour from the list, so that parts can be told apart. In a program with looks, screws, nuts, washers and inserts have the colour of their metal.
 
 **Weight** is the volume times the usual density of the solid material. The report and the parts list say so for printed parts. A library part is only drawn from outside, so it is left out, and the number left out is said.
+
+## ADR-037: what is added to a drawing is a line of the program
+
+**Date:** 2026-12-25. **Status:** accepted.
+
+**Decision.** `drawing_size(plate, view: top, from: (10, 5), to: (50, 5), at: (30, -8))` and `drawing_note(...)` add a size and a note to the sheet of a part. As `explode` and `look`, they make no step. Places are in mm of the part, from the lower left corner of the view, so they hold at every scale. The app writes the lines when a person clicks on the sheet. Language 1.17.
+
+**A drawing must not lie.** The number is worked out from the two points each time, and both points must still be the end of a line or the middle of something round. If not, the size is red and says that it must be placed again.
+
+**Not in the short guide** of the assistant, which would grow for every request. The full reference has both.

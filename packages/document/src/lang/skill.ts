@@ -189,13 +189,16 @@ function signature(o: OpSpec): string {
   return `- ${o.name}(${args.join(', ')})`;
 }
 
+/** Not in the short list: an import needs a file, and what is added to a drawing is done on the drawing. The full reference has them. */
+const LATER: ReadonlySet<string> = new Set(['import', 'drawing_size', 'drawing_note']);
+
 /** The catalogue as text: every step, shape and setting the compiler knows. `only` gives one entry, `short` one line for each that a model can write: an import needs the fingerprint of a file. */
 export function languageReference(options: { readonly only?: string; readonly short?: boolean } = {}): string {
   if (options.only !== undefined) {
     const o = OP_BY_NAME.get(options.only);
     return o && o.name !== 'raw' ? entry(o) : `The language has no '${options.only}'. It has: ${OPS.filter((x) => x.name !== 'raw').map((x) => x.name).join(', ')}.`;
   }
-  return GROUPS.map(([g, title]) => `### ${title}\n\n${OPS.filter((o) => o.group === g && o.name !== 'raw' && !(options.short && o.name === 'import')).map(options.short ? signature : entry).join('\n')}`).join('\n\n');
+  return GROUPS.map(([g, title]) => `### ${title}\n\n${OPS.filter((o) => o.group === g && o.name !== 'raw' && !(options.short && LATER.has(o.name))).map(options.short ? signature : entry).join('\n')}`).join('\n\n');
 }
 
 /** The whole guide. `brief` lists the language on one line per step, for a model with a small context. */

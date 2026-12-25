@@ -1,5 +1,6 @@
 // Writes the places of the exploded view into a program: one explode(...) line for each part that was moved by hand.
 import { compileProgram } from './compile';
+import { withoutLine } from './sheet';
 import { quoteName } from './syntax';
 
 const mm = (x: number): string => (Math.round(x) === 0 ? '0' : `${Math.round(x)} mm`);
@@ -16,10 +17,5 @@ export function withExploded(source: string, body: string, by: readonly [number,
 export function withoutExploded(source: string): string {
   return [...compileProgram(source).exploded.values()]
     .sort((a, b) => b.span.start - a.span.start)
-    .reduce((s, { span }) => {
-      const start = s.lastIndexOf('\n', span.start - 1) + 1;
-      const end = s.indexOf('\n', span.end);
-      const alone = s.slice(start, span.start).trim() === '' && (end < 0 ? s.slice(span.end) : s.slice(span.end, end)).trim() === '';
-      return alone ? s.slice(0, start) + (end < 0 ? '' : s.slice(end + 1)) : s.slice(0, span.start) + s.slice(span.end);
-    }, source);
+    .reduce((s, { span }) => withoutLine(s, span), source);
 }
