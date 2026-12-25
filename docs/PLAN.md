@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 14:17
+Updated: 2026-12-25 14:28
 
 ## Decisions
 
@@ -30,7 +30,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Electronics: controls and lights | live | Potentiometers, encoders, faders, knobs, push, arcade, toggle, rocker and lever switches, keypads, LED rings, sticks and number displays |
 | Ambitious designs | Electronics: boards and screens | live | Raspberry Pi, Arduino, ESP32, Teensy and STM32 boards, 15 screens from 0.9 to 7 inch, and over 80 small boards |
 | Ambitious designs | Electronics: sound | live | A microphone, small amplifiers, nine speakers, and audio, headphone and XLR sockets |
-| Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. The console: a board with own code, for Philips bulbs. The synth: a bit of everything. Next: the real thing, once the user has chosen the parts |
+| Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. The console: a board with own code, for Philips bulbs. The synth: a bit of everything. The synth now has its real layout: eight keys, four pads, four knobs, a fader, a screen and a headphone socket, in the file small-synth.cad. Next: the user looks at it, and the console once the kind of bulbs is known |
 | Ambitious designs | Lamp parts | live | LED bulbs, E27 and E14 holders of ready-made cord sets, and the ring that holds a shade. Cords by brand are not in: their makers do not give the sizes |
 | Ambitious designs | Parts for drones and robots | live | Motors and servos, brushless motors, propellers, bearings with and without a flange, springs, brackets, hubs, wheels, ball casters, rails, linear bearings, aluminium profile, standoffs, motor drivers and battery holders. More parts are added when a project needs them |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
@@ -58,7 +58,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Later | Largest code files split | building | Easier to work on; nothing you would see. The reader of the program is five files, the feature steps are ten, and the feature window is seven. Left: the files that hold projects, the 3D view and the open model |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
-| Last | New name: LangCAD | building | LangCAD is the language and LangCAD Studio the app. The name in the app is done, and saved projects stay. Then the GitHub repository, then the folder on the Mac |
+| Last | New name: LangCAD | live | LangCAD is the language and LangCAD Studio the app. The app, the GitHub repository and the folder on the Mac have the new name; saved projects stayed |
 
 ## Releases
 
@@ -86,6 +86,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 14:28 | The GitHub repository and the folder are called langcad. The synth has its real layout, builds without a warning, and is one of the examples |
 | 2026-12-25 14:17 | The app is now called LangCAD Studio, and the language LangCAD. Saved projects and settings stay where they are; project files end in .langcad.json, and older ones still open |
 | 2026-12-25 13:49 | Two of the largest code files divided: the feature steps and the feature window. Moved by a script and compared line by line; nothing changes in the app |
 | 2026-12-25 13:28 | The language and the engine can be packed for others and work outside this project. Not published |

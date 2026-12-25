@@ -4,7 +4,7 @@
 
 Draw a sketch, extrude it, add holes and fillets, and change any size later. Or describe the part, and let an AI write it. Both ways give the same thing: a readable list of steps that you own.
 
-![A sensor box with its lid in LangCAD Studio, with the program beside it](docs/images/app.png)
+![A small synth in LangCAD Studio, with the program beside it](docs/images/app.png)
 
 > **Status:** in active development. The app works, and the [plan](docs/PLAN.md) shows what is live and what comes next.
 

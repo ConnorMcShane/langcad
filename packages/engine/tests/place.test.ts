@@ -108,3 +108,11 @@ it('a part used many times is one line of the parts list, until one of them is c
   const other = await buildProgram(engine, `${cart}rim = chamfer(edges(back_left.top), distance: 1 mm)\n`);
   expect(other.report.parts.map((p) => p.count)).toEqual([1, 2, 3, 1]);
 });
+
+it('the synth example builds without a warning, on the bed of a small printer', async () => {
+  const synth = readFileSync(new URL('../examples/small-synth.cad', import.meta.url), 'utf8');
+  const b = await buildProgram(engine, synth);
+  expect(b.report.diagnostics).toEqual([]);
+  const box = b.report.bodies.find((x) => x.id === 'case')!;
+  for (const axis of [0, 1]) expect(box.max[axis]! - box.min[axis]!).toBeLessThanOrEqual(180);
+});
