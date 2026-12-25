@@ -2,7 +2,7 @@
 // Rectangle and Constraints menus open fully inside the window (the slot clips overflow, so a menu must not depend on it).
 import { expect, test, type Page } from '@playwright/test';
 
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p3shots';
+const SHOTS = 'test-results/shots/p3shots';
 const MAIN_GROUPS = ['line', 'rectangle', 'circle', 'arc', 'dimension', 'constraints'] as const;
 
 async function enterSketch(page: Page): Promise<void> {

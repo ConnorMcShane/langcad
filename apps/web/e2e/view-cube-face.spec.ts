@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 // sends the camera to the top view. The face is clicked with Playwright's own pointer click, so the test fails if
 // another region covers the face's centre.
 
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/ui03';
+const SHOTS = 'test-results/shots/ui03';
 
 interface ViewportSnapshot {
   position: [number, number, number];

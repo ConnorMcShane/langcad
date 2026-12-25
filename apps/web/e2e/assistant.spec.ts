@@ -74,7 +74,7 @@ test.describe('assistant panel', () => {
     await page.getByRole('button', { name: /Switch to light theme/ }).click();
     await expect.poll(ground).not.toBe(dark);
     await win.setViewportSize({ width: 460, height: 800 });
-    await win.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/own-window.png' });
+    await win.screenshot({ path: 'test-results/shots/own-window.png' });
     backend.turn = slowReply('Second answer that takes a while.');
     await win.getByTestId('send-message').click();
     await expect(win.getByTestId('assistant-panel')).toContainText('takes a while.');

@@ -42,5 +42,5 @@ test('a finished sketch is drawn in the 3D view, and the sketch layer is gone', 
   await expect(page.getByTestId('sketch-box')).toHaveCount(0);
   const drawn = await page.evaluate(() => (window as unknown as { __finishedSketches?: { count(): number } }).__finishedSketches?.count() ?? -1);
   expect(drawn).toBeGreaterThan(0);
-  await page.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/p308/finished-view.png' });
+  await page.screenshot({ path: 'test-results/shots/p308/finished-view.png' });
 });

@@ -14,7 +14,7 @@ interface LocalWindow {
   __sketchMode: SketchModeHook;
   __sketchStudio: StudioHook;
 }
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/text/';
+const SHOTS = 'test-results/shots/text/';
 
 async function open(page: Page): Promise<string[]> {
   const errors: string[] = [];

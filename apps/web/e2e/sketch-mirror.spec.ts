@@ -137,7 +137,7 @@ test('Mirror (Shift+M): a rectangle is copied across a line with real clicks; th
   await expect.poll(() => relationCount(page, 'coincident')).toBe(4);
   await expect(page.getByTestId('sketch-status')).toContainText('ways to move');
   await expect(page.getByTestId('sketch-status')).not.toContainText('Not solved');
-  await page.screenshot({ path: '/private/tmp/claude-501/s/468759476169/scratchpad/p308/shots/mirror-dark-1280.png' });
+  await page.screenshot({ path: 'test-results/shots/p308/shots/mirror-dark-1280.png' });
 
   await page.keyboard.press('Control+z');
   await waitSettled(page);

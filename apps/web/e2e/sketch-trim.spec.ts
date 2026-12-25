@@ -9,7 +9,7 @@ interface LocalWindow {
   __sketchMode: { planeToPixel(p: Pt): Pt | null; snapshot(): { entities: unknown[] } | null; tool(): string };
   __sketchStudio: { bodies(): Record<string, { volume: number }> };
 }
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p308/';
+const SHOTS = 'test-results/shots/p308/';
 
 /** Two overlapping 40 mm squares: A from (-30,-20) to (10,20), B from (-10,-10) to (30,30). Their union is 2600 mm2. */
 const UNION_VOLUME_10MM = 2600 * 10;

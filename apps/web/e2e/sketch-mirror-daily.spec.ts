@@ -96,7 +96,7 @@ async function waitSettled(page: Page): Promise<void> {
 
 
 /** The points at the given positions (within 0.05 mm), as ids. */
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p308/shots/';
+const SHOTS = 'test-results/shots/p308/shots/';
 
 /** A plane point's pixel on the canvas. */
 async function sketchPixel(page: Page, p: Pt): Promise<Pt> {

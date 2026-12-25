@@ -16,7 +16,7 @@ interface LocalWindow {
   };
   __sketchStudio: { bodies(): Record<string, { volume: number }> };
 }
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p308/';
+const SHOTS = 'test-results/shots/p308/';
 const REMOVED_5 = 25 * (1 - Math.PI / 4);
 const REMOVED_8 = 64 * (1 - Math.PI / 4);
 const ONE_CORNER_5 = 10 * (1600 - REMOVED_5);

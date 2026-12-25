@@ -10,7 +10,7 @@ interface LocalWindow {
   __sketchStudio: { viewport(): { animating: boolean }; project(p: V3): Pt };
 }
 
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p307b/';
+const SHOTS = 'test-results/shots/p307b/';
 
 async function settle(page: Page): Promise<void> {
   await expect.poll(() => page.evaluate(() => (window as unknown as LocalWindow).__sketchStudio.viewport().animating)).toBe(false);

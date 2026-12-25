@@ -18,7 +18,7 @@ export interface LocalWindow {
   __sketchMode: SketchModeHook;
 }
 
-export const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p402/';
+export const SHOTS = 'test-results/shots/p402/';
 
 /** The block: 60 x 60 mm, 10 mm high. A ring of eight holes fits inside it. */
 export const BLOCK_VOLUME = 60 * 60 * 10;

@@ -10,7 +10,7 @@ interface LocalWindow {
   __sketchMode: { planeToPixel(p: Pt): Pt | null; snapshot(): { entities: unknown[] } | null; tool(): string };
   __sketchStudio: { bodies(): Record<string, { volume: number }> };
 }
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p308/';
+const SHOTS = 'test-results/shots/p308/';
 
 /** A 40 x 40 square, extruded 10 mm. */
 const SQUARE_VOLUME_10MM = 40 * 40 * 10;

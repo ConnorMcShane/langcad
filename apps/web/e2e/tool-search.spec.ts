@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { settleCamera } from './camera-wait';
 import { clickWorld, makeBlock, open, waitIdle } from './pattern-helpers';
 
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/shots/ui-01';
+const SHOTS = 'test-results/shots/shots/ui-01';
 const CONFLICT = resolve('apps/web/e2e/fixtures/p3-03d-conflict-project.sketch-studio-3d.json');
 
 async function shot(page: Page, name: string, width: number, theme: string): Promise<void> {

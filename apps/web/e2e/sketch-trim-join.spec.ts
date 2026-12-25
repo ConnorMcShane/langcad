@@ -18,7 +18,7 @@ interface LocalWindow {
   };
   __sketchStudio: { bodies(): Record<string, { volume: number }> };
 }
-const SHOTS = '/private/tmp/claude-501/s/468759476169/scratchpad/p308/';
+const SHOTS = 'test-results/shots/p308/';
 
 /** The pieces inside the other square, as in the trim spec: A's top, A's right side, B's left side and B's bottom. */
 const INSIDE_PIECES: Pt[] = [
