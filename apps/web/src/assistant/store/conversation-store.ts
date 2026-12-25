@@ -367,7 +367,7 @@ export function createConversationStore(deps: ConversationDeps): ConversationSto
             requestId,
             provider: before.provider,
             model: before.model,
-            system: deps.systemPrompt ?? (cad ? designPrompt(asked) : SYSTEM_PROMPT),
+            system: deps.systemPrompt ?? (cad ? designPrompt(asked, cad.workshop?.()) : SYSTEM_PROMPT),
             messages,
             ...(tools.length ? { tools: [...tools] } : {}),
             maxOutputTokens: cad ? DESIGN_OUTPUT_TOKENS[local ? 'local' : 'cloud'] : TURN_OPTIONS.maxOutputTokens,

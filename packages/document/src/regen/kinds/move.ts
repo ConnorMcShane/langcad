@@ -1,8 +1,7 @@
 // Move (P8-00 kind `move`; built in P8-01). Translates a body by an offset of three lengths, each of any sign, zero included (ADR-015).
 // With `copy` the moved body is a new body with this feature's id, and the target stays where it was. Without it the target moves.
-import type { MoveFeature } from '../../schema/types';
-import { LENGTH } from '../../expr';
-import { fail, scalar, type EvalContext, type Outcome } from '../features';
+import { LENGTH, type MoveFeature } from '@cad/language';
+import { fail, scalar, type EvalContext, type Outcome } from '../step-context';
 import { translation } from '../transforms';
 import { transformBody } from './body-transform';
 

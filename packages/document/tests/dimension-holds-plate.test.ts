@@ -6,10 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import { addFeature } from '../src/edit/commands';
 import { Regenerator, type RegenResult } from '../src/regen';
-import { emptyDocument } from '../src/samples/block-part';
+import { emptyDocument, type ModelDocument, type SketchConstraint, type SketchEntity } from '@cad/language';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
-import type { ModelDocument, SketchConstraint, SketchEntity } from '../src/schema/types';
 import type { SolveRequest } from '../src/contracts/solver';
 
 const P = (entity: string, point: 'self' | 'start' | 'end' | 'center' = 'self') => ({ entity, point });

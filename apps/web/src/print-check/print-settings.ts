@@ -2,6 +2,7 @@
 // storage, under a key of their own, and are never written into the project file, so one project prints on any printer.
 // Invalid or missing values take their defaults; a value that was saved by another version is kept when it is valid.
 import { STORAGE_PREFIX } from '@cad/config';
+import { MATERIALS } from '@cad/document';
 import { createStore } from 'zustand/vanilla';
 import { DEFAULT_PRINT_SETTINGS, type PrintSettings } from './print-checks';
 
@@ -43,6 +44,7 @@ export function validatePrintSettings(raw: unknown, fallback: PrintSettings = DE
     },
     minWall: inRange(p.minWall, PRINT_LIMITS.minWall, fallback.minWall),
     minHole: inRange(p.minHole, PRINT_LIMITS.minHole, fallback.minHole),
+    filament: typeof p.filament === 'string' && Object.hasOwn(MATERIALS, p.filament) && MATERIALS[p.filament]!.printed ? p.filament : fallback.filament,
   };
 }
 

@@ -5,12 +5,10 @@
 
 import { modelMeaning } from '../src/testing/same-model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { TopoRef } from '../src/schema/types';
+import { DOCUMENT_FORMAT, type DraftFeature, type ExtrudeFeature, type Feature, type ModelDocument, type RibFeature, SCHEMA_VERSION, type SketchEntity, type SketchFeature, type SurfaceFeature, type ThickenFeature, type TopoRef } from '@cad/language';
 import { parseProject, serializeProject } from '../src/persistence/envelope';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import type { DraftFeature, ExtrudeFeature, Feature, ModelDocument, RibFeature, SketchEntity, SketchFeature, SurfaceFeature, ThickenFeature } from '../src/schema/types';
-import { DOCUMENT_FORMAT, SCHEMA_VERSION } from '../src/schema/types';
 import { RealKernel, volumeOf } from './support/real-kernel';
 
 let kernel: RealKernel;

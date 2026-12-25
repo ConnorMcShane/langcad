@@ -7,7 +7,7 @@ import { Regenerator, type RegenResult } from '../src/regen';
 import { sketchOnFace, type FaceSketchOffer } from '../src/regen/face-plane';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument, setParamExpr } from '../src/testing/fixtures';
-import type { HoleFeature, ModelDocument, PatternFeature, PlaneRef } from '../src/schema/types';
+import type { HoleFeature, ModelDocument, PatternFeature, PlaneRef } from '@cad/language';
 import { pointSketch } from './support/mechanical-docs';
 import { RealKernel, volumeOf } from './support/real-kernel';
 

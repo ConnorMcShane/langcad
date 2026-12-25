@@ -20,25 +20,14 @@ import type { ThreadDrawing } from './thread-drawing';
 
 import { canonicalJson } from '../core/canonical';
 import { sha256Hex } from '../core/sha256';
-import { isKernelFailure, type BlobSource, type GeometryKernel, type KernelOp, type KernelResult, type PlaneFrame, type ShapeToken } from '../contracts/kernel';
+import { buildGraph, createsBody, dirtyClosure, type Feature, featureNode, findCycles, type Graph, type Id, type ModelDocument, type Parameter, paramNode, type PlaneFrame, topologicalOrder, type Value, writesBody } from '@cad/language';
+import { isKernelFailure, type BlobSource, type GeometryKernel, type KernelOp, type KernelResult, type ShapeToken } from '../contracts/kernel';
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '../contracts/solver';
-import { type Value } from '../expr';
-import {
-  buildGraph,
-  dirtyClosure,
-  featureNode,
-  findCycles,
-  type Graph,
-  paramNode,
-  createsBody,
-  topologicalOrder,
-  writesBody,
-} from '../graph/graph';
 import { DEFAULT_RESOLVE_OPTIONS, type ResolveOptions } from '../provenance/provenance';
-import type { Feature, Id, ModelDocument, Parameter } from '../schema/types';
 import { applyConfiguration } from './configuration';
 import { LruCache, TokenLedger } from './cache';
-import { type EvalContext, type FeatureOutput, type Outcome, TRANSIENT_FEATURE_CODES, evaluateActive, passThrough, toState } from './features';
+import { type EvalContext, type FeatureOutput, type Outcome, TRANSIENT_FEATURE_CODES, toState } from './step-context';
+import { evaluateActive, passThrough } from './features';
 import { evaluateParameters, type ParameterValues } from './parameter-values';
 import type { BodyState, FeatureState, RegenResult, RegenRun, SketchOutput } from './types';
 import type { HelixCurve } from './kinds/helix';

@@ -623,6 +623,8 @@ The window reads the program that it would write before it is kept, so a belt th
 
 **Why.** In 254 programs of the benchmark, 44 had a fillet, 21 a chamfer and 2 a loft. The guide taught outlines with a thickness and said nothing about looks, and one edge without room made a whole rounding fail, so models left rounding out.
 
+- Added on 2026-12-25: a moving part that carries a motor and is thinner than half of that motor is named as a plate, and the recipe `motor-inside-an-arm` shows a hollow one. This is a note as well, near the top of the report.
+
 **Limits.** Whether a part looks good is not measured. Free-form surfaces are still out of reach.
 
 ## ADR-042: a cable is a step of its own
@@ -631,13 +633,83 @@ The window reads the program that it would write before it is kept, so a belt th
 
 **Decision.** `cable(from, to, via, diameter, bend)` is a new kind of step. It runs straight from place to place, with an arc of radius `bend` at each place between, so its length follows exactly from its numbers. Without `bend` that is three times the diameter. A bend without room is an error that names the two places and the length that is missing. The Cable window finds a way between two clicked faces and writes the places as numbers.
 
-A cable is bought, not made: it is in the parts list with its length, and the print checks leave it out. It bends, so it goes in last, needs no straight way in and is in no other part's way. One that runs through a part as drawn is reported. What a joint does to a cable is not looked at.
+A cable is bought, not made: it is in the parts list with its length, and the print checks leave it out. It bends, so it needs no straight way in and is in no other part's way. One that runs through a part as drawn is reported. What a joint does to a cable is not looked at.
+
+**Room for it.** `channel(body, cable, open, play)` cuts a body along the whole cable, 0.3 mm wider on each side. With `open` it is a groove up to past the body on that side, also where the cable climbs; without, a round hole. It refers to the cable, so it follows when the program changes the cable. Clips are drawn as small tabs, in an example, and are no step of their own.
+
+**What it joins.** `pins: ("Pico GP5", "encoder A")` are words for a person. The guide makes a wiring list of them, and nothing checks them as a circuit. A cable goes in after the parts at its two ends: at each end, the smallest part whose box is there.
 
 **Why not a sweep.** A sweep needs a sketch for its path, and that is flat. A cable goes from any place to any other.
 
 **Limits.** The places are numbers or formulas and do not follow a part that is moved by hand. The way does not avoid parts by itself. Nothing is known of pins, current or thickness of the copper.
 
-## ADR-043: a 4-bit local model that thinks, beside the 2-bit one
+## ADR-043: the assistant knows the printer
+
+**Date:** 2026-12-25. **Status:** accepted (the user has a Bambu Lab A1 mini and prints mostly PLA).
+
+**Decision.** The printer and its filament are settings of the browser, as the limits of the print check were already. The default is an A1 mini with PLA. The assistant hears of them in two ways: one line after the guide, and after a build a line that names each printed part that does not fit on the bed. A part fits when it does with one of its axes up, turned flat on the plate as it needs.
+
+**Why not in the program.** One design prints on any printer. A benchmark has no printer, so its tasks and results stay as they were.
+
+**Limits.** A part that fits only when it leans is said to be too large. The list has seven printers; for any other one the sizes are typed.
+
+## ADR-044: what is screwed together inside goes in as one
+
+**Date:** 2026-12-25. **Status:** accepted.
+
+**Decision.** The order of assembly is still found by taking the assembly apart. When no screw can be reached any more, parts that screws or inserts hold together, and nothing holds to the rest, come out as one group if one way is free for all of them. The group is then taken apart by itself. In the list of steps, what a part carries comes before that part, with `group`; the part itself has `carries`. A cable from a group to the rest has `before`: it is joined just before the group goes in.
+
+A screw holds a part when there is material round its thread, and an insert, a nut or a washer when that is on its line.
+
+**Why.** One part at a time gave steps that nobody can do: a screw put into the case before the board it holds, and the bottom of the case after both.
+
+**Limits.** Only screws and inserts make a group, not a snap fit or a press fit. A clamp over a cable is closed before the cable is in, when the clamp is in a group and the cable is not.
+
+## ADR-045: the language is a package of its own
+
+**Date:** 2026-12-25. **Status:** accepted. Asked for by the user, who wants to release the language by itself with this app as its first user.
+
+**Decision.** `packages/language` holds the parser, the compiler, the writer, the guide, the steps a program compiles into, sizes and expressions, the parts library, outlines and the dependency graph. It imports nothing: no kernel, no solver, no undo, no browser. `packages/document` keeps rebuilding, undo, editing and project files. It exports the language again, so the app needed no change. A test reads the imports of every package except the app and the benchmark, and fails when one crosses its border.
+
+**What had to be cut.** The compiler used four small things from the rebuilding side: plane frames, the names of edges, an empty model and the flat curves of a sketch. They are now in the language, and the kernel and solver contracts take them from there.
+
+**Why in one repository.** The language still changes several times a day, together with the engine that builds it. A repository of its own can follow when it is published, which needs the user's yes.
+
+**Limits.** Older decisions name files under `packages/document/src/lang`, `schema`, `data`, `expr`, `graph` and `sketch`: they are now under `packages/language/src`. Tests of the language that need the test solver or a store are still in `packages/document/tests`.
+
+## ADR-046: the engine writes the files, and has one front door
+
+**Date:** 2026-12-25. **Status:** accepted.
+
+**Decision.** The writers of 3MF, STL, STEP, GLB and OBJ are in `packages/engine/src/files`. The app's export window and the command line both use them. The app keeps what is its own: which parts are chosen, its messages, and the workers the writers run in. `openCad()` in `packages/engine/src/cad.ts` is the front door for a program in Node: `build(text)` gives the report in words, a picture, the guide, drawings and files. `npm run cad` is written with it.
+
+**Why.** Without files for a printer the engine was only half a tool without the app, and two sets of writers would drift apart.
+
+**Limits.** The command line writes no file from a program with errors, and `openCad` leaves that to its user. A program that imports a file of its own cannot be built on the command line yet: the file is kept by the app. The parts stand in the file as they do in the program, not turned for the printer.
+
+## ADR-047: the language and the engine can be packed for others
+
+**Date:** 2026-12-25. **Status:** accepted. Nothing is published: that needs the user's yes, and a name (LangCAD is proposed).
+
+**Decision.** `npm run pack` makes two npm packages in `dist/packages`: the language, with no dependencies, and the engine with its command. Each is plain JavaScript with types, a page, and its licences. `occt-wasm` and `planegcs` stay packages of their own, so that a user can replace them as the LGPL asks. The script stops when code of somebody else would end up inside a package. Both are marked private, so `npm publish` refuses them.
+
+A test packs both, uses them from a folder outside the repository with plain Node, and checks their types under strict rules.
+
+**Versions.** `LANGUAGE_VERSION` is the version of the language, and `packages/language/CHANGELOG.md` says what each brought. The version of a package is apart from it.
+
+**Limits.** The engine works in Node only when packed: the app uses its source, with workers. A lawyer has not looked at the licences.
+
+## ADR-048: the language is LangCAD, and the app is LangCAD Studio
+
+**Date:** 2026-12-25. **Status:** accepted. The user chose the names.
+
+**Decision.** The visible name comes from `PRODUCT_NAME` in `packages/config`. Project files are saved as `.langcad.json`. The GitHub repository and the folder are called `langcad`. Packages keep the internal names `@cad/...` until one is published.
+
+**What keeps the first name, Sketch Studio 3D.** The names of the browser's storage (`STORAGE_PREFIX`) and the keychain service of the AI backend. Nobody sees them. Another storage name would mean moving every project, autosaved copy, setting and own part, with a chance of losing one and nothing gained. Another keychain name would lose the saved keys.
+
+**Files.** A project file with the old ending opens as before: the file window takes any `.json` file.
+
+## ADR-049: a 4-bit local model that thinks, beside the 2-bit one
 
 **Date:** 2026-12-25. **Status:** accepted for the entry. Which local model is the default stays with the user.
 
@@ -647,4 +719,4 @@ A model of `ai.config.json` can now have its own `binary`, `contextSize`, `env` 
 
 **Why.** On the four complex parts it came to 94% in one try each, against 69% without thinking and 48% for the 2-bit model in two tries each. The limit is needed: without it one part ended with thoughts and no design.
 
-**Limits.** Few tries. It is slow, and long designs beside other open apps make macOS swap. The app's own guard looks at free memory and not at the swap file. Numbers and settings: `docs/LOCAL_MODELS.md`.
+**Limits.** Few tries. It is slow, and long designs beside other open apps make macOS swap. So the backend stops any local model when macOS keeps writing to the swap file: more than 10 MB a second for a whole minute, or more than 8 GB within an hour. It looks at the whole computer, so other programs can cause it, and a long design can end early. Numbers and settings: `docs/LOCAL_MODELS.md`.

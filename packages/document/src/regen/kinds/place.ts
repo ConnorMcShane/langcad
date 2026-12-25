@@ -1,10 +1,8 @@
 // Puts a body where it belongs by how it fits (ADR-024): first it is turned, then it is moved. The body turns about its own middle, so
 // what the step does not say stays as near as it can to where it was drawn.
-import type { V3 } from '../../contracts/kernel';
-import { ANGLE, LENGTH } from '../../expr';
-import type { AxisRef, PlaceFeature } from '../../schema/types';
+import { ANGLE, type AxisRef, LENGTH, type PlaceFeature, type V3 } from '@cad/language';
 import { axisFromRef, trackedForRef, type Axis } from '../axis';
-import { fail, scalar, type EvalContext, type Outcome } from '../features';
+import { fail, scalar, type EvalContext, type Outcome } from '../step-context';
 import { faceSpot, planeSpotOf } from '../plane-spot';
 import { applyPoint, rotation, type Transform } from '../transforms';
 import { transformBody } from './body-transform';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deleteParameter, dependencyListing, parameterUsage, renameParameter, unusedParameters } from '../src/params/parameters';
 import { sampleDocument, setParamExpr } from '../src/testing/fixtures';
-import { EditError } from '../src/core/diagnostics';
+import { EditError } from '@cad/language';
 
 describe('parameters', () => {
   it('renaming a parameter rewrites every expression that reads it, in parameters, features and configurations', () => {

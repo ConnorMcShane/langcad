@@ -1,7 +1,6 @@
 // P7-00: what each new kind uses in the dependency graph, which body it writes or creates, and what it consumes.
 import { describe, expect, it } from 'vitest';
-import { buildGraph, consumesBodies, createsBody, featureReferences, writesBody } from '../src/graph/graph';
-import type { Feature } from '../src/schema/types';
+import { buildGraph, consumesBodies, createsBody, type Feature, featureReferences, writesBody } from '@cad/language';
 import { allKindsDocument } from './step-kinds-fixture';
 
 const doc = allKindsDocument();

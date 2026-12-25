@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateQuantity, ExpressionError, LENGTH, ANGLE, parameterNameRefusal, unitProblemText, chainText } from '../src/index';
-import { isValidParameterName } from '../src/expr/ast';
+import { isValidParameterName } from '@cad/language';
 
 function codeOf(src: string): { code: string; message: string } | null {
   try {

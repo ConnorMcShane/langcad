@@ -1,8 +1,7 @@
 // Selection rules whose numbers follow params (ADR-019): `near: (0, width / 2, 0)`. The formulas are worked out before a step is
 // built, so everything that answers a rule sees plain numbers.
 
-import { evaluateQuantity, LENGTH } from '../expr';
-import type { Env } from '../expr';
+import { type Env, evaluateQuantity, LENGTH } from '@cad/language';
 
 /** The value with every rule's formulas worked out. A formula that fails keeps the last number: its param has the error already. */
 export function settleRules<T>(value: T, env: Env): T {

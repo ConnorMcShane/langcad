@@ -9,16 +9,19 @@ Reasons for each choice are in `DECISIONS.md`.
 | Package | Contains | May depend on |
 |---|---|---|
 | `packages/config` | Product name and storage keys | nothing |
-| `packages/document` | The CAD language (`src/lang`: parser, compiler, the writer that turns an edit back into text, the guide for language models), schema, parameters, expressions, dependency graph, regeneration, undo, topology references, persistence format. Owns the `GeometryKernel` and `SketchSolver` interfaces it calls | `config` |
-| `packages/persistence` | Local projects in IndexedDB: saving, autosave, emergency journal, recovery copies, writer lock, project files (ADR-011) | `config`, `document` |
-| `packages/solver` | planegcs behind a sketch solver API, with its worker | nothing |
-| `packages/kernel` | occt-wasm behind a geometry API, with its worker | nothing |
-| `packages/engine` | The engine without an interface: adapters to the kernel and the solver, building a program, its report with errors, sizes and printing checks, pictures, the workbench a language model uses, and the `npm run cad` command | `document`, `solver`, `kernel`, `ai` |
-| `packages/ai` | Provider-neutral AI types, CAD tool schemas, assistant loop | `document` |
-| `apps/server` | Local backend on 127.0.0.1: provider adapters, API keys, and the relay that lets Claude Code work on the open part (ADR-021) | `ai`, and `engine` for the tool list and the guide |
+| `packages/language` | The CAD language by itself: parser, compiler, the writer that turns an edit back into text, the guide for language models (`src/lang`), the steps a program compiles into (`src/schema`), sizes and expressions, the parts library, outlines, the dependency graph | nothing |
+| `packages/document` | The model around a program: rebuilding its steps, undo, editing, parameters, topology references, persistence format. Owns the `GeometryKernel` and `SketchSolver` interfaces it calls, and passes the language on to its users | `language` |
+| `packages/persistence` | Local projects in IndexedDB: saving, autosave, emergency journal, recovery copies, writer lock, project files (ADR-011) | `config`, `document`, `language` |
+| `packages/solver` | planegcs behind a sketch solver API, with its worker | `config` |
+| `packages/kernel` | occt-wasm behind a geometry API, with its worker | `config` |
+| `packages/engine` | The engine without an interface: adapters to the kernel and the solver, building a program, its report with errors, sizes and printing checks, pictures, files for printing and other CAD programs (`src/files`), the workbench a language model uses, and the `npm run cad` command with the same front door for programs (`src/cad.ts`) | `language`, `document`, `solver`, `kernel`, `ai` |
+| `packages/ai` | Provider-neutral AI types, CAD tool schemas, assistant loop | nothing |
+| `apps/server` | Local backend on 127.0.0.1: provider adapters, API keys, and the relay that lets Claude Code work on the open part (ADR-021) | `config`, `ai`, and `engine` for the tool list and the guide |
 | `apps/web` | React UI, Three.js viewport, and the wiring between packages | all except `server` |
 
-`document`, `solver`, `kernel` and `ai` are headless: no React, Three.js or DOM. Third-party types do not appear in any public API.
+A test keeps these borders: `packages/language/tests/borders.test.ts`.
+
+`language`, `document`, `solver`, `kernel` and `ai` are headless: no React, Three.js or DOM. Third-party types do not appear in any public API.
 
 `solver` and `kernel` do not import `document`. They use structurally compatible types, and `packages/engine` holds the thin mapping.
 

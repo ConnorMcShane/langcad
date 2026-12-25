@@ -2,15 +2,15 @@
 // sweeps are joined (or made a new body), as an extrude does. The path is one of: sketch curves of one sketch, joined end to
 // end in the order given (lines, arcs and splines), or the helix feature's curve. Everything is in model coordinates.
 
-import { isKernelFailure, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type SubshapeAddr, type SweepPathSpec, type SweepSegmentSpec, type V3 } from '../../contracts/kernel';
-import { ANGLE } from '../../expr';
-import type { SketchEntity, SweepFeature, Id, TopoRef } from '../../schema/types';
-import { localToModel } from '../frames';
-import { FeatureFailure, applyCreation, booleanStep, fail, resolveAll, scalar, selectProfiles, solidOf, sweepRegions, type EvalContext, type Outcome, type SelectedProfile, type Solid } from '../features';
+import { ANGLE, edgeKeyFromFaces, type Id, localToModel, type PlaneFrame, type SketchEntity, type SweepFeature, type TopoRef, type V3 } from '@cad/language';
+import { isKernelFailure, type KernelOp, type KernelResult, type ProfileCurve, type ProfileRegion, type SubshapeAddr, type SweepPathSpec, type SweepSegmentSpec } from '../../contracts/kernel';
+import { FeatureFailure, fail, resolveAll, scalar, type EvalContext, type Outcome } from '../step-context';
+import { applyCreation, booleanStep, solidOf, sweepRegions, type Solid } from '../solids';
+import { selectProfiles, type SelectedProfile } from '../selected-profiles';
 import { helixSpec, helixStartDirection } from './helix';
 import { kernelWords } from './creation-errors';
-import { refuseUnsewn } from '../features';
-import { EMPTY_TRACKED, edgeKeyFromFaces, type TrackedShape } from '../../provenance/provenance';
+import { refuseUnsewn } from '../step-context';
+import { EMPTY_TRACKED, type TrackedShape } from '../../provenance/provenance';
 import type { BodyState } from '../types';
 
 type V2 = { readonly x: number; readonly y: number };

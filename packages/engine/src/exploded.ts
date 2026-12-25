@@ -15,10 +15,14 @@ export interface PartHint {
   readonly last?: number;
   /** The part that stands still and holds the others: the first one. */
   readonly still?: true;
+  /** A motor, a control or a board. What is made for it, such as a knob on its shaft, goes on after it. */
+  readonly bought?: true;
   /** How deep the thread of a screw may cut into the parts it holds (mm). */
   readonly bite?: number;
   /** How long a screw is, without its head (mm). */
   readonly long?: number;
+  /** How thick the thread of a screw is (mm). */
+  readonly thick?: number;
   /** An insert that is melted into the part round it: how long and how wide it is (mm). It goes in before anything goes on that part. */
   readonly melts?: { readonly long: number; readonly across: number };
   /** The gears it runs with. Slanted teeth go into each other when a part turns on its way in. */
@@ -27,8 +31,10 @@ export interface PartHint {
   readonly tool?: string;
   /** Where each one of them sits. */
   readonly places?: readonly V3[];
-  /** A cable: it bends, so it goes in last, is in no other part's way and needs no straight way in. */
+  /** A cable: it bends, so it is in no other part's way and needs no straight way in. */
   readonly bends?: true;
+  /** Where a cable starts and ends. It goes in as soon as the parts there are in. */
+  readonly ends?: readonly V3[];
 }
 
 export interface Box {
@@ -53,8 +59,14 @@ export interface FitStep {
   readonly over?: string;
   /** Nothing lets it slide out, along X, Y, Z or square to a flat face of its own, nor after a short move first, while the parts before it are there. */
   readonly stuck?: true;
-  /** A cable, laid in when the rest is there. */
+  /** A cable, laid in when the parts it joins are there. */
   readonly bends?: true;
+  /** It is put on this part while that one is still apart from the rest, such as a board on the lid of its case. */
+  readonly group?: string;
+  /** What is on this part already when it goes in. Those steps come before this one, each with this part as its `group`. */
+  readonly carries?: readonly string[];
+  /** A cable that is joined just before this part goes in, as its end is on that part or on what that part carries. */
+  readonly before?: string;
   /** For a part that is stuck: what it runs into first, each way, and where. */
   readonly inWay?: readonly InWay[];
 }
@@ -197,6 +209,25 @@ function holds(b: Solid, a: PartHint): boolean {
   return (a.places ?? []).some((o) => Array.from({ length: 8 }, (_, i) => ((i + 0.37) * Math.PI) / 4).some((w) => b.has([0, 1, 2].map((c) => o[c]! - (d[c]! * a.melts!.long) / 2 + r * (u[c]! * Math.cos(w) + v[c]! * Math.sin(w))) as unknown as V3)));
 }
 
+/** Whether a screw goes into `b`: there is material round its thread, or `b` is an insert, a nut or a washer on its line. */
+function screwed(a: PartHint | undefined, id: string, solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint>): boolean {
+  if (!a?.thick || !a.long || !a.facing || !a.places) return false;
+  const [d, long, b, h] = [a.dir ?? dirOf(a.facing), a.long, solids.get(id)!, hints.get(id)];
+  if (h?.thick) return false;
+  if (h?.facing && h.places) {
+    return a.places.some((o) => h.places!.some((p) => {
+      const by = p.map((x, k) => x - o[k]!) as unknown as V3;
+      const deep = -(by[0] * d[0] + by[1] * d[1] + by[2] * d[2]);
+      return deep > -5 && deep < long + 5 && Math.hypot(...by.map((x, k) => x + deep * d[k]!)) < 0.1;
+    }));
+  }
+  const [u, v] = acrossOf(d);
+  // Wide enough for the free hole round a screw.
+  const r = a.thick / 2 + 0.6;
+  return a.places.some((o) => Array.from({ length: 12 }, (_, i) => ((i + 0.5) * long) / 12).some((deep) =>
+    Array.from({ length: 8 }, (_, i) => ((i + 0.37) * Math.PI) / 4).filter((w) => b.has([0, 1, 2].map((c) => o[c]! - d[c]! * deep + r * (u[c]! * Math.cos(w) + v[c]! * Math.sin(w))) as unknown as V3)).length >= 5));
+}
+
 /** What two parts may be in each other on purpose. */
 export interface Meant {
   /** An insert and the part it is melted into. */
@@ -240,8 +271,42 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
   const top = Math.max(...steps.map((s) => stiff.get(s.body)!.max[2]! + s.offset[2]), ...(steps.length === 0 ? [0] : []));
   const low = Math.min(...bends.map(([, s]) => s.min[2]!));
   const up = steps.length === 0 ? 0 : Math.max(0, top - low) + 10;
-  return [...steps, ...bends.map(([body]): FitStep => ({ body, out: 'Z', offset: [0, 0, up], bends: true }))];
+  const group = new Map(steps.map((s) => [s.body, s.group]));
+  const at = new Map(steps.map((s, i) => [s.body, i]));
+  /** The parts that are put together apart from the rest and have this one in them, from the inside out; the whole is undefined. */
+  const within = (id: string): (string | undefined)[] => {
+    const out: (string | undefined)[] = steps[at.get(id)!]!.carries ? [id] : [];
+    for (let g = group.get(id); g !== undefined; g = group.get(g)) out.push(g);
+    return [...out, undefined];
+  };
+  const laid = bends.map(([body]) => {
+    const cable: FitStep = { body, out: 'Z', offset: [0, 0, up], bends: true };
+    const joins = (hints.get(body)?.ends ?? []).flatMap((p) => partAt(p, stiff) ?? []).map((id) => ({ id, within: within(id) }));
+    // One that joins nothing goes in at the end. The first part stays the first.
+    if (joins.length === 0) return { cable, after: steps.length - 1 };
+    const both = joins[0]!.within.find((g) => joins.every((j) => j.within.includes(g)));
+    // What each end is on, as one piece of the assembly that both ends are in.
+    const pieces = joins.map((j) => {
+      const k = j.within.indexOf(both);
+      const whole = k > 0 ? j.within[k - 1]! : undefined;
+      return { step: at.get(whole ?? j.id)!, whole };
+    });
+    const last = pieces.reduce((a, b) => (b.step > a.step ? b : a));
+    const own = both === undefined ? cable : { ...cable, group: both };
+    return last.whole === undefined || last.step === 0 ? { cable: own, after: last.whole === undefined && last.step === at.get(both ?? '') ? last.step - 1 : last.step } : { cable: { ...own, before: last.whole }, after: last.step - 1 };
+  });
+  const cables = (step: number): FitStep[] => laid.flatMap((l) => (l.after === step ? [l.cable] : []));
+  return steps.flatMap((s, i) => [s.carries ? { ...s, carries: [...s.carries, ...laid.flatMap((l) => (l.cable.group === s.body ? [l.cable.body] : []))] } : s, ...cables(i)]);
 }
+
+/** The part a cable is joined to at `p`: of those whose box is there, the smallest, for a case has all the others in its box. */
+function partAt(p: V3, solids: ReadonlyMap<string, Solid>): string | undefined {
+  const near = [...solids].filter(([, s]) => p.every((x, k) => x > s.min[k]! - CLOSE && x < s.max[k]! + CLOSE));
+  const box = (s: Solid): number => s.size.reduce((n, x) => n * x, 1);
+  return near.sort(([, a], [, b]) => box(a) - box(b))[0]?.[0];
+}
+/** An end this near to a part is at that part (mm). */
+const CLOSE = 1.5;
 
 function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint>): FitStep[] {
   const ids = [...solids.keys()];
@@ -335,13 +400,40 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
     return undefined;
   };
 
-  const outOrder: { readonly id: string; readonly way?: Go; readonly leg?: V3; readonly stuck?: true; readonly inWay?: readonly InWay[] }[] = [];
+  /**
+   * Parts that screws hold together, and nothing holds to the rest, such as a lid and the board on it. They come off as one when they
+   * can, with a way out that is free for each of them. The part that all others go on is in none.
+   */
+  const together = (): (typeof outOrder)[number] | undefined => {
+    const sets = new Map(left.map((x) => [x, new Set([x])]));
+    const join = (a: string, b: string): void => {
+      const [p, q] = [sets.get(a)!, sets.get(b)!];
+      if (p === q) return;
+      for (const x of q) sets.set(x, p.add(x));
+    };
+    for (const a of left) for (const b of left) if (a !== b && (meant.melted(a, b) || screwed(hints.get(a), b, solids, hints))) join(a, b);
+    for (const set of new Set(sets.values())) {
+      if (set.size < 2 || set.has(left.at(-1)!) || ![...set].some((x) => hints.get(x)?.thick) || [...set].filter((x) => !hints.get(x)?.facing).length === 0) continue;
+      const others = left.filter((x) => !set.has(x));
+      const way = straight.filter((g) => [...set].every((x) => others.every((o) => pass(x, o, g.line)[g.s > 0 ? 'up' : 'down'])))
+        .map((g) => ({ g, far: Math.max(...[...set].map((x) => travel(x, others, g))) })).sort((a, b) => a.far - b.far)[0]?.g;
+      if (!way) continue;
+      const inside = takeApartStiff(new Map([...solids].filter(([x]) => set.has(x))), hints);
+      return { id: inside[0]!.body, way, inside };
+    }
+    return undefined;
+  };
+
+  const outOrder: { readonly id: string; readonly inside?: readonly FitStep[]; readonly way?: Go; readonly leg?: V3; readonly stuck?: true; readonly inWay?: readonly InWay[] }[] = [];
   while (left.length > 1) {
     let next: (typeof outOrder)[number] | undefined;
     // A bought part comes off the way it faces. Only when none can, other ways are tried: straight, turning as a gear does, at a slant, and in two moves.
     // Inserts stay in their part until all that can come off has: they are melted in first.
     const melts = left.filter((x) => hints.get(x)?.melts);
-    const loose = left.filter((x) => !melts.includes(x) && !melts.some((m) => meant.melted(m, x)));
+    const free = left.filter((x) => !melts.includes(x) && !melts.some((m) => meant.melted(m, x)));
+    // The part that all others go on stays the last one to look at.
+    const late = (x: string): number => (x === left.at(-1) ? 2 : hints.get(x)?.bought ? 1 : 0);
+    const loose = [...free].sort((a, b) => late(a) - late(b));
     const rest = left.filter((x) => !loose.includes(x) && !melts.includes(x));
     type Try = { readonly id: string; readonly asFaced?: true; readonly turning?: true; readonly slanted?: true };
     const slide = ({ id, asFaced, turning, slanted }: Try): (typeof outOrder)[number] | undefined => {
@@ -360,6 +452,8 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
       for (const x of of) if (!next) next = look(x);
     };
     first(left.filter((x) => hints.get(x)?.facing && !melts.includes(x)), (id) => slide({ id, asFaced: true }));
+    // No screw can be reached now: what is screwed together inside comes out as one.
+    next ??= together();
     first(loose, (id) => slide({ id }));
     first(left.filter((x) => hints.get(x)?.runsWith), (id) => slide({ id, turning: true }));
     first(loose, (id) => slide({ id, slanted: true }));
@@ -371,12 +465,13 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
     first([...melts, ...rest], inTwo);
     next ??= { id: left[0]!, stuck: true, inWay: inWay(left[0]!, left.slice(1)) };
     outOrder.push(next);
-    left.splice(left.indexOf(next.id), 1);
+    const gone = new Set(next.inside?.map((x) => x.body) ?? [next.id]);
+    left.splice(0, left.length, ...left.filter((x) => !gone.has(x)));
   }
 
   const steps: FitStep[] = [{ body: left[0]!, offset: [0, 0, 0] }];
   const boxOf = (id: string, offset: V3): { min: number[]; max: number[] } => ({ min: solids.get(id)!.min.map((x, k) => x + offset[k]!), max: solids.get(id)!.max.map((x, k) => x + offset[k]!) });
-  for (const { id, way, leg, stuck, inWay: blocked } of outOrder.reverse()) {
+  for (const { id, way, leg, stuck, inWay: blocked, inside } of outOrder.reverse()) {
     const own = solids.get(id)!;
     /** How much of the box of this part lies in the box of another, with some room around it. */
     const shared = (o: string): number => {
@@ -390,8 +485,8 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
       continue;
     }
     const start = leg ? (from.map((x, k) => x + leg[k]!) as unknown as V3) : from;
-    const here = boxOf(id, start);
-    const by = clearBy(here, way.dir, steps.map((s) => boxOf(s.body, s.offset)), gap);
+    const placed = steps.map((s) => boxOf(s.body, s.offset));
+    const by = Math.max(...(inside ?? [{ body: id, offset: [0, 0, 0] as V3 }]).map((x) => clearBy(boxOf(x.body, start.map((s, k) => s + x.offset[k]!) as unknown as V3), way.dir, placed, gap)));
     const offset = start.map((x, k) => x + way.dir[k]! * by) as unknown as V3;
     // How far a part reaches the way this one leaves. One that reaches past it, such as the bolt for its nut, does not carry it.
     const reach = (o: string): number => (way.s > 0 ? inLine(o, way.line).max[2] : -inLine(o, way.line).min[2]);
@@ -401,7 +496,8 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
       return shared(o) > 0 && reach(o) <= reach(id) + SKIN && [0, 1].every((k) => Math.min(mine.max[k]!, s.max[k]!) - Math.max(mine.min[k]!, s.min[k]!) > 2 * SKIN);
     });
     const over = under.length > 0 ? under.reduce((a, b) => (reach(b) > reach(a) ? b : a)) : host.s.body;
-    steps.push({ body: id, out: way.way, ...(isAxis(way.dir) ? {} : { dir: way.dir }), ...(leg ? { last: leg.map((x) => 0 - x) as unknown as V3 } : {}), offset, on: host.s.body, ...(over === host.s.body ? {} : { over }) });
+    for (const x of inside?.slice(1) ?? []) steps.push({ ...x, offset: x.offset.map((o, k) => o + offset[k]!) as unknown as V3, group: x.group ?? id });
+    steps.push({ body: id, out: way.way, ...(isAxis(way.dir) ? {} : { dir: way.dir }), ...(leg ? { last: leg.map((x) => 0 - x) as unknown as V3 } : {}), offset, on: host.s.body, ...(over === host.s.body ? {} : { over }), ...(inside ? { carries: inside.slice(1).map((x) => x.body) } : {}) });
   }
   return steps;
 }
@@ -411,13 +507,20 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
  */
 export function arranged(steps: readonly FitStep[], byHand: ReadonlyMap<string, V3> = new Map()): readonly FitStep[] {
   if (byHand.size === 0) return steps;
+  const of = new Map(steps.map((s) => [s.body, s]));
   const shift = new Map<string, V3>();
-  return steps.map((s) => {
+  /** How far a part went by hand, or the part it goes along with. That one can be later in the list: what a part carries comes before it. */
+  const by = (s: FitStep | undefined): V3 => {
+    if (!s) return [0, 0, 0];
+    const known = shift.get(s.body);
+    if (known) return known;
     const own = byHand.get(s.body);
-    const by = own ? (own.map((x, k) => x - s.offset[k]!) as unknown as V3) : (shift.get(s.over ?? s.on ?? '') ?? [0, 0, 0]);
-    shift.set(s.body, by);
-    return { ...s, offset: s.offset.map((x, k) => x + by[k]!) as unknown as V3 };
-  });
+    shift.set(s.body, [0, 0, 0]);
+    const r = own ? (own.map((x, k) => x - s.offset[k]!) as unknown as V3) : by(of.get(s.over ?? s.on ?? ''));
+    shift.set(s.body, r);
+    return r;
+  };
+  return steps.map((s) => ({ ...s, offset: s.offset.map((x, k) => x + by(s)[k]!) as unknown as V3 }));
 }
 
 /** Where the parts stand when the view is drawn `share` (0 to 1) of the way apart. */

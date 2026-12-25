@@ -3,8 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { setSketchPlane } from '../src/edit/commands';
-import { EditError } from '../src/core/diagnostics';
-import type { ExtrudeFeature, Feature, ModelDocument, PlaneRef, SketchFeature } from '../src/schema/types';
+import { EditError, type ExtrudeFeature, type Feature, type ModelDocument, type PlaneRef, type SketchFeature } from '@cad/language';
 import { sampleDocument } from '../src/testing/fixtures';
 
 function sketch(id: string, plane: PlaneRef): SketchFeature {

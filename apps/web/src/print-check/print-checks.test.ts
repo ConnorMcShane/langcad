@@ -44,16 +44,19 @@ async function box(x: number, y: number, z: number, at: [number, number, number]
   return kc().run({ op: 'translate', x: at[0], y: at[1], z: at[2] }, [b.shape]);
 }
 
+/** The parts below were made for this bed, so the tests name it and do not follow the default printer. */
+const SETTINGS: PrintSettings = { ...DEFAULT_PRINT_SETTINGS, bed: { x: 220, y: 220, z: 250 } };
+
 function settingsWith(patch: { minWall?: number; minHole?: number; bed?: Partial<PrintBed> }): PrintSettings {
   return {
-    ...DEFAULT_PRINT_SETTINGS,
+    ...SETTINGS,
     ...patch,
-    bed: { ...DEFAULT_PRINT_SETTINGS.bed, ...(patch.bed ?? {}) },
+    bed: { ...SETTINGS.bed, ...(patch.bed ?? {}) },
   };
 }
 
 function optionsWith(patch: Partial<PrintOptions> = {}): PrintOptions {
-  return { up: 'z', settings: DEFAULT_PRINT_SETTINGS, samples: 4000, seed: 7, ...patch };
+  return { up: 'z', settings: SETTINGS, samples: 4000, seed: 7, ...patch };
 }
 
 async function checkOne(part: PrintPart, options: PrintOptions = optionsWith()): Promise<PartPrintReport> {

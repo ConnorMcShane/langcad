@@ -8,7 +8,7 @@
 // drawing, and a file with nothing this build reads. What the file holds that is not read is reported as skipped, never
 // dropped silently.
 
-import type { ImportUnits, PlaneRef, SketchFeature, SketchImportFormat } from '../schema/types';
+import type { ImportUnits, PlaneRef, SketchFeature, SketchImportFormat } from '@cad/language';
 import { buildSketchEntities, MAX_IMPORT_CURVES, type Curve2D, type SkippedKind } from './curves';
 import { DxfError, readDxf } from './dxf';
 import { readSvg, SvgError } from './svg';

@@ -1,6 +1,6 @@
 # The parts library: what is in it, what is next
 
-The library holds things people buy and design round (ADR-032). This page is its backlog and its log. The data is the truth: `packages/document/src/data/parts/` (one file for each kind of thing), and `motors.ts` and `standard-parts.ts` for the parts that have a step of their own.
+The library holds things people buy and design round (ADR-032). This page is its backlog and its log. The data is the truth: `packages/language/src/data/parts/` (one file for each kind of thing), and `motors.ts` and `standard-parts.ts` for the parts that have a step of their own.
 
 ## Rules for an entry
 

@@ -13,7 +13,7 @@ import { DocumentStore } from '../src/store/document-store';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
-import type { ModelDocument, SketchFeature } from '../src/schema/types';
+import type { ModelDocument, SketchFeature } from '@cad/language';
 
 const STAMP = '2026-12-18T00:00:00.000Z';
 const fixtureDir = join(__dirname, 'fixtures');

@@ -7,21 +7,18 @@
 // Output: solved coordinates, degrees of freedom, a status, and the ids of redundant and
 // conflicting constraints. Constraint ids are the document's ids, so results map back directly.
 
+import type { FlatEntity } from '@cad/language';
+
 export type SolverId = string;
+
+/** The curves a solver takes. */
+export type SolverEntity = FlatEntity;
 
 export interface SolverPointSel {
   readonly entity: SolverId;
   readonly point: 'self' | 'start' | 'end' | 'center';
 }
 
-export type SolverEntity =
-  | { readonly id: SolverId; readonly kind: 'point'; readonly x: number; readonly y: number; readonly construction?: boolean }
-  | { readonly id: SolverId; readonly kind: 'line'; readonly start: SolverId; readonly end: SolverId; readonly construction?: boolean }
-  | { readonly id: SolverId; readonly kind: 'circle'; readonly center: SolverId; readonly radius: number; readonly construction?: boolean }
-  | { readonly id: SolverId; readonly kind: 'arc'; readonly center: SolverId; readonly start: SolverId; readonly end: SolverId; readonly construction?: boolean }
-  | { readonly id: SolverId; readonly kind: 'spline'; readonly controlPoints: readonly SolverId[]; readonly construction?: boolean }
-  /** P8-07. An ellipse about `center` (a point of the sketch). Radii in mm; `rotation` in radians. Its shape has no equation yet. */
-  | { readonly id: SolverId; readonly kind: 'ellipse'; readonly center: SolverId; readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number; readonly construction?: boolean };
 
 /** The 18 constraint kinds of spec 6.3, with dimensions evaluated: `value` is mm or radians. */
 export type SolverConstraintKind =

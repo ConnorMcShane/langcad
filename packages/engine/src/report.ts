@@ -15,6 +15,7 @@ import { meantOverlaps, takeApart, type FitStep } from './exploded';
 import { looksOf } from './looks';
 import { partHints, partsList, valueIn, weigh, weightText, withWeights, type PartLine } from './parts';
 import { onShafts, shaftLine, slipping, type OnShaft } from './shaft';
+import { outsideLine, outsideMotors, type OutsideMotor } from './outside-motor';
 import { belowWheels, belowWheelsLine, type BelowWheels } from './standing';
 import { Solid } from './solid';
 import { slidesOff } from './stays-on';
@@ -70,6 +71,8 @@ export interface BuildReport {
   readonly below?: BelowWheels;
   /** Parts that are flat shapes with sharp edges, when there are several. */
   readonly bare?: readonly string[];
+  /** Moving arms that are plates with their motor on the outside. */
+  readonly outside?: readonly OutsideMotor[];
 }
 
 /**
@@ -712,6 +715,16 @@ function withoutKnobs(m: MotionReport, bodies: readonly BodyFacts3D[], controls:
   return { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !(h.a === t.drive.body && sits(h.a, h.b)) && !(h.b === t.drive.body && sits(h.b, h.a))) })) };
 }
 
+/** A cable that is bent more sharply than cables like. */
+function sharpBends(compiled: Compiled, params: RegenResult['paramValues']): Diag[] {
+  const value = valueIn(compiled.document, params);
+  return compiled.document.features.flatMap((f): Diag[] => {
+    const [across, bend] = f.kind === 'cable' && f.bend && !f.suppressed && f.route.length > 2 ? [value(f.diameter.expr), value(f.bend.expr)] : [];
+    if (across === undefined || bend === undefined || bend >= 2 * across - 1e-6) return [];
+    return [{ severity: 'warning', code: 'SHARP_BEND', message: `'${f.id}' is ${Number(across.toFixed(2))} mm thick and bends with a radius of ${Number(bend.toFixed(2))} mm`, span: compiled.steps.get(f.id)?.span ?? { start: 0, end: 0 }, hint: `Such a bend can break the wires in time. Give it ${Number((across * 3).toFixed(1))} mm, or at least ${Number((across * 2).toFixed(1))} mm: a longer way round, or via places further apart.` }];
+  });
+}
+
 /** A cable is drawn as it lies before anything moves. A real one gives way, so what a joint does to it is not looked at. */
 function withoutCables(m: MotionReport, cables: ReadonlySet<string>): MotionReport {
   return cables.size === 0 ? m : { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !cables.has(h.a) && !cables.has(h.b)) })) };
@@ -719,7 +732,7 @@ function withoutCables(m: MotionReport, cables: ReadonlySet<string>): MotionRepo
 
 function cableHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
   const f = compiled.document.features.find((x) => x.kind === 'cable' && (x.id === o.a || x.id === o.b));
-  return f && `A cable ends at the face of a socket and goes round parts: move its via places, or cut a hole or a channel wider than '${f.id}' where it goes through.`;
+  return f && `A cable ends at the face of a socket and goes round parts: move its via places, or cut room for it: channel(${o.a === f.id ? o.b : o.a}, cable: ${f.id}, open: Z), or without open: for a hole through a wall.`;
 }
 
 function collisions(compiled: Compiled, m: MotionReport): Diag[] {
@@ -786,6 +799,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const motion = ok && bodies.length > 1 ? withoutCables(withoutKnobs(checkMotion(mechanism, meshes, meant.bite), bodies, controls), cables) : undefined;
   const fit = ok && bodies.length > 1 ? takeApart(solids, hints) : [];
   if (ok && result) missed.push(...textOff(doc, compiled, result, all));
+  if (ok && result) missed.push(...sharpBends(compiled, result.paramValues));
   if (ok) missed.push(...lostJoints(mechanism), ...insertHoles(compiled, made, meshes, hints), ...(made.length > 0 && bodies.every((b) => b.visible) ? holdNothing(compiled, solids, hints) : []));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   const shafts = ok ? onShafts(compiled, bodies) : [];
@@ -798,7 +812,8 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const weight = ok && made.some((b) => weights.has(b.id)) ? { grams: [...weights.values()].reduce((k, w) => k + w.grams, 0), without: visible.length - weights.size } : undefined;
   const parts = result ? withWeights(partsList(doc, bodies, result.paramValues), weight ? weights : new Map()) : [];
   const bare = result ? bareParts(doc, result, parts) : [];
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare.length > 0 ? { bare } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  const outside = ok ? outsideMotors(compiled, bodies) : [];
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare.length > 0 ? { bare } : {}), ...(outside.length > 0 ? { outside } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -830,6 +845,10 @@ export function formatReport(source: string, r: BuildReport): string {
   if (errors.length + warnings.length > MAX_SHOWN) out.push('', `... and ${errors.length + warnings.length - MAX_SHOWN} more. Fix these first.`);
   const waiting = failed.filter((s) => s.state === 'blocked' || s.state === 'notCompiled').map((s) => s.id);
   if (waiting.length > 0) out.push('', `Not built because of the errors: ${waiting.join(', ')}.`);
+  // Near the top: in a long report nobody reads on when there are no warnings.
+  if (r.ok && (r.bare || r.outside)) out.push('', 'LOOK');
+  if (r.ok && r.outside) out.push(...r.outside.map(outsideLine));
+  if (r.ok && r.bare) out.push(`- CHECK: ${r.bare.join(', ')}: flat with sharp edges, as if cut from a sheet. Unless the request gives their exact shape, make them look printed: an arm is a thick hull with a waist, a round housing a revolve, a plate has corner_radius, and fillet softens the outer edges.`);
   if (r.bodies.length > 0) out.push('', r.ok ? 'BODIES' : 'BODIES (so far, without the steps that failed)');
   // Nobody works on the faces of a screw: they would only hide those of the parts that are made.
   const buy = new Set(r.parts.flatMap((p) => (p.get === 'buy' ? p.bodies.map((x) => x.id) : [])));
@@ -847,10 +866,12 @@ export function formatReport(source: string, r: BuildReport): string {
   }
   if (r.ok && r.expected.of > 0) out.push('', `EXPECTED: ${r.expected.met} of ${r.expected.of} are as the program expects.`);
   if (r.parts.length > 0) out.push('', 'PARTS LIST', ...r.parts.map((p) => `- ${p.get}: ${p.count} x ${p.name}${p.grams === undefined ? '' : ` (${p.material ? `${MATERIALS[p.material]!.label}, ` : ''}${weightText(p.grams)})`}`));
+  const wires = r.parts.flatMap((p) => (p.wire?.pins ? [`- ${p.id}: ${p.wire.pins[0]} to ${p.wire.pins[1]}`] : []));
+  if (wires.length > 0) out.push('', 'WIRING', ...wires);
   if (r.weight) out.push('', `WEIGHT: ${weightText(r.weight.grams)}, with printed parts as if solid${r.weight.without > 0 ? `. ${r.weight.without} of the bodies ${r.weight.without === 1 ? 'is' : 'are'} not counted: no material is given, or it is a library part` : ''}.`);
   if (r.fit.length > 1) {
     out.push('', 'PUTTING IT TOGETHER (in this order)');
-    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${i === 0 ? '' : s.bends ? ': laid in from place to place' : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.dir ? towards(s.dir.map((x) => -x)) : s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}${s.last ? `, then ${n(Math.hypot(...s.last), 1)} mm towards ${towards(s.last)} into its place` : ''}, at ${s.on}`}`));
+    r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${s.carries ? ` with ${s.carries.join(', ')} on it` : ''}${i === 0 ? '' : s.bends ? `: laid in from place to place${s.before ? `, just before ${s.before} goes in` : ''}` : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.dir ? towards(s.dir.map((x) => -x)) : s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}${s.last ? `, then ${n(Math.hypot(...s.last), 1)} mm towards ${towards(s.last)} into its place` : ''}, at ${s.on}${s.group ? `, while ${s.group} is still apart from the rest` : ''}`}`));
   }
   if (r.shafts.length > 0) out.push('', 'ON THE MOTOR', ...r.shafts.map(shaftLine));
   if (r.below) out.push('', 'STANDING', belowWheelsLine(r.below));
@@ -865,7 +886,6 @@ export function formatReport(source: string, r: BuildReport): string {
   if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {
     out.push('', 'MOVING PARTS', '- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view');
   }
-  if (r.ok && r.bare) out.push('', 'LOOK', `- CHECK: ${r.bare.join(', ')}: flat with sharp edges, as if cut from a sheet. Unless the request gives their exact shape, make them look printed: an arm is a thick hull with a waist, a round housing a revolve, a plate has corner_radius, and fillet softens the outer edges.`);
   if (r.print.length > 0) {
     out.push('', 'PRINTING');
     for (const c of r.print) out.push(`- ${c.ok ? 'ok' : 'CHECK'}: ${c.name}: ${c.text}`);

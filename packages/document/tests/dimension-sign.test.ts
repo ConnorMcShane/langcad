@@ -2,8 +2,8 @@
 // the other order, so it is sent as the positive one, with the points swapped. The angle convention is in the contract.
 
 import { describe, expect, it } from 'vitest';
-import { toSolverKind } from '../src/regen/features';
-import type { SketchConstraintKind } from '../src/schema/types';
+import { toSolverKind } from '../src/regen/solver-request';
+import type { SketchConstraintKind } from '@cad/language';
 
 const env = new Map();
 const A = { entity: 'p1', point: 'self' } as const;

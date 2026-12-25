@@ -13,6 +13,7 @@
     "packages/document",
     "packages/engine",
     "packages/kernel",
+    "packages/language",
     "packages/persistence",
     "packages/solver"
   ],
@@ -31,7 +32,8 @@
     "test": "npm run test --workspaces --if-present",
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e && npm run test:e2e:prod",
-    "test:e2e:prod": "playwright test --config playwright.production.config.ts"
+    "test:e2e:prod": "playwright test --config playwright.production.config.ts",
+    "pack": "node scripts/pack.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.59.0",

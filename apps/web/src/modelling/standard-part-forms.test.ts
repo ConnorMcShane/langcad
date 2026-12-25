@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDocument, type TopoRef } from '@cad/document';
 import type { BuildContext } from './feature-forms';
-import { buildStandardPart, defaultStandardPartDraft, draftFromStandardPart, fitNote, insertUnder, oneEach, proposed, seatOf, sizeFor, type Seat, type StandardPartDraft } from './standard-part-forms';
+import { buildStandardPart, defaultStandardPartDraft, draftFromStandardPart, fitNote, insertUnder, oneEach, placesFor, proposed, seatOf, sizeFor, slantedSeatOf, type Seat, type StandardPartDraft } from './standard-part-forms';
 
 const ctx: BuildContext = { doc: emptyDocument(), featureId: 'x', env: new Map(), refOf: () => undefined };
 const hole = (diameter: number, low = 0, high = 8, x = 0): Seat => ({ diameter, axis: 2, low: [x, 5, low], high: [x, 5, high] });
@@ -77,5 +77,35 @@ describe('a bought part in a hole', () => {
     const f = build(draft(), [hole(3.4)]);
     const again = build({ ...draftFromStandardPart(f), size: 'M4' }, []);
     expect(again).toEqual({ ...f, size: 'M4' });
+  });
+});
+
+describe('a slanted hole', () => {
+  // A hole square to a face that leans back: along (0, 0.6, 0.8), from 0 to 10 on that line.
+  const face = (geom: string, over: object): TopoRef => ({ featureId: 'p', type: 'face', key: 'k', cardinality: 'one', fingerprint: { type: 'face', geom, ...over } }) as unknown as TopoRef;
+  const wall = face('cylinder', { centroid: [5, 3, 4], axis: [0, -0.6, -0.8], location: [5, 0, 0], radius: 1.7 });
+  const top = face('plane', { centroid: [0, 6, 8], axis: [0, 0.6, 0.8] });
+  const floor = face('plane', { centroid: [0, 0, 0], axis: [0, 0, -1] });
+  const seat = slantedSeatOf(wall, [[6.7, 0, 0], [6.7, 6, 8]], 'body', [top, floor, undefined])!;
+  it('is read from its wall, with the flat faces square to it', () => {
+    expect(seat).toMatchObject({ axis: 2, slant: { body: 'body', flats: [{ face: top }] } });
+    expect(seat.diameter).toBeCloseTo(3.4);
+    seat.high.forEach((x, k) => expect(x).toBeCloseTo([5, 6, 8][k]!));
+    // The same as for a straight hole that is as deep.
+    expect(proposed(draft(), [seat])).toEqual(proposed(draft(), [hole(3.4, 0, 10)]));
+  });
+  it('gets a sketch on the face with a point for the part, which faces out of it', () => {
+    const f = build(draft(), [seat]);
+    expect(f).toMatchObject({ places: [], on: { sketchId: 'x_places', spots: [['p1']] } });
+    expect(f.on!.flip).toBeUndefined();
+    const [sketch] = placesFor(draft(), [seat], ctx);
+    expect(sketch).toMatchObject({ id: 'x_places', kind: 'sketch', plane: { kind: 'face', target: 'body', face: top }, entities: [{ id: 'p1', kind: 'point' }] });
+    expect(placesFor(draft(), [hole(3.4)], ctx)).toEqual([]);
+  });
+  it('says when nothing flat is at that end, and when the head needs a countersink', () => {
+    const says = (d: StandardPartDraft, seats: Seat[]) => { const r = buildStandardPart(d, seats, ctx); return r.ok ? '' : r.errors.faces; };
+    expect(says(draft({ otherEnd: true }), [seat])).toContain('no flat face');
+    expect(says(draft({ head: 'countersunk' }), [seat])).toContain('needs a countersink');
+    expect(says(draft(), [seat, hole(3.4)])).toContain('different ways');
   });
 });

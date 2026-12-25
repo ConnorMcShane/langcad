@@ -166,12 +166,12 @@
     "version": "three.js example font data, retrieved 2026-12-20",
     "licence": "LicenseRef-MgOpen",
     "shipped": true,
-    "where": "In the web app, as packages/document/src/sketch/fonts/helvetiker_regular.typeface.json.",
+    "where": "In the web app, as packages/language/src/sketch/fonts/helvetiker_regular.typeface.json.",
     "notice": "Copyright @ 2004 by MAGENTA Ltd. All Rights Reserved.",
     "files": [
       {
         "label": "MgOpen font licence (verbatim)",
-        "path": "packages/document/src/sketch/fonts/LICENSE"
+        "path": "packages/language/src/sketch/fonts/LICENSE"
       }
     ],
     "sources": [

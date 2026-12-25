@@ -6,16 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { addFeature, editFeature, moveFeature, setRollback } from '../src/edit/commands';
 import { Regenerator, type RegenResult } from '../src/regen';
-import { chooseXAxis, sketchOnFace, resolveFaceForSketch, frameOnFace, type FacePlaneRef, type FaceSketchOffer } from '../src/regen/face-plane';
+import { buildGraph, chooseXAxis, directDependents, type ExtrudeFeature, type Feature, type Fingerprint, frameOnFace, migrateDocument, type ModelDocument, type PlaneFrame, type PlaneRef, type SketchFeature, type TopoRef, type V3 } from '@cad/language';
+import { sketchOnFace, resolveFaceForSketch, type FacePlaneRef, type FaceSketchOffer } from '../src/regen/face-plane';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument, setParamExpr } from '../src/testing/fixtures';
-import { buildGraph, directDependents } from '../src/graph/graph';
 import { topoRefTo, type TrackedShape } from '../src/provenance/provenance';
-import { migrateDocument } from '../src/schema/migrate';
 import { parseProject, serializeProject } from '../src/persistence/envelope';
 import { DocumentStore } from '../src/store/document-store';
-import type { PlaneFrame, V3 } from '../src/contracts/kernel';
-import type { ExtrudeFeature, Feature, Fingerprint, ModelDocument, PlaneRef, SketchFeature, TopoRef } from '../src/schema/types';
 import { RealKernel, volumeOf } from './support/real-kernel';
 
 const PI = Math.PI;

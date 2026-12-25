@@ -3,11 +3,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { KernelError, KERNEL_REASONS } from '@cad/kernel';
-import { FeatureFailure, resolveAll, toState } from '../src/regen/features';
+import { FeatureFailure, resolveAll, toState } from '../src/regen/step-context';
 import { GENERAL_KERNEL_WORDS, plainReason } from '../src/regen/kernel-words';
 import { kernelWords } from '../src/regen/kinds/creation-errors';
 import { DEFAULT_RESOLVE_OPTIONS, type TrackedShape } from '../src/provenance/provenance';
-import type { TopoRef } from '../src/schema/types';
+import type { TopoRef } from '@cad/language';
 
 const fingerprint = { type: 'face', geom: 'plane', area: 800, centroid: [20, 10, 10], axis: [0, 0, 1] } as const;
 

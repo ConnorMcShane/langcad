@@ -4,11 +4,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { addFeature } from '../src/edit/commands';
-import { offsetParts as expandOffset } from '../src/regen/features';
+import { offsetParts as expandOffset } from '../src/regen/solver-request';
 import { parseProject, serializeProject } from '../src/persistence/envelope';
-import { emptyDocument } from '../src/samples/block-part';
-import { SKETCH_ORIGIN_ID, type Feature, type SketchConstraint, type SketchConstraintKind, type SketchEntity } from '../src/schema/types';
-import type { SolverEntity } from '../src/contracts/solver';
+import { emptyDocument, type Feature, SKETCH_ORIGIN_ID, type SketchConstraint, type SketchConstraintKind, type SketchEntity, type FlatEntity } from '@cad/language';
 
 const P = (entity: string, point: 'self' | 'start' | 'end' | 'center' = 'self') => ({ entity, point });
 /** The solver relations of an offset (its helpers are checked where they matter). */
@@ -22,7 +20,7 @@ const offset = (pairs: { original: string; copy: string; side: 1 | -1 }[], expr 
 const env = new Map();
 
 /** The original line L from (0,0) to (10,0), and the copy M from (0,5) to (10,5) with its own end points. */
-function twoLines(): SolverEntity[] {
+function twoLines(): FlatEntity[] {
   return [
     { id: 'a0', kind: 'point', x: 0, y: 0 },
     { id: 'a1', kind: 'point', x: 10, y: 0 },
@@ -46,7 +44,7 @@ describe('the offset expansion', () => {
 
   it('a copy end that is joined to something else is not tied: a closed chain keeps its corners joined', () => {
     const joined: SketchConstraint[] = [{ id: 'j', enabled: true, constraint: { kind: 'coincident', a: P('b1'), b: P('c0') } }];
-    const entities = [...twoLines(), { id: 'c0', kind: 'point', x: 10, y: 5 } as SolverEntity];
+    const entities = [...twoLines(), { id: 'c0', kind: 'point', x: 10, y: 5 } as FlatEntity];
     const parts = offsetParts('off', offset([{ original: 'L', copy: 'M', side: 1 }]), entities, joined, env);
     expect(parts.map((p) => p.constraint)).toEqual([
       { kind: 'distanceBetweenLines', a: 'L', b: 'M', value: 5 },
@@ -56,7 +54,7 @@ describe('the offset expansion', () => {
 
   it('an arc pair is concentric; its radius follows the original by a helper along one ray; each free end is tied at the distance', () => {
     // Original radius 5 (centre at the origin); the copy's own ends are free. The helpers are checked separately below.
-    const entities: SolverEntity[] = [
+    const entities: FlatEntity[] = [
       { id: 'c', kind: 'point', x: 0, y: 0 },
       { id: 'cc', kind: 'point', x: 0, y: 0 },
       { id: 's', kind: 'point', x: 5, y: 0 },
@@ -80,7 +78,7 @@ describe('the offset expansion', () => {
   });
 
   it('a circle pair is concentric, and its radius follows through the same helper (side 1, value 5, stored radius 8)', () => {
-    const entities: SolverEntity[] = [
+    const entities: FlatEntity[] = [
       { id: 'c', kind: 'point', x: 0, y: 0 },
       { id: 'cc', kind: 'point', x: 0, y: 0 },
       { id: 'O', kind: 'circle', center: 'c', radius: 8 },

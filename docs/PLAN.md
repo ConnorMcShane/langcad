@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 10:51
+Updated: 2026-12-25 14:59
 
 ## Decisions
 
@@ -30,7 +30,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Electronics: controls and lights | live | Potentiometers, encoders, faders, knobs, push, arcade, toggle, rocker and lever switches, keypads, LED rings, sticks and number displays |
 | Ambitious designs | Electronics: boards and screens | live | Raspberry Pi, Arduino, ESP32, Teensy and STM32 boards, 15 screens from 0.9 to 7 inch, and over 80 small boards |
 | Ambitious designs | Electronics: sound | live | A microphone, small amplifiers, nine speakers, and audio, headphone and XLR sockets |
-| Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. Next: the real thing, once the user has chosen the parts |
+| Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. The console: a board with own code, for Philips bulbs. The synth: a bit of everything. The synth now has its real layout: eight keys, four pads, four knobs, four sliders, a screen and a headphone socket, in the file small-synth.cad. The user likes it. Next: its wiring, and the console for Philips Hue bulbs without a Bridge |
 | Ambitious designs | Lamp parts | live | LED bulbs, E27 and E14 holders of ready-made cord sets, and the ring that holds a shade. Cords by brand are not in: their makers do not give the sizes |
 | Ambitious designs | Parts for drones and robots | live | Motors and servos, brushless motors, propellers, bearings with and without a flange, springs, brackets, hubs, wheels, ball casters, rails, linear bearings, aluminium profile, standoffs, motor drivers and battery holders. More parts are added when a project needs them |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
@@ -41,18 +41,25 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Drawings | Drawing to editable part | live | Attach a picture of a drawing with sizes to a message, and get the part. Tried on three sheets made by the app: Opus made all three exactly on its first build, and Haiku came to 99.4% or more of the shape. A PDF works too: a short one attaches at once, and from a long one you choose the pages |
 | Drawings | Add your own sizes and notes to a drawing | live | A few clicks on the sheet. Drag them to move them. Saved with the model, and a size that no longer fits the part turns red |
 | Printed look | Parts that look printed, not cut from sheet | live | Asked by the user, with a robot arm as the example. The assistant learns curved shells, tapered arms, blended joints and rounded edges that suit printing; the app gets what it lacks for that; the build says when a design is only bare flat plates |
+| Printed look | Arms with a body, not thick plates | live | Asked by the user. The assistant has a tested example of a hollow, rounded arm with the motor and its cable inside, and is told when a moving arm is only a plate with its motor on the outside. Opus then made a robot arm with its motors inside |
 | Wiring | Cables from part to part | live | Asked by the user. Cables you can see, with their length in the parts list |
-| Wiring | Room for cables | planned | Channels, clips and holes, and a warning for a cable that bends too sharply or runs through a part |
-| Wiring | A wiring list in the assembly guide | planned | Which pin goes to which pin |
+| Wiring | Room for cables | live | A groove to lay a cable in, or a hole through a wall, that follows the cable. An example with small tabs that hold it down. A warning for a cable that bends too sharply or runs through a part |
+| Wiring | A wiring list in the assembly guide | live | Each wire with its colour, which pin goes to which pin, and its length. Wires go in as soon as the two parts they join are there. Tried with a lamp base by Opus: nine wires, no warnings |
+| Wiring | The guide builds in groups | live | What is screwed together inside a case is put together first and goes in as one: the board on the bottom, the wires joined, then the bottom on the case. A knob goes on after its control. Compared on 75 saved assemblies: no part got stuck that was not before |
+| Printing | Your printer and filament | live | A Bambu Lab A1 mini with PLA to begin with, other printers from a list. The assistant designs for them, and hears when a part is too large |
+| Parts to buy | Insert into a slanted hole | live | Click a hole on a face that leans: the screw, nut or insert sits square to that face. Needs a flat face at that end of the hole |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
 | Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 08:56: 592 passed, none failed, 1 skipped |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
+| Language by itself | The language in a package of its own | live | Parser, compiler, writer, guide and parts library are a package that uses no other. A test fails when a package reaches over its border |
+| Language by itself | The engine as a tool anyone can use | live | A program goes in; a report, a picture, a guide, drawings and files for printing come out, without the app. The app writes its files with the same code |
+| Language by itself | Ready to publish | live | The language and the engine can each be packed for others, with a page, examples, version rules and their licences. Tried from an outside folder. Nothing is published: that waits for the name and your yes |
 | Later | Local models again | built | Qwen4 35B at 4-bit, which thinks before each reply. 94% on the four complex parts in one try each, against 48% for the 2-bit model. Slow: 10 to 90 minutes for a complex part. The 2-bit model stays the default |
-| Later | Largest code files split | building | Easier to work on; nothing you would see. The largest, which reads the program, is now five files. Next: projects, feature steps and the feature window |
+| Later | Largest code files split | building | Easier to work on; nothing you would see. The reader of the program is five files, the feature steps are ten, and the feature window is seven. Left: the files that hold projects, the 3D view and the open model |
 | Later | Several tries for each benchmark task | planned | Matters mostly for local models |
 | Later | Sheet metal and strength checks | planned | Not wanted yet |
-| Last | New name: LangCAD | planned | Asked by the user. The name in the app (saved projects carry over), then the GitHub repository, then the folder on the Mac. First check that nobody uses the name |
+| Last | New name: LangCAD | live | LangCAD is the language and LangCAD Studio the app. The app, the GitHub repository and the folder on the Mac have the new name; saved projects stayed |
 
 ## Releases
 
@@ -80,7 +87,22 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
-| 2026-12-25 11:10 | On a branch: a 4-bit Qwen4 35B that thinks, as a second local model (ADR-043), and `npm run bench:local`, which compares settings and stops a model before it harms the computer. Results and how to switch: `docs/LOCAL_MODELS.md` |
+| 2026-12-25 14:59 | Robot arms have a body: hollow and rounded, with the motors inside. The first try with Opus changed little, because the example did not reach it when a request had several lines; mended, and the second try has it. One run each, so this is a good sign and no proof |
+| 2026-12-25 14:37 | The synth has four sliders instead of one, asked by the user |
+| 2026-12-25 14:28 | The GitHub repository and the folder are called langcad. The synth has its real layout, builds without a warning, and is one of the examples |
+| 2026-12-25 14:17 | The app is now called LangCAD Studio, and the language LangCAD. Saved projects and settings stay where they are; project files end in .langcad.json, and older ones still open |
+| 2026-12-25 13:49 | Two of the largest code files divided: the feature steps and the feature window. Moved by a script and compared line by line; nothing changes in the app |
+| 2026-12-25 13:28 | The language and the engine can be packed for others and work outside this project. Not published |
+| 2026-12-25 13:19 | The engine works as a tool by itself: `npm run cad -- part.cad --export part.3mf` writes files for printing and other CAD programs, `--made` leaves out what is bought, `--json` gives the report to another program |
+| 2026-12-25 13:11 | The language is a package of its own, `packages/language`, and uses nothing else of the project. Nothing changes in the app |
+| 2026-12-25 12:54 | The user wants the language released by itself, with this app as its first user: three new steps. The name LangCAD: no software found with it on the web, GitHub, npm or PyPI |
+| 2026-12-25 12:48 | Full browser suite: 581 passed at first, 17 failed. All 17 looked for a tool under More that has its place beside its main button since this morning. The tools worked; the tests' helper now opens that menu, and the eight files with failures pass |
+| 2026-12-25 12:05 | The Insert window takes holes on slanted faces: it draws a small sketch on the face, with a point for each part, and puts the parts there |
+| 2026-12-25 11:55 | The assembly guide builds in groups: parts that are screwed together inside are put together apart from the rest, and then go in as one. Wires from a group to the rest are joined just before it goes in. The exploded view shows the same |
+| 2026-12-25 11:38 | Your printer and filament: a list in the print check, with the A1 mini and PLA to begin with. The assistant is told both, and a build names each printed part that does not fit on the bed in any direction |
+| 2026-12-25 11:29 | A wiring list in the assembly guide: `pins` names what a cable joins (language 1.24), also in the Cable window. Haiku and Opus each designed a lamp base with a Raspberry Pi Pico and its wires. Opus: nine wires, no warnings, a clamp for the USB cable. Haiku: three wires, with three warnings about its brass inserts |
+| 2026-12-25 11:10 | On a branch: a 4-bit Qwen4 35B that thinks, as a second local model (ADR-049), and `npm run bench:local`, which compares settings and stops a model before it harms the computer. Results and how to switch: `docs/LOCAL_MODELS.md` |
+| 2026-12-25 11:08 | Room for cables: `channel` cuts a groove or a round hole that follows a cable (language 1.23), also from the Cable window. The assistant has an example with holding tabs and a slot in a wall. A bend that is too sharp for the wires gets a warning |
 | 2026-12-25 10:51 | Cables (asked by the user): a Cable button runs one between two faces you click, and the assistant can draw them too (`cable`, language 1.22, ADR-042). The length is in the parts list, cables go in last in the guide, and one that runs through a part gets a warning |
 | 2026-12-25 10:27 | Parts that look printed (asked by the user): `hull` draws a smooth outline round circles, with a waist for arms; a fillet of many edges rounds what it can and names what stayed sharp; the assistant learns the style from a robot arm; the build names parts that are bare flat plates (language 1.21, ADR-041). First try by Opus: a robot arm with four motors, every check passed |
 | 2026-12-25 09:54 | Attach a PDF to a message (D11, agreed by the user): the app turns its pages into pictures on this computer, and from a long PDF you choose the pages by their small pictures (ADR-040) |

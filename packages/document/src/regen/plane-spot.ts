@@ -1,10 +1,8 @@
 // Where a plane is in space, for an extrude that ends on it and for a split. An origin plane and a reference plane have
 // their frame. A flat face has its own plane: the face's normal, through a point on the face (not the sketch frame of a face,
 // which is the foot of the model origin, ADR-012). Refusals are in words, and name the step that uses the plane.
-import type { Id, PlaneRef, TopoRef } from '../schema/types';
-import type { V3 } from '../contracts/kernel';
-import { ORIGIN_FRAMES } from './frames';
-import { fail, resolveAll, type EvalContext } from './features';
+import { type Id, ORIGIN_FRAMES, type PlaneRef, type TopoRef, type V3 } from '@cad/language';
+import { fail, resolveAll, type EvalContext } from './step-context';
 import { trackedForRef } from './axis';
 import { unit } from './transforms';
 

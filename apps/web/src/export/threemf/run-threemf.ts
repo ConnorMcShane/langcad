@@ -1,7 +1,7 @@
 // Runs the 3MF writer off the main thread (P2-05). A new worker is made for each export and ends when it answers, or when
 // the export is cancelled, which terminates it at once. Where there is no Worker (tests), the same writer runs in place.
-import type { ThreeMfRequest, ThreeMfReply } from './threemf.worker';
-import { writeThreeMf } from './threemf.worker';
+import { writeThreeMf, type ThreeMfRequest } from '@cad/engine/files/writers';
+import type { ThreeMfReply } from './threemf.worker';
 
 /** Makes the 3MF bytes for a request. The export passes this in; the default is the worker. */
 export type ThreeMfRunner = (request: ThreeMfRequest, signal?: AbortSignal) => Promise<Uint8Array>;

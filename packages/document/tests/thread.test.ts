@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenRun } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
-import type { Feature, HoleFeature, ModelDocument, ThreadFeature, TopoRef, PlaneRef } from '../src/schema/types';
+import type { Feature, HoleFeature, ModelDocument, PlaneRef, ThreadFeature, TopoRef } from '@cad/language';
 import { RealKernel, volumeOf } from './support/real-kernel';
 import { circleSketch, pointSketch } from './support/mechanical-docs';
 

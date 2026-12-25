@@ -4,9 +4,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import type { BooleanFeature, Feature, ModelDocument, PlaneRef } from '../src/schema/types';
+import type { BooleanFeature, Feature, Id, ModelDocument, PlaneRef } from '@cad/language';
 import { RealKernel, volumeOf } from './support/real-kernel';
-import type { Id } from '../src/schema/types';
 import { centredBlock, circleSketch, rectangleFrom } from './support/mechanical-docs';
 
 const XY: PlaneRef = { kind: 'origin', plane: 'XY' };

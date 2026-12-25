@@ -1,6 +1,6 @@
 # Local models on a 16 GB Mac
 
-Measured on 24 and 25 December 2026 on a MacBook Air M2 with 16 GB, macOS 14.2, with llama.cpp b13269. The decision is ADR-043. How a run is marked is in `docs/BENCHMARK.md`.
+Measured on 24 and 25 December 2026 on a MacBook Air M2 with 16 GB, macOS 14.2, with llama.cpp b13269. The decision is ADR-049. How a run is marked is in `docs/BENCHMARK.md`.
 
 ## Which model to choose
 

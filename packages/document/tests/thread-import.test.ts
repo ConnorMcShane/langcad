@@ -3,8 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenRun } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import { emptyDocument } from '../src/samples/block-part';
-import type { Feature, ImportFeature, ModelDocument, ThreadFeature } from '../src/schema/types';
+import { emptyDocument, type Feature, type ImportFeature, type ModelDocument, type ThreadFeature } from '@cad/language';
 import { sha256HexBytes } from '../src/core/sha256';
 import type { BlobSource } from '../src/contracts/kernel';
 import { RealKernel } from './support/real-kernel';

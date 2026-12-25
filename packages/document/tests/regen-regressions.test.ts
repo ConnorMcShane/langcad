@@ -8,7 +8,7 @@ import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument, setParamExpr } from '../src/testing/fixtures';
 import type { GeometryKernel, KernelOp, KernelResult, ShapeToken, TessellatedBody, TessellationQuality } from '../src/contracts/kernel';
-import type { ModelDocument } from '../src/schema/types';
+import type { ModelDocument } from '@cad/language';
 
 /** A kernel whose session can change under the regenerator, as a worker restart would. */
 class SwitchKernel implements GeometryKernel {

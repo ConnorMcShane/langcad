@@ -8,10 +8,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { setParamExpr } from '../src/testing/fixtures';
-import { ISO_METRIC_HOLES, ISO_METRIC_HOLE_SOURCES, isoMetricHole } from '../src/data/iso-metric-holes';
+import { EditError, type HoleFeature, ISO_METRIC_HOLE_SOURCES, ISO_METRIC_HOLES, isoMetricHole, type ModelDocument, type Parameter, type PlaneRef } from '@cad/language';
 import { addHole } from '../src/edit/mechanical';
-import { EditError } from '../src/core/diagnostics';
-import type { HoleFeature, ModelDocument, Parameter, PlaneRef } from '../src/schema/types';
 import { RealKernel, volumeOf } from './support/real-kernel';
 import { blockWithTopPlane, param, pointSketch, TOP, type PointSpec } from './support/mechanical-docs';
 

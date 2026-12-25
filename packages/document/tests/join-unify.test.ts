@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { topoRefTo } from '../src/provenance/provenance';
-import type { BooleanFeature, ExtrudeFeature, FilletFeature, Feature, HoleFeature, ModelDocument, PatternFeature, PlaneRef } from '../src/schema/types';
+import type { BooleanFeature, ExtrudeFeature, Feature, FilletFeature, HoleFeature, ModelDocument, PatternFeature, PlaneRef } from '@cad/language';
 import { sketchOnFace, type FaceSketchOffer } from '../src/regen/face-plane';
 import type { GeometryKernel, KernelOp } from '../src/contracts/kernel';
 import { RealKernel, volumeOf } from './support/real-kernel';

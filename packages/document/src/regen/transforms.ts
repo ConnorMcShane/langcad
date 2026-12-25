@@ -5,7 +5,7 @@
 // profile's plane-local points land where the moved points should, and an extrusion's range flips when s is -1.
 // A body is moved by the kernel's transform operation, with the matrix from `matrix12`.
 
-import type { PlaneFrame, V3 } from '../contracts/kernel';
+import type { PlaneFrame, V3 } from '@cad/language';
 
 /** An affine map: x -> m x + t. `m` is row-major. */
 export interface Transform {

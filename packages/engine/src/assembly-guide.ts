@@ -203,9 +203,13 @@ function inLine(a: PartHint | undefined, b: PartHint | undefined): boolean {
 export function guideSteps(fits: readonly FitStep[], hints: ReadonlyMap<string, PartHint>): GuideStep[] {
   const out: { fits: FitStep[] }[] = [];
   for (const f of fits.slice(1)) {
-    const last = out.at(-1);
+    const last = out.at(-1)?.fits[0]?.group === f.group ? out.at(-1) : undefined;
+    // Cables that are joined to a part just before it goes in, and that part, are one step.
+    if (last?.fits.every((x) => x.before) && (f.before ?? f.body) === last.fits[0]!.before) last.fits.push(f);
+    // Cables that go in after each other are one step.
+    else if (last && f.bends && !f.before && last.fits.every((x) => x.bends && !x.before)) last.fits.push(f);
     // An insert goes in hot, so it is a step of its own.
-    if (last && !hints.get(f.body)?.melts && last.fits.every((x) => hints.get(x.body)?.facing && !hints.get(x.body)?.melts) && last.fits.some((x) => inLine(hints.get(x.body), hints.get(f.body)))) last.fits.push(f);
+    else if (last && !f.carries && !hints.get(f.body)?.melts && last.fits.every((x) => hints.get(x.body)?.facing && !hints.get(x.body)?.melts) && last.fits.some((x) => inLine(hints.get(x.body), hints.get(f.body)))) last.fits.push(f);
     else out.push({ fits: [f] });
   }
   return out;
@@ -252,6 +256,9 @@ svg { display: block; width: 100%; height: auto; border: 1px solid #d9dce1; bord
 section { margin-top: 36px; }
 .needs { margin: 0 0 10px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .needs b { display: inline-block; min-width: 22px; height: 22px; margin-right: 6px; border: 1.5px solid #1c2028; border-radius: 11px; text-align: center; font-size: 12px; line-height: 19px; }
+.wiring { width: 100%; border-collapse: collapse; }
+.wiring th, .wiring td { padding: 6px 10px 6px 0; border-bottom: 1px solid #d9dce1; text-align: left; }
+.wiring i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 6px; print-color-adjust: exact; }
 .way { stroke: #c2410c; stroke-width: 2.5; stroke-dasharray: 9 7; }
 .lead { stroke: #1c2028; stroke-width: 1.5; }
 .dot { fill: #1c2028; }
@@ -303,20 +310,27 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
     const l = lineOf.get(id);
     return l && hints.get(id)?.facing ? `${l.count} × ${l.name.split(',')[0]}` : (input.names.get(id) ?? id);
   };
-  const placed = [ids[0]!];
+  /** What is there already: of the whole, and of each part that is put together apart from the rest. */
+  const there = new Map<string | undefined, string[]>([[undefined, [ids[0]!]]]);
   const sections: string[] = [];
   const steps = guideSteps(fits, hints);
   for (const [i, step] of steps.entries()) {
+    const group = step.fits[0]!.group;
+    const starts = group !== undefined && !there.has(group);
+    if (starts) there.set(group, [group]);
+    const placed = there.get(group)!;
+    /** A part and all that is on it already. */
+    const whole = (f: FitStep): readonly string[] => (f.carries ? there.get(f.body)! : [f.body]);
     const offsets = new Map(step.fits.map((f): [string, V3] => {
       if (!f.out || f.bends) return [f.body, [0, 0, 0]];
       const dir = f.dir ?? dirOf(f.out);
       // Parts of this step that go the same way stand behind each other.
-      const by = clearBy(solids.get(f.body)!, dir, placed.map((id) => solids.get(id)!), gap);
+      const by = Math.max(...whole(f).filter((id) => solids.has(id)).map((id) => clearBy(solids.get(id)!, dir, placed.map((o) => solids.get(o)!), gap)));
       const before = step.fits.slice(0, step.fits.indexOf(f)).filter((x) => x.out === f.out).length;
       return [f.body, dir.map((x, k) => x * (by + before * gap) - (f.last?.[k] ?? 0)) as unknown as V3];
     }));
-    const shown = [...placed, ...step.fits.map((f) => f.body)];
-    const poses = new Map([...offsets].map(([id, o]) => [id, moveBy(o)]));
+    const shown = [...placed, ...step.fits.map((f) => f.body), ...step.fits.flatMap((f) => whole(f).filter((id) => id !== f.body))];
+    const poses = new Map(step.fits.flatMap((f) => whole(f).map((id) => [id, moveBy(offsets.get(f.body)!)] as const)));
     const meshes = movedMeshes(new Map(shown.map((id) => [id, mesh(id)])), poses);
     const fresh = new Set(step.fits.map((_, k) => placed.length + k));
     eye = bestEye(meshes, fresh, eye);
@@ -329,16 +343,21 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
         return turn ? [[far, turn], [turn, p]] : [[far, p]];
       });
     });
-    const scene = await draw(meshes, eye, (k) => (fresh.has(k) ? colour(shown[k]!) : PALE), new Map([...fresh].flatMap((k) => (lineOf.has(shown[k]!) ? [[k, lineOf.get(shown[k]!)!.number] as const] : []))), paths);
+    const scene = await draw(meshes, eye, (k) => (k >= placed.length ? colour(shown[k]!) : PALE), new Map([...fresh].flatMap((k) => (lineOf.has(shown[k]!) ? [[k, lineOf.get(shown[k]!)!.number] as const] : []))), paths);
     const from = (f: FitStep): string => `${FROM[f.out!]}${f.dir ? ', at a slant, square to the face it goes on' : ''}`;
     const words = step.fits.map((f) => {
       const host = input.names.get(f.on ?? '') ?? '';
-      if (f.bends) return `Lay in the <strong>${esc(name(f.body))}</strong> as the picture shows, and plug in both ends.`;
+      if (f.bends) {
+        const pins = parts.find((p) => p.id === f.body)?.wire?.pins;
+        return `${f.before ? 'Join' : 'Lay in'} the <strong>${esc(name(f.body))}</strong>${f.before ? '' : ' as the picture shows'}${pins ? `: from ${esc(pins[0])} to ${esc(pins[1])}` : f.before ? ' at both ends' : ', and join both ends'}.`;
+      }
       if (!f.out) return `Fit the <strong>${esc(name(f.body))}</strong>. It cannot slide straight into its place.`;
       if (hints.get(f.body)?.melts) return `Press in <strong>${esc(name(f.body))}</strong> with a hot soldering iron, ${from(f)}, until it is flush. Let it cool before a screw goes in.`;
       const then = f.last ? ` Then push it the last ${Math.round(Math.hypot(...f.last))} mm into its place.` : '';
-      return `${hints.get(f.body)?.facing ? `Put in <strong>${esc(name(f.body))}</strong> ${from(f)}.` : `Put the <strong>${esc(name(f.body))}</strong> on the ${esc(host)}, ${from(f)}.`}${then}`;
+      return `${hints.get(f.body)?.facing ? `Put in <strong>${esc(name(f.body))}</strong> ${from(f)}.` : `${step.fits.some((x) => x.before) ? 'Then put' : 'Put'} the <strong>${esc(name(f.body))}</strong>${f.carries ? ', with all that is on it,' : ''} on the ${esc(host)}, ${from(f)}.`}${then}`;
     });
+    if (starts) words.unshift(`Set the rest aside and take the <strong>${esc(name(group))}</strong>.`);
+    if (step.fits[0]!.before) words.unshift(`Hold the ${esc(name(step.fits[0]!.before))} beside its place while you join the wires.`);
     const needs = step.fits.flatMap((f) => (lineOf.has(f.body) ? [`<li><b>${lineOf.get(f.body)!.number}</b>${esc(`${lineOf.get(f.body)!.count} × ${lineOf.get(f.body)!.name}`)}</li>`] : []));
     sections.push(`<section><h2>Step ${i + 1} of ${steps.length}</h2><p>${words.join(' ')}</p><ul class="needs">${needs.join('')}</ul>${figure(scene, `Step ${i + 1}`)}</section>`);
     placed.push(...step.fits.map((f) => f.body));
@@ -356,6 +375,9 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
   };
   const tools = [...new Set(ids.flatMap((id) => hints.get(id)?.tool ?? []))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
   const needed = tools.length === 0 ? '' : `<section class="list" data-list="tools"><h2>Tools</h2><ul>${tools.map((t) => `<li>${esc(`${t[0]!.toUpperCase()}${t.slice(1)}`)}</li>`).join('')}</ul></section>`;
+  const joined = parts.flatMap((p, i) => (p.wire?.pins ? [{ number: i + 1, id: p.id, wire: p.wire, pins: p.wire.pins }] : []));
+  const swatch = (id: string): string => `<i style="background:rgb(${colour(id).map((x) => Math.round(x)).join(',')})"></i>`;
+  const wiring = joined.length === 0 ? '' : `<section data-list="wiring"><h2>Wiring</h2><p class="sub">Cut each wire a few centimetres longer than it is here, so that you can open the case again. Check every joint before you switch the power on.</p><table class="wiring"><thead><tr><th>Wire</th><th>From</th><th>To</th><th>Length</th></tr></thead><tbody>${joined.map((w) => `<tr><td>${swatch(w.id)}${w.number}. ${esc(w.wire.name)}</td><td>${esc(w.pins[0])}</td><td>${esc(w.pins[1])}</td><td>${w.wire.long === undefined ? '' : `${w.wire.long} mm`}</td></tr>`).join('')}</tbody></table></section>`;
   const check = input.drives.length > 0 ? `<section><h2>Check that it moves</h2>${input.drives.map((d) => `<p>${esc(spokenDrive(d))}.</p>`).join('')}</section>` : '';
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(input.title)}: assembly guide</title><style>${STYLE}</style></head>
@@ -364,7 +386,7 @@ ${figure(finished, 'The finished assembly')}
 ${list('buy', 'To buy')}${list('make', 'To make')}${needed}
 <section><h2>All parts</h2>${figure(overview, 'All parts, drawn apart')}</section>
 <p class="sub">Start with the ${esc(input.names.get(ids[0]!) ?? ids[0]!)}.</p>
-<div class="steps">${sections.join('\n')}</div>${check}
+<div class="steps">${sections.join('\n')}</div>${wiring}${check}
 </body></html>
 `;
 }

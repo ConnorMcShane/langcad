@@ -11,10 +11,8 @@ import { createModellingController, type ModellingController } from '../modellin
 import { SketchSolverAdapter } from '@cad/engine';
 import { exportFileName, exportPart, readBuiltModel, type ExportChoice, type ExportInput } from './export-part';
 import { MeshFormatCancelled } from './mesh-formats/run-mesh-format';
-import { readGlb } from './mesh-formats/glb';
-import { readObj } from './mesh-formats/obj';
-import { signedVolume, boundsOf } from './mesh-formats/mesh';
-import { writeMeshFormat } from './mesh-formats/mesh-formats.worker';
+import { boundsOf, readGlb, readObj, volumeOf as signedVolume } from '@cad/engine/files/testing';
+import { writeMeshFormat } from '@cad/engine/files/writers';
 
 interface Harness {
   readonly ctl: ModellingController;
@@ -191,7 +189,7 @@ describe('OBJ export over the real kernel', () => {
   it('the file says in its header that the numbers are millimetres, Z up', async () => {
     const h = await sample();
     const text = new TextDecoder().decode((await exportPart(await inputOf(h), { ...OBJ, quality: 'draft' }, inThread)).bytes);
-    expect(text).toMatch(/^# Sketch Studio 3D export: Wavefront OBJ\n/);
+    expect(text).toContain(`# ${PRODUCT_NAME} export: Wavefront OBJ\n`);
     expect(text).toContain('Units: millimetres');
     expect(text).toContain('Up axis: Z');
   });

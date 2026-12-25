@@ -8,8 +8,7 @@ import { FakeSolver } from '../src/testing/fake-solver';
 import { Regenerator } from '../src/regen';
 import { MemoryProjectStore } from '../src/persistence/project-store';
 import { PROJECT_FORMAT, ProjectFileError, documentChecksum, parseProject, serializeProject } from '../src/persistence/envelope';
-import { EditError } from '../src/core/diagnostics';
-import type { ModelDocument } from '../src/schema/types';
+import { EditError, type ModelDocument } from '@cad/language';
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 

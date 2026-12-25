@@ -783,11 +783,15 @@ describe('the recipe for a request', () => {
   it('is chosen by the words of the request, the special thing first', () => {
     expect(recipeFor('A plate with a threaded hole for a knob')?.name).toBe('screw-thread');
     expect(recipeFor('a pulley for a cable')?.name).toBe('knob');
+    expect(recipeFor('a base with room for the power cable')?.name).toBe('cable-in-a-groove');
     expect(recipeFor('a turntable with a belt drive and a NEMA 17')?.name).toBe('belt-drive');
     expect(recipeFor('a skateboard rack with four wheels')?.name).toBe('wheels-on-an-axle');
     expect(recipeFor('a phone holder for the car')?.name).not.toBe('wheels-on-an-axle');
     expect(recipeFor('a box for a belt')?.name).not.toBe('belt-drive');
-    expect(recipeFor('a robot arm with three servos')?.name).toBe('robot-arm');
+    expect(recipeFor('a robot arm with three servos')?.name).toBe('motor-inside-an-arm');
+    expect(recipeFor('A robot arm for my desk.\n\n- Four joints with gears.\n- Each has its own motor.')?.name).toBe('motor-inside-an-arm');
+    expect(recipeFor('a small crane')?.name).toBe('robot-arm');
+    expect(recipeFor('a mount for a stepper motor')?.name).toBe('motor-mount');
     expect(recipeFor('a warm lamp for the table')).toBeUndefined();
     expect(recipeFor('an open box without a lid')).toBeUndefined();
     expect(recipeFor('a plate with four holes')).toBeUndefined();

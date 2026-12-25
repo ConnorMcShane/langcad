@@ -1,10 +1,7 @@
 // P7-00: strict validation of the new step kinds, in plain words. Each case takes the valid example and breaks one thing.
 import { describe, expect, it } from 'vitest';
 import { addFeature, editFeature } from '../src/edit/commands';
-import { EditError } from '../src/core/diagnostics';
-import { kindProblems, KIND_LABELS, NEW_KINDS } from '../src/schema/kinds';
-import { migrateDocument, SchemaError } from '../src/schema/migrate';
-import type { Feature } from '../src/schema/types';
+import { EditError, type Feature, KIND_LABELS, kindProblems, migrateDocument, NEW_KINDS, SchemaError } from '@cad/language';
 import { SHA, allKindsDocument, newKindFeatures, profile } from './step-kinds-fixture';
 
 const example = (id: string): Feature => {
@@ -22,7 +19,7 @@ describe('validation: the valid examples', () => {
   it('every new kind has a valid example, and a default name', () => {
     for (const f of newKindFeatures()) expect(kindProblems(f), f.id).toEqual([]);
     expect(new Set(newKindFeatures().map((f) => f.kind))).toEqual(new Set(['split', 'helix', 'sweep', 'loft', 'thread', 'deleteBody', 'import', 'extrude']));
-    // P8-00 added seven more kinds to the registry (see p8-00-contract.test.ts), ADR-023 added standardPart, ADR-024 place, and ADR-042 cable. This list is exact, so a kind cannot appear unnoticed.
+    // P8-00 added seven more kinds to the registry (see p8-00-contract.test.ts), ADR-023 added standardPart, ADR-024 place, and ADR-042 cable and channel. This list is exact, so a kind cannot appear unnoticed.
     expect(KIND_LABELS).toEqual({
       split: 'Split',
       deleteBody: 'Delete body',
@@ -41,8 +38,9 @@ describe('validation: the valid examples', () => {
       standardPart: 'Standard part',
       place: 'Place',
       cable: 'Cable',
+      channel: 'Channel',
     });
-    expect([...NEW_KINDS].sort()).toEqual(['cable', 'deleteBody', 'draft', 'helix', 'import', 'loft', 'move', 'place', 'rib', 'rotate', 'scale', 'split', 'standardPart', 'surface', 'sweep', 'thicken', 'thread']);
+    expect([...NEW_KINDS].sort()).toEqual(['cable', 'channel', 'deleteBody', 'draft', 'helix', 'import', 'loft', 'move', 'place', 'rib', 'rotate', 'scale', 'split', 'standardPart', 'surface', 'sweep', 'thicken', 'thread']);
   });
 
   it('a kind outside the list, and a value that is not a feature, give no problems here (they are kept as unknown)', () => {
@@ -61,6 +59,7 @@ describe('validation: cable', () => {
     expect(kindProblems(cable({ route: [place(0), [{ expr: '1 mm' }]] }))).toEqual(['A place needs three numbers: x, y and z.']);
     expect(kindProblems(cable({ diameter: undefined }))).toHaveLength(1);
     expect(kindProblems(cable({ bend: 'wide' }))).toHaveLength(1);
+    expect(kindProblems(cable({ pins: ['a'] }))).toHaveLength(1);
   });
 });
 

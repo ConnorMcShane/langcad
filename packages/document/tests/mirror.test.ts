@@ -8,7 +8,7 @@ import { Regenerator, type RegenResult } from '../src/regen';
 import { sketchOnFace, type FaceSketchOffer } from '../src/regen/face-plane';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument, setParamExpr } from '../src/testing/fixtures';
-import type { Feature, FilletFeature, HoleFeature, ModelDocument, PatternFeature, PlaneRef, TopoRef } from '../src/schema/types';
+import type { Feature, FilletFeature, HoleFeature, ModelDocument, PatternFeature, PlaneRef, TopoRef } from '@cad/language';
 import { RealKernel, volumeOf } from './support/real-kernel';
 import { centredBlock, circleSketch, param, pointSketch, topPlane, TOP } from './support/mechanical-docs';
 

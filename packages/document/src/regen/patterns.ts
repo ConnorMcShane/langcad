@@ -10,9 +10,12 @@
 // instance 3 keeps its edge when the count changes. An instance that does not touch the body, or that the kernel cannot
 // build, is refused by a `where` label that names it ("instance 3 of 4", "the mirror image").
 
-import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type ProfileCurve, type OutSubshape, type ShapeToken } from '../contracts/kernel';
-import { ANGLE, DIMENSIONLESS, LENGTH } from '../expr';
-import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, selectProfiles, extrudeRange, refuseUnsewn, revolveSolid, type Solid } from './features';
+import { ANGLE, type BodyOperation, DIMENSIONLESS, type ExtrudeFeature, LENGTH, type LoftFeature, type PatternFeature, type PlaneFrame, type RevolveFeature, type SweepFeature } from '@cad/language';
+import { isKernelFailure, type KernelOp, type ProfileRegion, type ProfileCurve, type OutSubshape, type ShapeToken } from '../contracts/kernel';
+import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, refuseUnsewn } from './step-context';
+import { selectProfiles } from './selected-profiles';
+import { extrudeRange, revolveSolid } from './extrude-revolve';
+import type { Solid } from './solids';
 import { loftSolid } from './kinds/loft';
 import { sweepSolid } from './kinds/sweep';
 import { twistedRegions } from './kinds/twist';
@@ -22,7 +25,6 @@ import { batchHoleCut } from './batch-holes';
 import { touches } from './touches';
 import { matrix12, moveFrame, rangeAfter, rotation, translation, type Transform } from './transforms';
 import { trackShape, type TrackedShape } from '../provenance/provenance';
-import type { BodyOperation, ExtrudeFeature, LoftFeature, PatternFeature, RevolveFeature, SweepFeature } from '../schema/types';
 import type { BodyState } from './types';
 
 /** The most instances one pattern may make. A larger count is a mistake, and the kernel time would be unbounded. */

@@ -4,10 +4,10 @@
 //
 // One body, not one per solid: the format gives one body per feature. A file with several solids keeps them in one body,
 // and the body reports its solid count and each part's name and colour (BodyState.parts).
-import type { ImportFeature } from '../../schema/types';
+import type { ImportFeature } from '@cad/language';
 import { sha256HexBytes } from '../../core/sha256';
 import { trackShape } from '../../provenance/provenance';
-import { fail, outputOf, type EvalContext, type Outcome } from '../features';
+import { fail, outputOf, type EvalContext, type Outcome } from '../step-context';
 import type { BodyState } from '../types';
 
 export async function evalImport(f: ImportFeature, ctx: EvalContext): Promise<Outcome> {

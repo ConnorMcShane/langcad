@@ -2,8 +2,7 @@
 // without the geometry, then adds the feature through addFeature, so the UI and the AI share one path. The geometry
 // itself is checked when the document regenerates, and failures are reported there in plain words.
 
-import { EditError } from '../core/diagnostics';
-import type { Feature, HoleFeature, Id, ModelDocument, PatternFeature } from '../schema/types';
+import { EditError, type Feature, type HoleFeature, type Id, type ModelDocument, type PatternFeature } from '@cad/language';
 import { addFeature } from './commands';
 
 function featureOf(doc: ModelDocument, id: Id): Feature | undefined {

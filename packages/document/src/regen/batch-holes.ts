@@ -12,10 +12,10 @@
 // holes), this returns undefined and the caller cuts one hole at a time, which reports the exact instance. The
 // discarded tokens are released by the regenerator's ledger, as for any evaluation that is not kept.
 
-import { isKernelFailure, type ShapeToken, type V3 } from '../contracts/kernel';
-import { localToModel } from './frames';
+import { localToModel, type V3 } from '@cad/language';
+import { isKernelFailure, type ShapeToken } from '../contracts/kernel';
 import { cutPlan, revolveCutter, WALL_ROLES, type HoleSetInput } from './holes';
-import { FeatureFailure, type EvalContext } from './features';
+import { FeatureFailure, type EvalContext } from './step-context';
 import { trackShape, type TrackedShape } from '../provenance/provenance';
 import type { BodyState } from './types';
 

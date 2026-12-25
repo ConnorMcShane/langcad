@@ -2,7 +2,7 @@
 // and a delete is refused or cascades, as it does for an older kind.
 import { describe, expect, it } from 'vitest';
 import { deleteFeature, addFeature } from '../src/edit/commands';
-import { directDependents } from '../src/graph/graph';
+import { directDependents } from '@cad/language';
 import { deleteParameter, parameterUsage, renameParameter } from '../src/params/parameters';
 import { allKindsDocument } from './step-kinds-fixture';
 

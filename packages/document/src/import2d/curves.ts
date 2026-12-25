@@ -2,7 +2,7 @@
 // Pure: no DOM, no geometry kernel, no solver. The DXF and SVG readers both produce these curves; the builder makes the
 // sketch entities, with coincident end points merged into one point so that closed outlines stay closed.
 
-import type { SketchEntity } from '../schema/types';
+import type { SketchEntity } from '@cad/language';
 
 export type Pt = readonly [number, number];
 

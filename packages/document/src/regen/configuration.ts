@@ -1,7 +1,7 @@
 // Configurations are overlays on the base document: parameter expressions and suppression
 // states that replace the base values. The base document is never modified.
 
-import type { Configuration, Feature, Id, ModelDocument } from '../schema/types';
+import type { Configuration, Feature, Id, ModelDocument } from '@cad/language';
 
 export function findConfiguration(doc: ModelDocument, configurationId?: Id): Configuration | undefined {
   const id = configurationId ?? doc.activeConfigurationId;

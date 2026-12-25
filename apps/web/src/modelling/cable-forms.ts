@@ -1,7 +1,7 @@
 // A cable between two faces that are clicked (the Cable dialog, ADR-042). It leaves the middle of each face straight, and finds a way
 // from the one to the other with room for its bends. It does not look at what is between them: the check after the build does.
 
-import { cableRoute, EASY_BEND, LENGTH, type CableFeature } from '@cad/document';
+import { cableRoute, EASY_BEND, LENGTH, type CableFeature, type ChannelFeature, type Id } from '@cad/document';
 import { checkScalar, fail, nameCheck, type BuildContext, type BuildResult, type FieldErrors, type Pick } from './feature-forms';
 
 type V3 = readonly [number, number, number];
@@ -14,14 +14,20 @@ export interface CableDraft {
   readonly bend: string;
   /** The way of a stored cable. It stays until two faces are clicked. */
   readonly route?: CableFeature['route'];
+  /** What its ends are joined to, for the wiring list. Both, or neither. */
+  readonly startPin: string;
+  readonly endPin: string;
+  /** Only for a new cable: the part that gets room for it, and the side from which it is laid in. No side: a round hole. */
+  readonly roomIn: Id | '';
+  readonly open: NonNullable<ChannelFeature['open']> | '';
 }
 
 export function defaultCableDraft(name: string): CableDraft {
-  return { kind: 'cable', name, diameter: '3 mm', bend: '' };
+  return { kind: 'cable', name, diameter: '3 mm', bend: '', startPin: '', endPin: '', roomIn: '', open: 'Z' };
 }
 
 export function draftFromCable(f: CableFeature): CableDraft {
-  return { kind: 'cable', name: f.name, diameter: f.diameter.expr, bend: f.bend?.expr ?? '', route: f.route };
+  return { kind: 'cable', name: f.name, diameter: f.diameter.expr, bend: f.bend?.expr ?? '', route: f.route, startPin: f.pins?.[0] ?? '', endPin: f.pins?.[1] ?? '', roomIn: '', open: 'Z' };
 }
 
 interface End {
@@ -73,6 +79,8 @@ export function buildCable(d: CableDraft, picks: readonly Pick[], ctx: BuildCont
   const bend = own ? checkScalar(d.bend, LENGTH, ctx.env) : undefined;
   if (bend && !bend.ok) errors.radius = bend.message;
   else if (bend?.ok && diameter.ok && bend.value <= diameter.value / 2) errors.radius = 'The bend must be larger than half the thickness.';
+  const pins = [d.startPin.trim(), d.endPin.trim()] as const;
+  if (Boolean(pins[0]) !== Boolean(pins[1])) errors.subject = 'Name both ends, or leave both empty.';
   const { ends, odd } = cableEnds(picks, ctx.refOf);
   let route = d.route;
   if (odd) errors.faces = 'One of these faces is not flat. Take it out, and click a flat one.';
@@ -88,7 +96,13 @@ export function buildCable(d: CableDraft, picks: readonly Pick[], ctx: BuildCont
     ok: true,
     feature: {
       id: ctx.featureId, name: d.name.trim(), kind: 'cable', suppressed: ctx.doc.features.find((f) => f.id === ctx.featureId)?.suppressed ?? false,
-      route, diameter: { expr: diameter.expr }, ...(bend?.ok ? { bend: { expr: bend.expr } } : {}),
+      route, diameter: { expr: diameter.expr }, ...(bend?.ok ? { bend: { expr: bend.expr } } : {}), ...(pins[0] ? { pins } : {}),
     },
   };
+}
+
+/** The step that makes room for a new cable, when that was asked. */
+export function roomFor(d: CableDraft, cable: CableFeature): ChannelFeature | undefined {
+  if (d.roomIn === '') return undefined;
+  return { id: `${cable.id}_room`, name: `${cable.name} room`, kind: 'channel', suppressed: false, target: d.roomIn, cable: { featureId: cable.id }, ...(d.open === '' ? {} : { open: d.open }) };
 }

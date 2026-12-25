@@ -29,9 +29,8 @@
 //     shorter than SHORTEST_AXIS_PROJECTION, because the direction on the face is then no longer reliable.
 // Each refusal is a plain sentence, for the sketch's error state and for the interface.
 
-import type { PlaneFrame, V3 } from '../contracts/kernel';
+import { chooseXAxis, frameOnFace, projectedAxis, unitVector, type Id, type PlaneFrame, type PlaneRef, type TopoRef, type V3, type WorldAxis } from '@cad/language';
 import { SPLIT_SEPARATOR, selectTopo, topoRefTo, type TrackedShape, type TrackedSubshape } from '../provenance/provenance';
-import type { Id, PlaneRef, TopoRef, WorldAxis } from '../schema/types';
 
 export type FacePlaneRef = Extract<PlaneRef, { readonly kind: 'face' }>;
 
@@ -43,82 +42,23 @@ export const TURN_LIMIT_DEGREES = 60;
 const TURN_LIMIT_COS = Math.cos((TURN_LIMIT_DEGREES * Math.PI) / 180);
 /** The stored axis must still project onto the face at least this long (unit length is 1). */
 export const SHORTEST_AXIS_PROJECTION = 0.5;
-/** The z part of a y direction from which a face counts as upright, so that y must point up. */
-const UPRIGHT = 0.5;
-/** Projections closer than this count as equal, so the tie rule decides. */
-const TIE = 1e-9;
-
-const AXIS_VECTOR: Readonly<Record<WorldAxis, V3>> = {
-  X: [1, 0, 0],
-  Y: [0, 1, 0],
-  Z: [0, 0, 1],
-};
-const AXIS_ORDER: readonly WorldAxis[] = ['X', 'Y', 'Z'];
 
 /** Pieces of a split lie in one plane: the same flat geometry, parallel normals, and the other's centroid on this plane. */
 const PLANE_PARALLEL_COS = 1 - 1e-6;
 const PLANE_TOLERANCE_MM = 1e-3;
+function dot(a: V3, b: V3): number {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
 function sharesPlane(a: TrackedSubshape, b: TrackedSubshape): boolean {
   const fa = a.fingerprint;
   const fb = b.fingerprint;
   if (fa.geom !== 'plane' || fb.geom !== 'plane' || !fa.axis || !fb.axis) return false;
   if (!(Math.hypot(fa.axis[0], fa.axis[1], fa.axis[2]) > 0) || !(Math.hypot(fb.axis[0], fb.axis[1], fb.axis[2]) > 0)) return false;
-  const n = unit(fa.axis);
-  if (Math.abs(dot(n, unit(fb.axis))) < PLANE_PARALLEL_COS) return false;
+  const n = unitVector(fa.axis);
+  if (Math.abs(dot(n, unitVector(fb.axis))) < PLANE_PARALLEL_COS) return false;
   const d: V3 = [fb.centroid[0] - fa.centroid[0], fb.centroid[1] - fa.centroid[1], fb.centroid[2] - fa.centroid[2]];
   return Math.abs(dot(d, n)) <= PLANE_TOLERANCE_MM;
-}
-
-function dot(a: V3, b: V3): number {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
-
-function unit(v: V3): V3 {
-  const len = Math.hypot(v[0], v[1], v[2]);
-  if (!(len > 0)) throw new RangeError('zero-length direction');
-  return [v[0] / len, v[1] / len, v[2] / len];
-}
-
-/** A world axis projected onto the plane with unit normal `n`: its vector and its length. */
-export function projectedAxis(axis: WorldAxis, n: V3): { readonly vec: V3; readonly length: number } {
-  const e = AXIS_VECTOR[axis];
-  const d = dot(e, n);
-  const vec: V3 = [e[0] - d * n[0], e[1] - d * n[1], e[2] - d * n[2]];
-  return { vec, length: Math.hypot(vec[0], vec[1], vec[2]) };
-}
-
-/**
- * The world axis whose projection onto the plane with normal `normal` is longest. On a tie the first of X, Y, Z wins.
- * Used once, when a sketch is placed, and for references that have no stored axis.
- */
-export function chooseXAxis(normal: V3): WorldAxis {
-  const n = unit(normal);
-  let best: WorldAxis = AXIS_ORDER[0]!;
-  let longest = -1;
-  for (const axis of AXIS_ORDER) {
-    const { length } = projectedAxis(axis, n);
-    if (length > longest + TIE) {
-      longest = length;
-      best = axis;
-    }
-  }
-  return best;
-}
-
-/**
- * The frame of a flat face from a point on it, its outward normal and the x axis. The point may be the face's centroid:
- * the centroid of a planar region lies in its plane. Pure: the same inputs always give the same frame.
- */
-export function frameOnFace(pointOnPlane: V3, outwardNormal: V3, xAxis?: WorldAxis): PlaneFrame {
-  const n = unit(outwardNormal);
-  const axis = xAxis ?? chooseXAxis(n);
-  const along = unit(projectedAxis(axis, n).vec);
-  // The z part of y = n x xDir. Without the turn, a sketch on a left or back wall would stand on its head.
-  const rise = n[0] * along[1] - n[1] * along[0];
-  const x: V3 = rise < -UPRIGHT ? [-along[0] || 0, -along[1] || 0, -along[2] || 0] : along;
-  // The foot of the origin on the plane: the plane is { p : p . n = c } with c = pointOnPlane . n, and origin = c n.
-  const c = dot(pointOnPlane, n);
-  return { origin: [c * n[0], c * n[1], c * n[2]], xDir: x, normal: n };
 }
 
 /** The plain name of a curved surface class, for a sentence. */
@@ -194,9 +134,9 @@ export function resolveFaceForSketch(ref: TopoRef, body: TrackedShape, xAxis?: W
   if (geom !== 'plane') return { ok: false, code: 'FACE_NOT_FLAT', message: FACE_MESSAGES.notFlat(geom) };
   const now = found.fingerprint.axis;
   if (!now || !(Math.hypot(now[0], now[1], now[2]) > 0)) return { ok: false, code: 'FACE_NOT_FLAT', message: FACE_MESSAGES.noDirection };
-  const normal = unit(now);
+  const normal = unitVector(now);
   const before = ref.fingerprint.axis;
-  if (before && Math.hypot(before[0], before[1], before[2]) > 0 && dot(unit(before), normal) < TURN_LIMIT_COS) {
+  if (before && Math.hypot(before[0], before[1], before[2]) > 0 && dot(unitVector(before), normal) < TURN_LIMIT_COS) {
     return { ok: false, code: 'FACE_CHANGED', message: FACE_MESSAGES.changed };
   }
   const axis = xAxis ?? chooseXAxis(normal);

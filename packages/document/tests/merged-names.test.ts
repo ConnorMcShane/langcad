@@ -8,7 +8,7 @@ import { Regenerator } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
 import { topoRefTo } from '../src/provenance/provenance';
-import type { BooleanFeature, ExtrudeFeature, FilletFeature, Feature, HoleFeature, ModelDocument, PatternFeature, PlaneRef, TopoRef } from '../src/schema/types';
+import type { BooleanFeature, ExtrudeFeature, Feature, FilletFeature, HoleFeature, ModelDocument, PatternFeature, PlaneRef, TopoRef } from '@cad/language';
 import type { GeometryKernel, KernelOp } from '../src/contracts/kernel';
 import { RealKernel, volumeOf } from './support/real-kernel';
 import { circleSketch, pointSketch, rectangleFrom } from './support/mechanical-docs';

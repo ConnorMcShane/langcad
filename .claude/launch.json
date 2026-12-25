@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "sketch-studio-3d",
+      "name": "langcad-studio",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",

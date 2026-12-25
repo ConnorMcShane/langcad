@@ -5,8 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { replaceFeature, sampleDocument, setParamExpr } from '../src/testing/fixtures';
-import type { ModelDocument } from '../src/schema/types';
-import type { Feature } from '../src/schema/types';
+import type { Feature, ModelDocument } from '@cad/language';
 import { RealKernel, volumeOf } from './support/real-kernel';
 import type { ProfileCurve, ProfileRegion } from '../src/contracts/kernel';
 

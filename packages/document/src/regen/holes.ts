@@ -8,13 +8,11 @@
 // Failures keep their meaning: a hole that does not touch the body is HOLE_MISSES_BODY, not a silent success. A kernel
 // failure names the hole and the likely cause.
 
-import { isKernelFailure, type PlaneFrame, type ProfileCurve, type ShapeToken, type V3 } from '../contracts/kernel';
-import { ANGLE, LENGTH } from '../expr';
+import { ANGLE, type HoleFeature, type Id, LENGTH, localToModel, type PlaneFrame, type V3, yDirOf } from '@cad/language';
+import { isKernelFailure, type ProfileCurve, type ShapeToken } from '../contracts/kernel';
 import { trackShape, type TrackedShape } from '../provenance/provenance';
-import type { HoleFeature, Id } from '../schema/types';
-import { FeatureFailure, fail, positive, scalar, type EvalContext, type Outcome, refuseUnsewn } from './features';
+import { FeatureFailure, fail, positive, scalar, type EvalContext, type Outcome, refuseUnsewn } from './step-context';
 import { bodyMissing } from './body-missing';
-import { localToModel, yDirOf } from './frames';
 import { drillPointLength, holeCutProblem, holeCutSegments, type HoleCutSpec, type HoleHeadSpec } from './hole-geometry';
 import type { BodyState } from './types';
 

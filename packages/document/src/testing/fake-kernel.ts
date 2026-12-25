@@ -4,25 +4,8 @@
 // approximate (sampled curves, no real surface intersections). Its history follows the rules
 // in contracts/kernel.ts, so provenance tests exercise the real tracking code.
 
-import {
-  type Bounds,
-  type GeometryKernel,
-  type HistoryMapping,
-  type KernelCapabilities,
-  type KernelOp,
-  type KernelResult,
-  type OutAddr,
-  type OutSubshape,
-  type PlaneFrame,
-  type TessellatedBody,
-  type TessellationQuality,
-  type ProfileCurve,
-  type ProfileRegion,
-  type ShapeToken,
-  type SubshapeAddr,
-  type V2,
-  type V3,
-} from '../contracts/kernel';
+import type { PlaneFrame, V2, V3 } from '@cad/language';
+import type { Bounds, GeometryKernel, HistoryMapping, KernelCapabilities, KernelOp, KernelResult, OutAddr, OutSubshape, TessellatedBody, TessellationQuality, ProfileCurve, ProfileRegion, ShapeToken, SubshapeAddr } from '../contracts/kernel';
 
 interface FFace {
   readonly origin?: string;

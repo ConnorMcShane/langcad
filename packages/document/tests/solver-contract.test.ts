@@ -4,12 +4,13 @@
 import { describe, expect, it } from 'vitest';
 import type { SketchSolver, SolveOptions, SolveRequest, SolveResult } from '../src/contracts/solver';
 import { Regenerator } from '../src/regen';
-import { changedConstraintIds, notSolvedMessage } from '../src/regen/features';
+import { changedConstraintIds } from '../src/regen/solver-request';
+import { notSolvedMessage } from '../src/regen/sketch-step';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { setParamExpr } from '../src/testing/fixtures';
-import { blockWithHolePart, emptyDocument, setSampleParameter } from '../src/samples/block-part';
-import type { ModelDocument } from '../src/schema/types';
+import { emptyDocument, type ModelDocument } from '@cad/language';
+import { blockWithHolePart, setSampleParameter } from '../src/samples/block-part';
 
 /** Records the options of every call, and answers with a scripted behaviour. */
 class ScriptedSolver implements SketchSolver {

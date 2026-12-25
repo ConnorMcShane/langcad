@@ -7,8 +7,9 @@
 // new body with the mirror's own id. Every face of an image carries the tag "#m", so its names do not collide with the
 // original's, and a fillet on the image survives a size change.
 
-import type { PatternFeature } from '../schema/types';
-import { planeFrame, fail, outputOf, type EvalContext, type Outcome, refuseUnsewn } from './features';
+import type { PatternFeature } from '@cad/language';
+import { planeFrame } from './planes';
+import { fail, outputOf, type EvalContext, type Outcome, refuseUnsewn } from './step-context';
 import { bodyMissing } from './body-missing';
 import { bodyInstance, instanceFailure, seedInstance, seedsOf, toolOf, type Tool } from './patterns';
 import { matrix12, mirror, unit } from './transforms';

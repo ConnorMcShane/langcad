@@ -204,7 +204,7 @@ test('the sample exports as GLB and as OBJ from the Export dialog; each download
   const [glbDownload] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-submit').click()]);
   expect(glbDownload.suggestedFilename()).toBe('Block with hole.glb');
   const glb = readGlbFile(readFileSync((await glbDownload.path())!));
-  expect(glb.json.asset.generator).toBe('Sketch Studio 3D');
+  expect(glb.json.asset.generator).toBe('LangCAD Studio');
   expect(glb.json.nodes.map((n) => n.name)).toEqual(['Block']);
   expect(glb.parts[0]!.indices.length).toBeGreaterThan(0);
   // Metres, Y up: the volume in mm3 is the metre volume times 1e9; it is the shown body's volume within 0.1%.
@@ -257,6 +257,26 @@ test('a joined L imported from its file is shelled on its top face with real cli
   const shelled = Object.values(await bodies(page))[0]!;
   expect(Math.abs(shelled.volume - L_SHELL_1MM) / L_SHELL_1MM).toBeLessThan(0.01);
   expect(errors).toEqual([]);
+});
+
+test('the printer is chosen from a list, its size follows, and the choice stays after a reload', async ({ page }) => {
+  await page.goto('/');
+  const open = () => page.getByRole('button', { name: 'Check for 3D printing' }).click();
+  await open();
+  const printer = page.getByTestId('print-check-printer-select');
+  await expect(printer.locator('option:checked')).toHaveText('Bambu Lab A1 mini');
+  await expect(page.getByTestId('print-check-filament')).toHaveValue('pla');
+  await expect(page.getByTestId('print-check-printer')).toContainText('180 × 180 × 180 mm');
+  await printer.selectOption({ label: 'Bambu Lab A1 or P1S' });
+  await page.getByTestId('print-check-filament').selectOption('petg');
+  await expect(page.getByTestId('print-check-printer')).toContainText('256 × 256 × 256 mm');
+  await page.reload();
+  await open();
+  await expect(printer.locator('option:checked')).toHaveText('Bambu Lab A1 or P1S');
+  await expect(page.getByTestId('print-check-filament')).toHaveValue('petg');
+  await page.getByTestId('print-check-printer').locator('summary').click();
+  await page.getByTestId('print-bed-x').fill('200');
+  await expect(printer.locator('option:checked')).toHaveText('Another printer');
 });
 
 test('a table prints better upside down: the check says so, and checks it that way', async ({ page }) => {

@@ -25,10 +25,9 @@ class CountingSolver implements SketchSolver {
     return this.inner.dispose();
   }
 }
-import { emptyDocument } from '../src/samples/block-part';
+import { emptyDocument, type ModelDocument, type SketchFeature } from '@cad/language';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
-import type { ModelDocument, SketchFeature } from '../src/schema/types';
 
 type Ent = SketchFeature['entities'][number];
 type Con = SketchFeature['constraints'][number];

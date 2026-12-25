@@ -4,8 +4,7 @@
 // Dependency structure: changing `chamfer` touches only f6. Changing `depth2` touches f5 and f6.
 // Changing `depth` touches f2 and f3, and f3 also reads fillet_radius, which reads depth.
 
-import { DOCUMENT_FORMAT, SCHEMA_VERSION, type Feature, type ModelDocument, type Parameter, type SketchEntity, type TopoRef } from '../schema/types';
-import { edgeKeyFromFaces } from '../provenance/provenance';
+import { DOCUMENT_FORMAT, edgeKeyFromFaces, type Feature, type ModelDocument, type Parameter, SCHEMA_VERSION, type SketchEntity, type TopoRef } from '@cad/language';
 
 const global = { kind: 'global' } as const;
 

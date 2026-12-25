@@ -3,11 +3,11 @@
 // away from keeps the target's id unless `flip`; the other side takes the feature's id. `keep: 'one'` keeps only the target's
 // side. Faces that stay keep their names (ADR-012, through the boolean's history). The new cut faces come from the box caps, so
 // they are named by this feature.
-import type { Id, SplitFeature } from '../../schema/types';
-import { isKernelFailure, type PlaneFrame, type ProfileCurve, type ProfileRegion, type V2, type V3 } from '../../contracts/kernel';
-import { booleanStep, fail, outputOf, refuseUnsewn, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
+import { type Id, type PlaneFrame, type SplitFeature, type V2, type V3, yDirOf } from '@cad/language';
+import { isKernelFailure, type ProfileCurve, type ProfileRegion } from '../../contracts/kernel';
+import { booleanStep, solidOf, type Solid } from '../solids';
+import { fail, outputOf, refuseUnsewn, type EvalContext, type Outcome } from '../step-context';
 import { planeSpotOf } from '../plane-spot';
-import { yDirOf } from '../frames';
 import { bodyMissing, nameOf } from '../body-missing';
 import { unit } from '../transforms';
 import type { BodyState } from '../types';

@@ -1,0 +1,215 @@
+model("Small synth")
+
+# case
+param width = 176 mm
+param depth = 130 mm
+param height = 36 mm
+param wall = 2.7 mm
+param panel = 3 mm
+param base_t = 3 mm
+param corner = 6 mm
+param tight_size = 0.1 mm
+param panel_under = height - panel
+
+# controls
+param key_pitch = 19.05 mm
+param key_y = -47 mm
+param key_x0 = -3.5 * key_pitch
+param key_plate = 1.5 mm
+param pot_x = 0 mm
+param pot_y = 42 mm
+param pot_pitch = 40 mm
+param fader_x = -1.5 * key_pitch
+param fader_y = -3 mm
+param pad_x = 3 * key_pitch
+param pad_y = -12 mm
+param cap_z = 4.6 mm
+param sound_x = width / 2 - wall - 0.5 mm - 19.05 mm
+param sound_y = 34 mm
+param oled_x = -60 mm
+param oled_y = -10 mm
+param oled_post = 1.6 mm
+param oled_board = 1.6 mm
+
+# Pico
+param pico_x = 0 mm
+param pico_post = 5 mm
+param pico_y = depth / 2 - wall - 0.5 mm - 26.8 mm
+param pico_z = base_t + pico_post
+param usb_z = pico_z + 2.4 mm
+
+# case screws
+param screw_x = width / 2 - 6.5 mm
+param screw_y = depth / 2 - 6.5 mm
+
+expect(hole: 7.5 mm, at: (-60, 42, 34.5))
+expect(hole: 7.5 mm, at: (60, 42, 34.5))
+
+# ---- top case ----
+split_plane = plane(XY, offset: base_t)
+under_plane = plane(XY, offset: panel_under)
+
+case_sketch = sketch(on: split_plane) {
+  outline = rect(center: (0, 0), size: (width, depth), corner_radius: corner)
+}
+case = extrude(case_sketch, distance: height - base_t)
+case_edge = fillet(edges(case.top), radius: 2.5 mm)
+
+inside_sketch = sketch(on: split_plane) {
+  inside = rect(center: (0, 0), size: (width - 2 * wall, depth - 2 * wall), corner_radius: corner - wall)
+}
+inside_cut = extrude(inside_sketch, distance: panel_under - base_t, cut: case)
+
+boss_sketch = sketch(on: split_plane) {
+  bosses = grid(circle(diameter: 8.4 mm), center: (0, 0), count: (2, 2), spacing: (2 * screw_x, 2 * screw_y))
+}
+case_bosses = extrude(boss_sketch, distance: height - base_t - 1.5 mm, join: case)
+insert_sketch = sketch(on: split_plane) {
+  bores = grid(circle(diameter: 4 mm), center: (0, 0), count: (2, 2), spacing: (2 * screw_x, 2 * screw_y))
+}
+insert_bores = extrude(insert_sketch, distance: 6.7 mm, cut: case)
+
+# stiffening rib behind the keys
+rib_sketch = sketch(on: under_plane) {
+  bar = rect(center: (0, key_y + 12 mm), size: (width - wall, 2.7 mm))
+}
+key_rib = extrude(rib_sketch, distance: 8 mm, flip: true, join: case)
+
+# keys: 14 mm holes, panel thinned to 1.5 mm from inside for the clips
+key_sketch = sketch(on: under_plane) {
+  holes = grid(rect(size: (14 mm, 14 mm)), center: (0, key_y), count: (8, 1), spacing: (key_pitch, 10 mm))
+  pad_holes = grid(rect(size: (14 mm, 14 mm)), center: (pad_x, pad_y), count: (2, 2), spacing: (key_pitch, key_pitch))
+}
+key_holes = extrude(key_sketch, distance: panel, cut: case)
+recess_sketch = sketch(on: under_plane) {
+  recesses = grid(rect(size: (16.4 mm, 16.4 mm)), center: (0, key_y), count: (8, 1), spacing: (key_pitch, 10 mm))
+  pad_recesses = grid(rect(size: (16.4 mm, 16.4 mm)), center: (pad_x, pad_y), count: (2, 2), spacing: (key_pitch, key_pitch))
+}
+key_recesses = extrude(recess_sketch, distance: panel - key_plate, cut: case)
+
+# potentiometers
+pot_sketch = sketch(on: under_plane) {
+  shafts = grid(circle(diameter: 7.5 mm), center: (pot_x, pot_y), count: (4, 1), spacing: (pot_pitch, 10 mm))
+  tabs = grid(circle(diameter: 3.2 mm), center: (pot_x - 7.8 mm, pot_y), count: (4, 1), spacing: (pot_pitch, 10 mm))
+}
+pot_holes = extrude(pot_sketch, distance: panel, cut: case)
+
+# fader
+fader_sketch = sketch(on: under_plane) {
+  lever_slots = grid(rect(size: (3 mm, 52 mm)), center: (0, fader_y), count: (4, 1), spacing: (key_pitch, 10 mm))
+  fader_screws = grid(circle(diameter: 2.4 mm), center: (0, fader_y), count: (4, 2), spacing: (key_pitch, 56 mm))
+}
+fader_holes = extrude(fader_sketch, distance: panel, cut: case)
+
+# screen
+oled_window_sketch = sketch(on: under_plane) {
+  window = rect(center: (oled_x, oled_y + 2.29 mm), size: (31.08 mm, 16.35 mm))
+}
+oled_window = extrude(oled_window_sketch, distance: panel, cut: case)
+oled_post_sketch = sketch(on: under_plane) {
+  posts = grid(circle(diameter: 5.4 mm), center: (oled_x, oled_y), count: (2, 2), spacing: (30.48 mm, 27.94 mm))
+}
+oled_posts = extrude(oled_post_sketch, distance: oled_post, flip: true, join: case)
+oled_pilot_plane = plane(XY, offset: panel_under - oled_post)
+oled_pilot_sketch = sketch(on: oled_pilot_plane) {
+  pilots = grid(circle(diameter: 2.1 mm), center: (oled_x, oled_y), count: (2, 2), spacing: (30.48 mm, 27.94 mm))
+}
+oled_pilots = extrude(oled_pilot_sketch, distance: 3.8 mm, cut: case)
+
+# USB opening, wide enough for the body of the plug
+usb_sketch = sketch(on: case.back) {
+  opening = rect(center: (-pico_x, usb_z), size: (12.5 mm, 8.5 mm), corner_radius: 2 mm)
+}
+usb_opening = extrude(usb_sketch, distance: wall + 0.2 mm, cut: case)
+
+window_bevel = chamfer([edge(case.top, oled_window.side(window_left)), edge(case.top, oled_window.side(window_right)), edge(case.top, oled_window.side(window_top)), edge(case.top, oled_window.side(window_bottom))], distance: 1.5 mm)
+
+# headphone opening
+sound_sketch = sketch(on: case.right) {
+  opening = circle(center: (sound_y, pico_z + 4.35 mm), diameter: 9 mm)
+}
+sound_opening = extrude(sound_sketch, distance: wall + 0.2 mm, cut: case)
+
+# ---- bottom ----
+base_sketch = sketch(on: XY) {
+  outline = rect(center: (0, 0), size: (width, depth), corner_radius: corner)
+}
+base = extrude(base_sketch, distance: base_t)
+base_edge = chamfer(edges(base.bottom), distance: 0.6 mm)
+tab_sketch = sketch(on: base.top) {
+  side_tabs = grid(rect(size: (2 mm, 30 mm)), center: (0, 0), count: (2, 1), spacing: (width - 2 * wall - 2.4 mm, 10 mm))
+  long_tabs = grid(rect(size: (30 mm, 2 mm)), center: (0, 0), count: (2, 2), spacing: (90 mm, depth - 2 * wall - 2.4 mm))
+}
+locating_tabs = extrude(tab_sketch, distance: 2.5 mm, join: base)
+pico_post_sketch = sketch(on: base.top) {
+  posts = grid(circle(diameter: 7 mm), center: (pico_x, pico_y), count: (2, 2), spacing: (11.4 mm, 47 mm))
+}
+pico_posts = extrude(pico_post_sketch, distance: pico_post, join: base)
+pico_bore_plane = plane(XY, offset: pico_z - 4 mm)
+pico_bore_sketch = sketch(on: pico_bore_plane) {
+  bores = grid(circle(diameter: 3.2 mm), center: (pico_x, pico_y), count: (2, 2), spacing: (11.4 mm, 47 mm))
+}
+pico_bores = extrude(pico_bore_sketch, distance: 4 mm, cut: base)
+sound_post_sketch = sketch(on: base.top) {
+  posts = grid(circle(diameter: 6.5 mm), center: (sound_x, sound_y), count: (2, 2), spacing: (33.02 mm, 20.32 mm))
+}
+sound_posts = extrude(sound_post_sketch, distance: pico_post, join: base)
+sound_bore_plane = plane(XY, offset: pico_z - 5 mm)
+sound_bore_sketch = sketch(on: sound_bore_plane) {
+  bores = grid(circle(diameter: 2.1 mm), center: (sound_x, sound_y), count: (2, 2), spacing: (33.02 mm, 20.32 mm))
+}
+sound_bores = extrude(sound_bore_sketch, distance: 5 mm, cut: base)
+base_spots = sketch(on: base.bottom) {
+  a = point((screw_x, screw_y))
+  b = point((-screw_x, screw_y))
+  c = point((screw_x, -screw_y))
+  d = point((-screw_x, -screw_y))
+}
+base_holes = hole(base_spots, diameter: 3.4 mm, through: true, countersink: (6.8 mm, 90 deg), body: base)
+
+# ---- printed caps ----
+fader_cap_plane = plane(XY, offset: height + 3.5 mm)
+fader_cap_sketch = sketch(on: fader_cap_plane) {
+  outline = rect(center: (fader_x, fader_y), size: (14 mm, 9 mm), corner_radius: 1.5 mm)
+}
+fader_cap = extrude(fader_cap_sketch, distance: 10.5 mm)
+fader_cap_edge = chamfer(edges(fader_cap.top), distance: 1 mm)
+fader_socket_sketch = sketch(on: fader_cap_plane) {
+  socket = rect(center: (fader_x, fader_y), size: (1.2 mm + tight_size, 4 mm + tight_size))
+}
+fader_socket = extrude(fader_socket_sketch, distance: 8.7 mm, cut: fader_cap)
+fader_mark_sketch = sketch(on: fader_cap.top) {
+  mark = rect(center: (fader_x, fader_y), size: (18 mm, 1.2 mm))
+}
+fader_mark = extrude(fader_mark_sketch, distance: 0.6 mm, cut: fader_cap)
+
+# ---- bought parts ----
+switches = part("key-switch-mx", at: [(key_x0 + 0 * key_pitch, key_y, height), (key_x0 + 1 * key_pitch, key_y, height), (key_x0 + 2 * key_pitch, key_y, height), (key_x0 + 3 * key_pitch, key_y, height), (key_x0 + 4 * key_pitch, key_y, height), (key_x0 + 5 * key_pitch, key_y, height), (key_x0 + 6 * key_pitch, key_y, height), (key_x0 + 7 * key_pitch, key_y, height)])
+pad_switches = part("key-switch-mx", at: [(pad_x - key_pitch / 2, pad_y - key_pitch / 2, height), (pad_x + key_pitch / 2, pad_y - key_pitch / 2, height), (pad_x - key_pitch / 2, pad_y + key_pitch / 2, height), (pad_x + key_pitch / 2, pad_y + key_pitch / 2, height)])
+keys = part("keycap-1u", at: [(key_x0 + 0 * key_pitch, key_y, height + cap_z), (key_x0 + 1 * key_pitch, key_y, height + cap_z), (key_x0 + 2 * key_pitch, key_y, height + cap_z), (key_x0 + 3 * key_pitch, key_y, height + cap_z), (key_x0 + 4 * key_pitch, key_y, height + cap_z), (key_x0 + 5 * key_pitch, key_y, height + cap_z), (key_x0 + 6 * key_pitch, key_y, height + cap_z), (key_x0 + 7 * key_pitch, key_y, height + cap_z)])
+pads = part("keycap-1u", at: [(pad_x - key_pitch / 2, pad_y - key_pitch / 2, height + cap_z), (pad_x + key_pitch / 2, pad_y - key_pitch / 2, height + cap_z), (pad_x - key_pitch / 2, pad_y + key_pitch / 2, height + cap_z), (pad_x + key_pitch / 2, pad_y + key_pitch / 2, height + cap_z)])
+pots = part("potentiometer-16mm", at: [(pot_x - 1.5 * pot_pitch, pot_y, panel_under), (pot_x - 0.5 * pot_pitch, pot_y, panel_under), (pot_x + 0.5 * pot_pitch, pot_y, panel_under), (pot_x + 1.5 * pot_pitch, pot_y, panel_under)])
+knobs = part("knob-metal-20mm", at: [(pot_x - 1.5 * pot_pitch, pot_y, height + 0.5 mm), (pot_x - 0.5 * pot_pitch, pot_y, height + 0.5 mm), (pot_x + 0.5 * pot_pitch, pot_y, height + 0.5 mm), (pot_x + 1.5 * pot_pitch, pot_y, height + 0.5 mm)])
+faders = part("fader-45mm", turn: 90 deg, at: [(fader_x + 0 * key_pitch, fader_y, panel_under), (fader_x + 1 * key_pitch, fader_y, panel_under), (fader_x + 2 * key_pitch, fader_y, panel_under), (fader_x + 3 * key_pitch, fader_y, panel_under)])
+fader_cap_2 = move(fader_cap, by: (1 * key_pitch, 0, 0), copy: true)
+fader_cap_3 = move(fader_cap, by: (2 * key_pitch, 0, 0), copy: true)
+fader_cap_4 = move(fader_cap, by: (3 * key_pitch, 0, 0), copy: true)
+fader_bolts = screw("M2", length: 5 mm, at: [(fader_x + 0 * key_pitch, fader_y - 28 mm, height), (fader_x + 0 * key_pitch, fader_y + 28 mm, height), (fader_x + 1 * key_pitch, fader_y - 28 mm, height), (fader_x + 1 * key_pitch, fader_y + 28 mm, height), (fader_x + 2 * key_pitch, fader_y - 28 mm, height), (fader_x + 2 * key_pitch, fader_y + 28 mm, height), (fader_x + 3 * key_pitch, fader_y - 28 mm, height), (fader_x + 3 * key_pitch, fader_y + 28 mm, height)])
+oled = part("oled-1.3", at: (oled_x, oled_y, panel_under))
+oled_bolts = screw("M2.5", length: 5 mm, facing: -Z, at: [(oled_x - 15.24 mm, oled_y - 13.97 mm, panel_under - oled_post - oled_board), (oled_x + 15.24 mm, oled_y - 13.97 mm, panel_under - oled_post - oled_board), (oled_x + 15.24 mm, oled_y + 13.97 mm, panel_under - oled_post - oled_board), (oled_x - 15.24 mm, oled_y + 13.97 mm, panel_under - oled_post - oled_board)])
+pico = part("raspberry-pi-pico-2", at: (pico_x, pico_y, pico_z))
+pico_inserts = insert("M2", at: [(pico_x - 5.7 mm, pico_y - 23.5 mm, pico_z), (pico_x + 5.7 mm, pico_y - 23.5 mm, pico_z), (pico_x + 5.7 mm, pico_y + 23.5 mm, pico_z), (pico_x - 5.7 mm, pico_y + 23.5 mm, pico_z)])
+pico_bolts = screw("M2", length: 4 mm, at: [(pico_x - 5.7 mm, pico_y - 23.5 mm, pico_z + 1 mm), (pico_x + 5.7 mm, pico_y - 23.5 mm, pico_z + 1 mm), (pico_x + 5.7 mm, pico_y + 23.5 mm, pico_z + 1 mm), (pico_x - 5.7 mm, pico_y + 23.5 mm, pico_z + 1 mm)])
+case_inserts = insert("M3", facing: -Z, at: [(screw_x, screw_y, base_t), (-screw_x, screw_y, base_t), (screw_x, -screw_y, base_t), (-screw_x, -screw_y, base_t)])
+case_bolts = screw("M3", length: 8 mm, head: countersunk, facing: -Z, at: [(screw_x, screw_y, 0), (-screw_x, screw_y, 0), (screw_x, -screw_y, 0), (-screw_x, -screw_y, 0)])
+sound = part("adafruit-uda1334", at: (sound_x, sound_y, pico_z))
+sound_bolts = screw("M2.5", length: 6 mm, at: [(sound_x - 16.51 mm, sound_y - 10.16 mm, pico_z + 1.6 mm), (sound_x + 16.51 mm, sound_y - 10.16 mm, pico_z + 1.6 mm), (sound_x + 16.51 mm, sound_y + 10.16 mm, pico_z + 1.6 mm), (sound_x - 16.51 mm, sound_y + 10.16 mm, pico_z + 1.6 mm)])
+look(case, material: pla, color: black)
+look(base, material: pla, color: black)
+look(fader_cap, material: pla, color: orange)
+look(keys, color: white)
+look(pads, color: orange)
+look(knobs, color: silver)
+look(fader_cap_2, material: pla, color: orange)
+look(fader_cap_3, material: pla, color: orange)
+look(fader_cap_4, material: pla, color: orange)

@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenRun } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import type { ExtrudeFeature, Feature, ModelDocument, PlaneRef, TopoRef } from '../src/schema/types';
+import type { ExtrudeFeature, Feature, ModelDocument, PlaneRef, TopoRef } from '@cad/language';
 import { RealKernel, volumeOf } from './support/real-kernel';
 import { centredBlock, rectangleFrom, topPlane } from './support/mechanical-docs';
 

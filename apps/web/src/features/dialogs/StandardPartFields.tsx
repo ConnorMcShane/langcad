@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { ANGLE, BALL_BEARINGS, LENGTH, METRIC_SETS, MOTORS, ownPartCall, PART_LIBRARY, searchParts, standardSizes, THREADED_INSERTS, type ModelDocument, type OwnPart, type ScrewHead } from '@cad/document';
 import type { envFromValues, FieldErrors } from '../../modelling/feature-forms';
-import { INSERT_PARTS, fitNote, insertName, insertUnder, motorChoice, oneEach, proposed, shapeOf, sitsOnFace, type InsertPart, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
+import { INSERT_PARTS, depthOf, fitNote, insertName, insertUnder, motorChoice, oneEach, proposed, shapeOf, sitsOnFace, type InsertPart, type MotorWall, type Seat, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { motorNote, wallAxes, wallThickness } from '../../modelling/motor-forms';
 import { ownPartsStore, removeOwnPart } from '../../library/own-parts';
 import { FieldShell, ScalarField } from './fields';
@@ -89,7 +89,7 @@ export function StandardPartFields({ draft, update, errors, doc, env, seats, wal
           ) : (
             <>
               <ul className="pick-list" aria-label="Picked holes" data-testid="insert-holes">
-                {holes.map((h, i) => <li key={i} className="pick-item"><span>{`${mm(h.diameter)} wide, ${mm(h.high[h.axis] - h.low[h.axis])} deep`}</span></li>)}
+                {holes.map((h, i) => <li key={i} className="pick-item"><span>{`${mm(h.diameter)} wide, ${mm(depthOf(h))} deep`}</span></li>)}
               </ul>
               <label className="check-row">
                 <input type="checkbox" checked={draft.otherEnd} data-testid="field-insert-other-end" onChange={(e) => update({ otherEnd: e.target.checked })} />

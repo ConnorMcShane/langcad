@@ -3,8 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { kindProblems } from '../src/schema/kinds';
-import type { SketchEntity, SketchFeature } from '../src/schema/types';
+import { kindProblems, type SketchEntity, type SketchFeature } from '@cad/language';
 import type { Curve2D } from '../src/import2d/curves';
 import { MAX_SKETCH_IMPORT_BYTES, parseSketchFile, reportOf, sketchFeatureFromImport, type ParsedSketchFile } from '../src/import2d';
 import { parseTransform, readPath, readSvg, SvgError } from '../src/import2d/svg';

@@ -10,7 +10,8 @@
 //               the constraints whose residual is still large
 //   failed      not converged and no conflict could be named
 
-import type { SolveRequest, SolveResult, SolverConstraint, SolverConstraintKind, SolverEntity, SolverId, SolverPointSel, SketchSolver } from '../contracts/solver';
+import type { FlatEntity } from '@cad/language';
+import type { SolveRequest, SolveResult, SolverConstraint, SolverConstraintKind, SolverId, SolverPointSel, SketchSolver } from '../contracts/solver';
 
 type Vars = Map<string, number>;
 
@@ -67,7 +68,7 @@ export class FakeSolver implements SketchSolver {
 }
 
 function solveSketch(request: SolveRequest): SolveResult {
-  const byId = new Map<SolverId, SolverEntity>(request.entities.map((e) => [e.id, e] as const));
+  const byId = new Map<SolverId, FlatEntity>(request.entities.map((e) => [e.id, e] as const));
   const initial: Vars = new Map();
   const pointIds: SolverId[] = [];
   const circleIds: SolverId[] = [];
@@ -499,7 +500,7 @@ function undeterminedVariables(J: number[][], names: readonly string[]): Set<str
 }
 
 /** Remaining degrees of freedom of each entity, from its own variables and its points'. */
-function mobilityOf(entities: readonly SolverEntity[], undetermined: ReadonlySet<string>): Record<SolverId, number> {
+function mobilityOf(entities: readonly FlatEntity[], undetermined: ReadonlySet<string>): Record<SolverId, number> {
   const pointDof = (id: SolverId): number => (undetermined.has(`${id}.x`) ? 1 : 0) + (undetermined.has(`${id}.y`) ? 1 : 0);
   const radiusDof = (id: SolverId): number => (undetermined.has(`${id}.r`) ? 1 : 0);
   const out: Record<SolverId, number> = {};

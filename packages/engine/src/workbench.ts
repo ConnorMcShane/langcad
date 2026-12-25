@@ -10,6 +10,7 @@ import type { Built } from './build';
 import { coloursOf } from './looks';
 import { renderPng, type RenderOptions, type ViewName } from './render';
 import { PRINT_TOPICS, printingRules } from './print-rules';
+import { tooLarge, type Printer } from './printer';
 import { recipeFor, RECIPES } from './recipes';
 import { formatReport } from './report';
 
@@ -21,6 +22,8 @@ export interface WorkbenchOptions {
   readonly maxBuilds?: number;
   /** The parts that the person saved in a library of their own. */
   readonly ownParts?: () => readonly OwnPart[];
+  /** The printer of the person: the report then names the parts that are too large for it. */
+  readonly printer?: () => Printer;
 }
 
 export interface ToolAnswer {
@@ -252,7 +255,7 @@ export class CadWorkbench {
         if (this.source.trim() === '') return { ok: true, content: [text('The model is empty.')] };
         this.built ??= await this.options.build(this.source);
         const lines = this.source.trimEnd().split('\n');
-        return { ok: true, content: [text(`PROGRAM (${lines.length} lines)\n${this.source.trimEnd()}\n\n${formatReport(this.source, this.built.report)}`), ...(await this.picture(this.built, images))] };
+        return { ok: true, content: [text(`PROGRAM (${lines.length} lines)\n${this.source.trimEnd()}\n\n${formatReport(this.source, this.built.report)}${this.large(this.built)}`), ...(await this.picture(this.built, images))] };
       }
       case 'write_model': {
         const program = field(input, 'program');
@@ -431,7 +434,13 @@ export class CadWorkbench {
     else if (split !== '') end = `\n\n${split}`;
     else if (built.report.diagnostics.length > 0) end = '\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.';
     else end = `\n\n${wholeSize(built.report.bodies)}${built.report.parts.length > 1 ? '' : offGround(built.report.bodies)}${nothingMoves(built)}Compare this with every point of the request, first the whole size, then each hole and its place. Fix what differs; when nothing does, finish with a short answer.`;
-    return { ok: built.report.ok, content: [text(`${names}Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
+    return { ok: built.report.ok, content: [text(`${names}Build ${this.builds}${Number.isFinite(limit) ? ` of ${limit}` : ''}. ${formatReport(source, built.report)}${this.large(built)}${show ? `\n\nTHE PROGRAM NOW\n${source.trimEnd()}` : ''}${end}`), ...(await this.picture(built, images))] };
+  }
+
+  private large(built: Built): string {
+    const printer = this.options.printer?.();
+    const says = printer && built.report.ok ? tooLarge(built, printer) : '';
+    return says && `\n\n${says}`;
   }
 
   /** Which step made one body fall into pieces, or nothing. A cut that goes right through is the usual cause, and hard to see in numbers. */

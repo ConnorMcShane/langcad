@@ -9,7 +9,7 @@ import { DocumentStore } from '../src/store/document-store';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
-import type { Feature, ModelDocument } from '../src/schema/types';
+import type { Feature, ModelDocument } from '@cad/language';
 import { p8Document, p8Example, p8StepFeatures, p8Sketch } from './sketch-kinds-fixture';
 
 const STAMP = '2026-12-18T00:00:00.000Z';

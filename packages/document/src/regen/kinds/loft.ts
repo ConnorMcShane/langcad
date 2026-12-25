@@ -2,11 +2,12 @@
 // sections may sit on offset planes. The kernel joins them in order into one solid; `endPoint` ends it at a point (a vertex
 // of a body, or a point of a sketch). The result is combined as an extrude is.
 
-import { isKernelFailure, type KernelOp, type PlaneFrame, type ProfileRegion, type V3 } from '../../contracts/kernel';
-import type { LoftFeature } from '../../schema/types';
-import { localToModel } from '../frames';
+import { localToModel, type LoftFeature, type PlaneFrame, type V3 } from '@cad/language';
+import { isKernelFailure, type KernelOp, type ProfileRegion } from '../../contracts/kernel';
 import { trackedForRef } from '../axis';
-import { applyCreation, fail, resolveAll, selectProfiles, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
+import { applyCreation, solidOf, type Solid } from '../solids';
+import { fail, resolveAll, type EvalContext, type Outcome } from '../step-context';
+import { selectProfiles } from '../selected-profiles';
 import { kernelWords } from './creation-errors';
 
 /** One section of a loft: its plane and its outer loop. */

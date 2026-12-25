@@ -14,6 +14,8 @@ export interface PartLine {
   /** What it is made of, and what all of them weigh in grams, printed parts as if solid. Only when it is known. */
   readonly material?: string;
   readonly grams?: number;
+  /** A cable: how long it is (mm), and what its ends are joined to when the program says so. */
+  readonly wire?: { readonly name: string; readonly long?: number; readonly pins?: readonly [string, string] };
   /** The bodies it counts, and how many each one holds. */
   readonly bodies: readonly { readonly id: string; readonly count: number }[];
 }
@@ -68,12 +70,15 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
   const holds = m.joints.flatMap((j) => ('on' in j && j.on !== undefined && !moves.has(j.on) ? [[j.on, { still: true }] as const] : []));
   const pairs = m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.gear ?? j.body, j.by], [j.by, j.gear ?? j.body]] as const : []));
   const out = new Map<string, PartHint>([...holds, ...doc.features.flatMap((f): (readonly [string, PartHint])[] => {
-    if (f.kind === 'cable') return [[f.id, { bends: true }] as const];
+    if (f.kind === 'cable') {
+      const ends = [f.route[0]!, f.route.at(-1)!].map((p) => p.map((x) => value(x.expr)));
+      return [[f.id, { bends: true, ...(ends.flat().some((x) => x === undefined) ? {} : { ends: ends as unknown as V3[] }) }] as const];
+    }
     if (f.kind !== 'standardPart') return [];
     // A motor goes in where there is a way in. A part on its shaft may have a flat, and the shaft is drawn round.
-    if (f.part === 'motor') return [[f.id, { bite: MOTORS[f.size]?.shaft.flat ?? 0 }] as const];
+    if (f.part === 'motor') return [[f.id, { bought: true, bite: MOTORS[f.size]?.shaft.flat ?? 0 }] as const];
     // The flat of a control from the library is drawn.
-    if (f.part === 'part') return [[f.id, {}] as const];
+    if (f.part === 'part') return [[f.id, { bought: true }] as const];
     const h = f.part === 'screw' ? isoMetricHole(f.size) : undefined;
     const s = f.part === 'insert' ? THREADED_INSERTS[f.size] : undefined;
     const bite = h ? (h.nominal - h.tapDrill) / 2 : s ? (s.outside - s.hole) / 2 : undefined;
@@ -88,7 +93,7 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
     const places = seats ? seats.places.map(taken.at) : f.places.map((p) => p.map((x) => value(x.expr)) as unknown as V3).filter((p) => p.every((x) => x !== undefined)).map(taken.at);
     const dir = taken.dir(seats?.normal ?? dirOf(f.facing));
     const slanted = dir.every((x) => Math.abs(x) < 1 - 1e-6);
-    return [[f.id, { facing: nearestWay(dir), ...(slanted ? { dir } : {}), places, last: LAST[f.part], ...(tool ? { tool } : {}), ...(long === undefined ? {} : { long }), ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
+    return [[f.id, { facing: nearestWay(dir), ...(slanted ? { dir } : {}), places, last: LAST[f.part], ...(tool ? { tool } : {}), ...(long === undefined ? {} : { long }), ...(h ? { thick: h.nominal } : {}), ...(bite === undefined ? {} : { bite }), ...(s ? { melts: { long: s.length, across: s.outside } } : {}) }] as const];
   })]);
   // A belt goes on last: it is not what the wheels are put on.
   for (const b of beltsOf(doc).keys()) out.set(b, { ...out.get(b), last: 0.5 });
@@ -139,7 +144,7 @@ export function partsList(doc: ModelDocument, bodies: readonly { readonly id: st
     if (f?.kind === 'cable') {
       const [across, long] = [value(f.diameter.expr), cableLength(f, value)];
       const name = `Cable${across === undefined ? '' : `, ${Number(across.toFixed(2))} mm thick`}${long === undefined ? '' : `, ${Math.ceil(long - 1e-6)} mm long`}: ${b.name}`;
-      if (b.visible) buy.set(b.id, { id: b.id, count: 1, name, get: 'buy', bodies: [{ id: b.id, count: 1 }] });
+      if (b.visible) buy.set(b.id, { id: b.id, count: 1, name, get: 'buy', wire: { name: b.name, ...(long === undefined ? {} : { long: Math.ceil(long - 1e-6) }), ...(f.pins ? { pins: f.pins } : {}) }, bodies: [{ id: b.id, count: 1 }] });
       continue;
     }
     if (f?.kind !== 'standardPart') {

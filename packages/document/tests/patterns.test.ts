@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import type { Feature, HoleFeature, ModelDocument, PatternFeature, PlaneRef, FilletFeature, TopoRef } from '../src/schema/types';
+import type { Feature, FilletFeature, HoleFeature, ModelDocument, PatternFeature, PlaneRef, TopoRef } from '@cad/language';
 import { RealKernel, volumeOf } from './support/real-kernel';
 import { centredBlock, circleSketch, pointSketch, rectangleFrom, topPlane, TOP, type PointSpec } from './support/mechanical-docs';
 

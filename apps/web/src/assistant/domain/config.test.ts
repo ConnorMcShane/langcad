@@ -23,6 +23,7 @@ describe('system prompt', () => {
   });
 
   it('is short, also with a recipe: a local model has a small context, and the server refuses more than 32000', () => {
+    expect(designPrompt('', 'The person prints on: X.')).toBe(`${designPrompt()}\n\nThe person prints on: X.`);
     expect(designPrompt('a gear with 20 teeth').length).toBeLessThan(18_000);
   });
 });

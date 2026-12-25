@@ -1,6 +1,5 @@
 // Where a bought part sits when it was put on points of a sketch, and the way it then faces: out of the sketch, whatever way that looks.
-import type { PlaneFrame, V3 } from '../contracts/kernel';
-import type { SketchSeats } from '../schema/types';
+import type { PlaneFrame, SketchSeats, V3 } from '@cad/language';
 
 export interface SolvedSeats {
   readonly places: readonly V3[];

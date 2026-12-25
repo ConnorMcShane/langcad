@@ -5,12 +5,10 @@
 // joins the sketch's profiles like any other line. Only straight edges can be copied yet. Every failure names the sketch and
 // says what to do; nothing is dropped silently.
 
-import type { PlaneFrame, V2, V3 } from '../contracts/kernel';
-import type { SolverConstraint, SolverEntity } from '../contracts/solver';
-import type { ExtraSketchEntity, Id, SketchFeature } from '../schema/types';
+import { type ExtraSketchEntity, type Id, type PlaneFrame, type SketchFeature, type FlatEntity, type V2, type V3, yDirOf } from '@cad/language';
+import type { SolverConstraint } from '../contracts/solver';
 import { trackedForRef } from './axis';
-import { fail, resolveAll, type EvalContext } from './features';
-import { yDirOf } from './frames';
+import { fail, resolveAll, type EvalContext } from './step-context';
 import { unit } from './transforms';
 
 /** The projection of one copied edge onto its sketch's plane, in plane-local millimetres. */
@@ -93,9 +91,9 @@ export function pinCopiedEdges(
   sketchEntities: SketchFeature['entities'],
   extra: readonly ExtraSketchEntity[],
   copied: ReadonlyMap<Id, CopiedEdge>,
-): { points: SketchFeature['entities']; lines: SolverEntity[]; constraints: SolverConstraint[] } {
+): { points: SketchFeature['entities']; lines: FlatEntity[]; constraints: SolverConstraint[] } {
   const pinned = new Map<Id, V2>();
-  const lines: SolverEntity[] = [];
+  const lines: FlatEntity[] = [];
   const constraints: SolverConstraint[] = [];
   for (const e of extra) {
     if (e.kind !== 'projectedEdge') continue;

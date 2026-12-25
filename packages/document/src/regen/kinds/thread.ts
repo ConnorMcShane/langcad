@@ -5,16 +5,13 @@
 // The thread starts at the free end of the rod (a face), or at the hole's entry (a hole), and runs `length` along the axis. The free
 // end is where the rod ends the body: the tip of a screw, not the side of its head. When both ends are free, or neither is, it is the
 // low end. The ends are read from the round edges of the face. "full" is for a hole only.
-import type { HoleFeature, ThreadFeature, TopoRef } from '../../schema/types';
-import type { PlaneFrame, V3 } from '../../contracts/kernel';
-import { LENGTH } from '../../expr';
-import { booleanStep, fail, outputOf, refuseUnsewn, resolveAll, scalar, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
+import { FIT_TOLERANCE_MM, fittingDiameter, type HoleFeature, isoMetricThread, LENGTH, minorDiameter, type PlaneFrame, sizesFitting, type ThreadFeature, type TopoRef, type V3, yDirOf } from '@cad/language';
+import { booleanStep, solidOf, type Solid } from '../solids';
+import { fail, outputOf, refuseUnsewn, resolveAll, scalar, type EvalContext, type Outcome } from '../step-context';
 import { trackedForRef } from '../axis';
 import { axisExtent, holeGeometryOf } from '../holes';
 import { bodyMissing } from '../body-missing';
-import { yDirOf } from '../frames';
 import { threadHelixPoints, type ThreadDrawing } from '../thread-drawing';
-import { FIT_TOLERANCE_MM, fittingDiameter, isoMetricThread, minorDiameter, sizesFitting } from '../../data/iso-metric-threads';
 import type { BodyState } from '../types';
 
 const fmt = (mm: number): string => (Math.round(mm * 1000) / 1000).toString();

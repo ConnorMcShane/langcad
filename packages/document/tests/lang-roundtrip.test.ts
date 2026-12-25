@@ -1,11 +1,8 @@
 // ADR-019: the program text is the model. Every step kind goes to text and comes back the same, and an edit made in the app
 // changes only the statement it is about.
 import { describe, expect, it } from 'vitest';
-import { compileProgram } from '../src/lang/compile';
-import { differences, printProgram, reconcile } from '../src/lang/reconcile';
-import { tidyProgram } from '../src/lang/tidy';
+import { compileProgram, differences, type ModelDocument, printProgram, reconcile, tidyProgram } from '@cad/language';
 import { sampleDocument } from '../src/testing/fixtures';
-import type { ModelDocument } from '../src/schema/types';
 import { allKindsDocument } from './step-kinds-fixture';
 import { p8Document } from './sketch-kinds-fixture';
 
