@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DocumentHistory } from '../src/store/history';
 import { renameFeature, setSuppressed, setParameterExpr } from '../src/edit/commands';
 import { sampleDocument } from '../src/testing/fixtures';
-import type { ModelDocument } from '../src/schema/types';
+import type { ModelDocument } from '@cad/language';
 
 function prng(seed: number): () => number {
   let s = seed >>> 0;

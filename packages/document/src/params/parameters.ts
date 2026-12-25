@@ -2,10 +2,7 @@
 // and deletion of unused parameters. Every function here is pure: it takes a document and
 // returns a new one (or a report). The store applies the result as one transaction.
 
-import { type Diagnostic, EditError } from '../core/diagnostics';
-import { parameterNameRefusal, referencedNames, renameIdentifiers } from '../expr';
-import { buildGraph, featureNode, paramNode } from '../graph/graph';
-import type { Id, ModelDocument, Parameter } from '../schema/types';
+import { buildGraph, type Diagnostic, EditError, featureNode, type Id, type ModelDocument, type Parameter, parameterNameRefusal, paramNode, referencedNames, renameIdentifiers } from '@cad/language';
 
 /** Deep copy where every `expr` string is passed through `fn`. Other values are kept as they are. */
 export function mapExpressions<T>(value: T, fn: (expr: string) => string): T {

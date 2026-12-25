@@ -1,5 +1,6 @@
 // The way a cable takes: straight from place to place, with a round bend at each place between. Its length follows exactly.
-import type { SweepSegmentSpec, V3 } from '../contracts/kernel';
+import type { V3 } from '@cad/language';
+import type { SweepSegmentSpec } from '../contracts/kernel';
 
 export interface CableRoute {
   readonly start: V3;

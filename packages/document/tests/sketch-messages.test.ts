@@ -7,8 +7,8 @@ import type { SketchSolver, SolveDiagnostic, SolveRequest, SolveResult } from '.
 import { Regenerator } from '../src/regen';
 import { notSolvedMessage } from '../src/regen/features';
 import { FakeKernel } from '../src/testing/fake-kernel';
-import { blockWithHolePart, emptyDocument } from '../src/samples/block-part';
-import type { ModelDocument } from '../src/schema/types';
+import { emptyDocument, type ModelDocument } from '@cad/language';
+import { blockWithHolePart } from '../src/samples/block-part';
 
 class ScriptedSolver implements SketchSolver {
   constructor(private readonly answer: (req: SolveRequest) => SolveResult) {}

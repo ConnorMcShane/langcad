@@ -1,18 +1,13 @@
 // ADR-019: the program text is the source of the model. An edit in the app rewrites only its own statement, undo and redo bring the
 // text back with the model, a wrong program changes nothing, and the file holds the text.
 import { describe, expect, it } from 'vitest';
-import { compileProgram } from '../src/lang/compile';
-import { withMark, withoutMark } from '../src/lang/sheet';
-import { withLook } from '../src/lang/look';
-import { withExploded, withoutExploded } from '../src/lang/exploded';
-import { reconcile } from '../src/lang/reconcile';
+import { compileProgram, type Feature, reconcile, withExploded, withLook, withMark, withoutExploded, withoutMark } from '@cad/language';
 import { parseProject } from '../src/persistence/envelope';
 import { addFeature, setSuppressed } from '../src/edit/commands';
 import { DocumentStore, ProgramError } from '../src/store/document-store';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { setParamExpr } from '../src/testing/fixtures';
-import type { Feature } from '../src/schema/types';
 
 const SOURCE = `model("Plate")
 

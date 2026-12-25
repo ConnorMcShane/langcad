@@ -5,15 +5,15 @@
 // `guess` is free, and only constraints place it. The coordinates stored are the values of the expressions now; the solver
 // recomputes them on every build.
 
-import { localToModel, yDirOf } from '../regen/frames';
-import type { PlaneFrame, V3 } from '../contracts/kernel';
+import { localToModel, yDirOf } from '../geometry/frames';
+import type { PlaneFrame, V3 } from '../geometry/frames';
 import { beltLength, GT2 } from './belts';
 import { hullOf } from './hull';
 import type { ExtraSketchEntity, Id, PointSel, ScalarInput, SketchConstraint, SketchConstraintKind, SketchEntity } from '../schema/types';
 import { SKETCH_ORIGIN_ID } from '../schema/types';
 import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, type DetectedRegion, type ProfileAnalysis } from '../sketch/profiles';
 import { textCurves } from '../sketch/text-outline';
-import type { SolverEntity } from '../contracts/solver';
+import type { FlatEntity } from '../sketch/flat';
 import type { Steps } from './compile-steps';
 import type { Bound, Len } from './compile-types';
 import { closest, OP_BY_NAME, OPS, type OpSpec } from './catalog';
@@ -1152,7 +1152,7 @@ export function regionsOf(s: { readonly entities: readonly SketchEntity[]; reado
     if (e.kind === 'arc' && points[e.center] && points[e.start]) radii[e.id] = Math.hypot(points[e.start]!.x - points[e.center]!.x, points[e.start]!.y - points[e.center]!.y);
   }
   const ellipses: Record<string, { majorRadius: number; minorRadius: number; rotation: number }> = {};
-  const solver: SolverEntity[] = [...(s.entities as readonly SolverEntity[])];
+  const solver: FlatEntity[] = [...(s.entities as readonly FlatEntity[])];
   for (const e of extra) {
     if (e.kind === 'ellipse') {
       ellipses[e.id] = { majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation };

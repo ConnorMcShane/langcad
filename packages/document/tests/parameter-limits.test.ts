@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setParameterLimits } from '../src/edit/commands';
 import { sampleDocument } from '../src/testing/fixtures';
-import { EditError } from '../src/core/diagnostics';
+import { EditError } from '@cad/language';
 
 describe('parameter slider limits', () => {
   it('sets the limits and step of one parameter and changes nothing else', () => {

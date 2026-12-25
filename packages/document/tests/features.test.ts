@@ -5,7 +5,7 @@ import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { replaceFeature, sampleDocument } from '../src/testing/fixtures';
 import type { KernelOp, KernelResult, ShapeToken } from '../src/contracts/kernel';
-import type { Feature, ModelDocument, SketchFeature } from '../src/schema/types';
+import type { Feature, ModelDocument, SketchFeature } from '@cad/language';
 import { addFeature } from '../src/edit/commands';
 
 /** Records every kernel operation with its arguments, so tests can check the geometry requests. */

@@ -16,16 +16,12 @@
 // supersedes a preview, and a preview never supersedes a committed run.
 
 import { produce, type Draft } from 'immer';
-import { EditError } from '../core/diagnostics';
+import { type Compiled, compileProgram, type Diag, differences, EditError, follow, type ModelDocument, reconcile, sameFeature } from '@cad/language';
 import type { BlobSource, GeometryKernel } from '../contracts/kernel';
 import type { SketchSolver } from '../contracts/solver';
 import { Regenerator, type RegenResult, type RegenRun } from '../regen';
 import { parseProject, serializeProject } from '../persistence/envelope';
 import { canonicalJson } from '../core/canonical';
-import type { ModelDocument } from '../schema/types';
-import { compileProgram, type Compiled } from '../lang/compile';
-import { differences, follow, reconcile, sameFeature } from '../lang/reconcile';
-import type { Diag } from '../lang/syntax';
 import { DocumentHistory, type Preview as HistoryPreview, type Transaction, type TransactionOrigin } from './history';
 
 /**

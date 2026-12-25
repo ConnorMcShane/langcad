@@ -2,11 +2,8 @@
 // Failures are recorded per parameter with a diagnostic. Dependents of a failed parameter are
 // blocked by the regenerator, not here.
 
-import type { Diagnostic, Span } from '../core/diagnostics';
-import { ExpressionError, type Value, type Env, evaluateSource, ANGLE, DIMENSIONLESS, LENGTH, dimEquals, formatDimension, unitProblemText, type Dimension } from '../expr';
+import { ANGLE, type Diagnostic, type Dimension, DIMENSIONLESS, dimEquals, type Env, evaluateSource, ExpressionError, formatDimension, type Graph, type Id, LENGTH, type ModelDocument, type Parameter, type ParamKind, type Span, topologicalOrder, unitProblemText, type Value } from '@cad/language';
 import { chainText } from '../params/parameters';
-import { type Graph, topologicalOrder } from '../graph/graph';
-import type { Id, ModelDocument, Parameter, ParamKind } from '../schema/types';
 
 export interface ParameterValues {
   /** Name to value, for every parameter that evaluated. This is the env for expressions. */

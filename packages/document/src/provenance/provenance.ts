@@ -10,7 +10,7 @@
 //   an edge                                                 ->  sorted "faceKeyA&faceKeyB" of its two faces
 
 import { sha256Hex } from '../core/sha256';
-import type { Fingerprint, TopoRef, TopoSelect, TopoType } from '../schema/types';
+import { edgeKeyFromFaces, facesOfEdgeKey, type Fingerprint, type TopoRef, type TopoSelect, type TopoType } from '@cad/language';
 import type { HistoryMapping, KernelResult } from '../contracts/kernel';
 
 export const SPLIT_SEPARATOR = '~';
@@ -57,9 +57,6 @@ export function splitKey(key: string, piece: number): string {
   return `${key}${SPLIT_SEPARATOR}${piece}`;
 }
 
-export function edgeKeyFromFaces(faceKeyA: string, faceKeyB: string): string {
-  return faceKeyA < faceKeyB ? `${faceKeyA}&${faceKeyB}` : `${faceKeyB}&${faceKeyA}`;
-}
 
 /**
  * Similarity in [0, 1] between a stored fingerprint and a candidate. Different surface or curve
@@ -87,17 +84,6 @@ export function fingerprintScore(ref: Fingerprint, cand: Fingerprint): number {
   return terms.reduce((a, t) => a + (t.w * t.s) / wsum, 0);
 }
 
-/** The two face keys of an edge key ("A&B"). Keys nest in brackets, so only the '&' outside all brackets divides them. */
-export function facesOfEdgeKey(key: string): readonly [string, string] | undefined {
-  let depth = 0;
-  for (let i = 0; i < key.length; i++) {
-    const c = key[i];
-    if (c === '(') depth++;
-    else if (c === ')') depth--;
-    else if (c === '&' && depth === 0) return [key.slice(0, i), key.slice(i + 1)];
-  }
-  return undefined;
-}
 
 const PARALLEL_TOLERANCE = 1e-4;
 const LENGTH_TOLERANCE = 1e-3;

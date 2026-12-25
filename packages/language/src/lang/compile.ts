@@ -10,7 +10,7 @@ import { COLOURS, MATERIALS } from '../data/materials';
 import { wrapUnknownKind } from '../schema/migrate';
 import { ANGLE, DIMENSIONLESS, ExpressionError, LENGTH, dimEquals, evaluateSource, formatDimension, parameterNameRefusal, referencedNames, type Value as Num } from '../expr';
 import { createsBody, writesBody } from '../graph/graph';
-import { emptyDocument } from '../samples/block-part';
+import { emptyDocument } from '../schema/empty-document';
 import { kindProblems } from '../schema/kinds';
 import type { BodyRecord, Configuration, Feature, Id, ModelDocument, Parameter } from '../schema/types';
 import { OP_BY_NAME, OPS, OTHER_NAMES, SAME_STEP, closest } from './catalog';

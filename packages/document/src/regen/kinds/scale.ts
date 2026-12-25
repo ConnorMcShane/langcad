@@ -1,8 +1,7 @@
 // Scale (P8-00 kind `scale`; built in P8-01). Scales a body uniformly by `factor` (a plain number above zero) about the model origin
 // (ADR-015). A uniform factor k multiplies every length by k and the volume by k cubed. With `copy` the scaled body is a new body with
 // this feature's id, and the target stays where it was.
-import type { ScaleFeature } from '../../schema/types';
-import { DIMENSIONLESS } from '../../expr';
+import { DIMENSIONLESS, type ScaleFeature } from '@cad/language';
 import { fail, scalar, type EvalContext, type Outcome } from '../features';
 import { transformBody } from './body-transform';
 

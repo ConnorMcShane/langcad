@@ -2,14 +2,10 @@ import type { ThreadDrawing } from './thread-drawing';
 // Result types of a regeneration. Everything here is plain data that a UI or an AI assistant
 // can read. Kernel tokens appear only inside BodyState, and only while their result is held.
 
-import type { Diagnostic } from '../core/diagnostics';
-import type { Bounds, PlaneFrame, ShapeToken } from '../contracts/kernel';
+import type { DetectedRegion, Diagnostic, GraphIssue, Id, PlaneFrame, ProfileIssue, Value } from '@cad/language';
+import type { Bounds, ShapeToken } from '../contracts/kernel';
 import type { SolveDiagnostic, SolveRequest, SolveStatus } from '../contracts/solver';
-import type { GraphIssue } from '../graph/graph';
-import type { DetectedRegion, ProfileIssue } from '../sketch/profiles';
 import type { TrackedShape } from '../provenance/provenance';
-import type { Value } from '../expr';
-import type { Id } from '../schema/types';
 import type { HelixCurve } from './kinds/helix';
 import type { ImportedPart } from '../contracts/kernel';
 

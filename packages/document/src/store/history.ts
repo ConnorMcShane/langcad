@@ -8,7 +8,7 @@
 // stale proposal cannot silently overwrite a newer edit.
 
 import { applyPatches, type Draft, enablePatches, produceWithPatches, type Patch } from 'immer';
-import { EditError } from '../core/diagnostics';
+import { EditError } from '@cad/language';
 
 enablePatches();
 

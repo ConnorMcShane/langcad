@@ -1,10 +1,7 @@
 // P8-00 validation: each new step kind and each sketch addition accepts its valid example and rejects a bad shape, in plain words.
 import { describe, expect, it } from 'vitest';
 import { addFeature } from '../src/edit/commands';
-import { EditError } from '../src/core/diagnostics';
-import { KIND_LABELS, NEW_KINDS, NEW_KIND_SPECS, isNewKind, kindProblems } from '../src/schema/kinds';
-import { migrateDocument, SchemaError } from '../src/schema/migrate';
-import type { ExtraSketchEntity, Feature, SketchFeature } from '../src/schema/types';
+import { EditError, type ExtraSketchEntity, type Feature, isNewKind, KIND_LABELS, kindProblems, migrateDocument, NEW_KIND_SPECS, NEW_KINDS, SchemaError, type SketchFeature } from '@cad/language';
 import { sampleDocument } from '../src/testing/fixtures';
 import { edgeRef, p8Example, p8StepFeatures } from './sketch-kinds-fixture';
 import { faceRef } from './step-kinds-fixture';

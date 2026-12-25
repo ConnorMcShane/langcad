@@ -3,11 +3,9 @@
 // the same way: by its stable topology reference (a TopoRef, followed by provenance), never by an index. A sketch line is named
 // by its sketch and entity id and is read from the sketch's placement, so it needs no body. `owner` names the feature in messages.
 
-import { type V3 } from '../contracts/kernel';
+import { type AxisRef, localToModel, type SketchLineAxis, type TopoRef, type TopoType, type V3 } from '@cad/language';
 import { fail, resolveAll, type EvalContext } from './features';
-import { localToModel } from './frames';
 import { type TrackedShape, type TrackedSubshape } from '../provenance/provenance';
-import type { AxisRef, SketchLineAxis, TopoRef, TopoType } from '../schema/types';
 import type { BodyState } from './types';
 import { unit } from './transforms';
 

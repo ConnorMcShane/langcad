@@ -8,11 +8,7 @@
 
 import { canonicalJson } from '../core/canonical';
 import { sha256Hex, sha256HexBytes } from '../core/sha256';
-import { compileProgram } from '../lang/compile';
-import { reconcile } from '../lang/reconcile';
-import { positionOf } from '../lang/syntax';
-import { migrateDocument, SchemaError } from '../schema/migrate';
-import { SCHEMA_VERSION, type ModelDocument } from '../schema/types';
+import { compileProgram, migrateDocument, type ModelDocument, positionOf, reconcile, SCHEMA_VERSION, SchemaError } from '@cad/language';
 
 export const PROJECT_FORMAT = 'sketch-studio.project' as const;
 /** The newest version of this envelope this build reads, and the one it writes. Independent of the document schema version. */

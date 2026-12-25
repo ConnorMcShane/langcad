@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parameterCycle } from '../src/params/parameters';
 import { addParameter, setParameterExpr } from '../src/edit/commands';
 import { sampleDocument, setParamExpr } from '../src/testing/fixtures';
-import { EditError } from '../src/core/diagnostics';
+import { EditError } from '@cad/language';
 
 describe('parameter cycles', () => {
   it('a parameter that reads itself through another is refused, and the message gives the path', () => {

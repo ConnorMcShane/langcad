@@ -3762,11 +3762,11 @@ SOFTWARE.
 
 - Version: three.js example font data, retrieved 2026-12-20.
 - Licence: LicenseRef-MgOpen.
-- Shipped with the app: yes. In the web app, as packages/document/src/sketch/fonts/helvetiker_regular.typeface.json.
+- Shipped with the app: yes. In the web app, as packages/language/src/sketch/fonts/helvetiker_regular.typeface.json.
 - Notice: Copyright @ 2004 by MAGENTA Ltd. All Rights Reserved.
 - Source: https://github.com/mrdoob/three.js/tree/dev/examples/fonts.
 
-**MgOpen font licence (verbatim)** (packages/document/src/sketch/fonts/LICENSE)
+**MgOpen font licence (verbatim)** (packages/language/src/sketch/fonts/LICENSE)
 
 ````text
 Copyright @ 2004 by MAGENTA Ltd. All Rights Reserved.

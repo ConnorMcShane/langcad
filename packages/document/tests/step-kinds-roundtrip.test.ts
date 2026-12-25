@@ -9,7 +9,7 @@ import { DocumentStore } from '../src/store/document-store';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
-import type { Feature, ModelDocument } from '../src/schema/types';
+import type { Feature, ModelDocument } from '@cad/language';
 import { allKindsDocument, newKindFeatures } from './step-kinds-fixture';
 
 const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', name), 'utf8');

@@ -15,9 +15,7 @@
 // The hole sketch has no constraints, so it is solved trivially: its geometry is the geometry as stored.
 
 import { addFeature, addParameter, setParameterExpr } from '../edit/commands';
-import { DOCUMENT_FORMAT, SCHEMA_VERSION, type Feature, type ModelDocument, type Parameter, type SketchConstraint, type SketchEntity, type TopoRef } from '../schema/types';
-import { EditError } from '../core/diagnostics';
-import { edgeKeyFromFaces } from '../provenance/provenance';
+import { edgeKeyFromFaces, EditError, type Feature, type ModelDocument, type Parameter, type SketchConstraint, type SketchEntity, type TopoRef } from '@cad/language';
 
 const GLOBAL = { kind: 'global' } as const;
 
@@ -25,22 +23,6 @@ const GLOBAL = { kind: 'global' } as const;
 export const SAMPLE_PARAMETERS = { depth: 'depth', width: 'width', filletRadius: 'fillet_radius' } as const;
 
 /** An empty document: no parameters, no features, no bodies. The start state of the app. */
-export function emptyDocument(id = 'doc-untitled', name = 'Untitled part'): ModelDocument {
-  return {
-    format: DOCUMENT_FORMAT,
-    schemaVersion: SCHEMA_VERSION,
-    id,
-    name,
-    displayLengthUnit: 'mm',
-    parameters: [],
-    features: [],
-    rollbackFeatureId: null,
-    bodies: [],
-    configurations: [{ id: 'default', name: 'Default', parameterOverrides: {}, suppressionOverrides: {} }],
-    activeConfigurationId: 'default',
-    components: [],
-  };
-}
 
 function param(id: string, name: string, expr: string): Parameter {
   return { id, name, kind: 'length', expr, scope: GLOBAL };

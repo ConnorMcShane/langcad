@@ -1,10 +1,10 @@
 // The compiler's way from words to places: faces, edges, planes, axes and the regions of a sketch.
 
 import { LENGTH, evaluateSource } from '../expr';
-import { frameOnFace } from '../regen/face-plane';
-import type { PlaneFrame } from '../contracts/kernel';
-import { offsetFrame, ORIGIN_FRAMES, yDirOf } from '../regen/frames';
-import { edgeKeyFromFaces } from '../provenance/provenance';
+import { frameOnFace } from '../geometry/frames';
+import type { PlaneFrame } from '../geometry/frames';
+import { offsetFrame, ORIGIN_FRAMES, yDirOf } from '../geometry/frames';
+import { edgeKeyFromFaces } from '../schema/edge-keys';
 import type { AxisRef, ExtrudeFeature, Feature, Id, OriginPlane, PlaneRef, ProfileRef, ScalarInput, TopoRef, TopoSelect, TopoType } from '../schema/types';
 import { OP_BY_NAME, OPS, closest } from './catalog';
 import type { DetectedRegion } from '../sketch/profiles';

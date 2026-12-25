@@ -1,0 +1,16 @@
+{
+  "name": "@cad/language",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "The CAD language: parser, compiler, the writer that turns an edit back into text, and the guide for language models. Depends on nothing: no kernel, no solver, no interface.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  }
+}

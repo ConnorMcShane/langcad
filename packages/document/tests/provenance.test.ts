@@ -1,16 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FakeKernel } from '../src/testing/fake-kernel';
-import type { HistoryMapping, KernelResult, OutSubshape, PlaneFrame, ProfileRegion, V3 } from '../src/contracts/kernel';
-import {
-  edgeKeyFromFaces,
-  fingerprintScore,
-  generatedKey,
-  resolveRef,
-  splitKey,
-  trackShape,
-  type TrackedShape,
-} from '../src/provenance/provenance';
-import type { Fingerprint, TopoRef } from '../src/schema/types';
+import { edgeKeyFromFaces, type Fingerprint, type PlaneFrame, type TopoRef, type V3 } from '@cad/language';
+import type { HistoryMapping, KernelResult, OutSubshape, ProfileRegion } from '../src/contracts/kernel';
+import { fingerprintScore, generatedKey, resolveRef, splitKey, trackShape, type TrackedShape } from '../src/provenance/provenance';
 
 const XY: PlaneFrame = { origin: [0, 0, 0], xDir: [1, 0, 0], normal: [0, 0, 1] };
 

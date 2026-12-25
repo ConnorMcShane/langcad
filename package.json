@@ -13,6 +13,7 @@
     "packages/document",
     "packages/engine",
     "packages/kernel",
+    "packages/language",
     "packages/persistence",
     "packages/solver"
   ],

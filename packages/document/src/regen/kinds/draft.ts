@@ -2,9 +2,8 @@
 // meets the neutral plane. A face lying across the pull (its normal along the pull, a top or bottom face) cannot be tilted, and is
 // refused in words before the kernel is asked.
 // Writes the target body.
-import { isKernelFailure, type SubshapeAddr, type V3 } from '../../contracts/kernel';
-import { ANGLE } from '../../expr';
-import type { DraftFeature } from '../../schema/types';
+import { ANGLE, type DraftFeature, type V3 } from '@cad/language';
+import { isKernelFailure, type SubshapeAddr } from '../../contracts/kernel';
 import { axisFromRef, trackedForRef } from '../axis';
 import { bodyMissing } from '../body-missing';
 import { fail, planeFrame, positive, refuseUnsewn, resolveAll, solidOf, type EvalContext, type Outcome } from '../features';

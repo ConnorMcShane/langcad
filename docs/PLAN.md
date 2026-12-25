@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 12:54
+Updated: 2026-12-25 13:11
 
 ## Decisions
 
@@ -52,7 +52,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
 | Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 91%. Browser suite, run again in full on 2026-12-25 at 08:56: 592 passed, none failed, 1 skipped |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
-| Language by itself | The language in a package of its own | planned | Parser, compiler, writer and guide come out of the package that also holds undo and saving. Clean borders, with a test that keeps them |
+| Language by itself | The language in a package of its own | live | Parser, compiler, writer, guide and parts library are a package that uses no other. A test fails when a package reaches over its border |
 | Language by itself | The engine as a tool anyone can use | planned | A program goes in; a report, a picture and files for printing come out, without the app. The app is its first user |
 | Language by itself | Ready to publish | planned | Its own page, examples, version rules, licences checked. Publishing waits for a yes from the user |
 | Later | Local models again | planned | After the app is finished, as you decided |
@@ -87,6 +87,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 13:11 | The language is a package of its own, `packages/language`, and uses nothing else of the project. Nothing changes in the app |
 | 2026-12-25 12:54 | The user wants the language released by itself, with this app as its first user: three new steps. The name LangCAD: no software found with it on the web, GitHub, npm or PyPI |
 | 2026-12-25 12:48 | Full browser suite: 581 passed at first, 17 failed. All 17 looked for a tool under More that has its place beside its main button since this morning. The tools worked; the tests' helper now opens that menu, and the eight files with failures pass |
 | 2026-12-25 12:05 | The Insert window takes holes on slanted faces: it draws a small sketch on the face, with a point for each part, and puts the parts there |

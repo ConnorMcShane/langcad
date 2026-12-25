@@ -9,23 +9,8 @@
 
 import { KernelSession } from '../../../kernel/src/session';
 import type { TessellationResult } from '../../../kernel/src/types';
-import type {
-  Bounds,
-  SweepPathSpec,
-  GeometryKernel,
-  KernelCapabilities,
-  KernelOp,
-  KernelResult,
-  PlaneFrame,
-  ProfileCurve,
-  ProfileRegion,
-  ShapeToken,
-  SubshapeAddr,
-  TessellatedBody,
-  TessellationQuality,
-  V2,
-  V3,
-} from '../../src/contracts/kernel';
+import type { PlaneFrame, V2, V3 } from '@cad/language';
+import type { Bounds, SweepPathSpec, GeometryKernel, KernelCapabilities, KernelOp, KernelResult, ProfileCurve, ProfileRegion, ShapeToken, SubshapeAddr, TessellatedBody, TessellationQuality } from '../../src/contracts/kernel';
 
 // The kernel's own shapes, as the adapter needs them. Kept local so no kernel type leaks out.
 type KProfileLoop = Record<string, unknown>;

@@ -3,9 +3,7 @@
 // and starts it at origin + radius * helixStartDirection(axis), so a profile for the sweep sits there (the kernel's start
 // points are tested in packages/kernel/test/helix.test.ts).
 
-import { DIMENSIONLESS, LENGTH, type Dimension } from '../../expr';
-import type { V3 } from '../../contracts/kernel';
-import type { HelixFeature } from '../../schema/types';
+import { type Dimension, DIMENSIONLESS, type HelixFeature, LENGTH, type V3 } from '@cad/language';
 import { outputOf, scalar, type EvalContext, type Outcome, fail, resolveAll } from '../features';
 import { axisFromRef, trackedForRef } from '../axis';
 import { unit } from '../transforms';

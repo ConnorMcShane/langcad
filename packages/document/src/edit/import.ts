@@ -1,8 +1,7 @@
 // Import edits (P7-04). The file's bytes are not in the document: the source names them by SHA-256, and the bytes are
 // kept in the project's file store. These functions only change the document; the store is the caller's.
 
-import { EditError } from '../core/diagnostics';
-import type { ImportFeature, ModelDocument } from '../schema/types';
+import { EditError, type ImportFeature, type ModelDocument } from '@cad/language';
 import { addFeature, editFeature } from './commands';
 
 export type ImportSource = ImportFeature['source'];

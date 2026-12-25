@@ -4,10 +4,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import { blockWithHolePart, emptyDocument, setSampleParameter } from '../src/samples/block-part';
+import { emptyDocument, type ModelDocument } from '@cad/language';
+import { blockWithHolePart, setSampleParameter } from '../src/samples/block-part';
 import { DocumentStore } from '../src/store/document-store';
 import { topoRefTo } from '../src/provenance/provenance';
-import type { ModelDocument } from '../src/schema/types';
 import { RealKernel, volumeOf } from './support/real-kernel';
 
 const PI = Math.PI;

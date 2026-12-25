@@ -2,8 +2,7 @@
 // parameter ids. It writes a drawn position to a millionth of a millimetre, and an opened model always lists the body of each step
 // that makes one and its default variant. A saved and opened model equals the first one in everything else.
 
-import { createsBody } from '../graph/graph';
-import type { ModelDocument } from '../schema/types';
+import { createsBody, type ModelDocument } from '@cad/language';
 
 function withoutMeasurements(v: unknown): unknown {
   if (typeof v === 'number') return Math.round(v * 1e6) / 1e6 + 0;

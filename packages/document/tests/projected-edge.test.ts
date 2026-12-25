@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { topoRefTo, type TrackedShape } from '../src/provenance/provenance';
 import { Regenerator } from '../src/regen';
-import type { ExtraSketchEntity, ExtrudeFeature, Feature, ModelDocument, SketchFeature, TopoRef } from '../src/schema/types';
+import type { ExtraSketchEntity, ExtrudeFeature, Feature, ModelDocument, SketchFeature, TopoRef } from '@cad/language';
 import { parseProject, serializeProject } from '../src/persistence/envelope';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { centredBlock, circleSketch } from './support/mechanical-docs';

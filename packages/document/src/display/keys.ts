@@ -16,7 +16,8 @@
 // The revision of a body rises whenever its state object changes. The regenerator reuses the state object
 // of an unchanged body, so a body that did not change keeps its revision.
 
-import type { TessellatedBody, V3 } from '../contracts/kernel';
+import type { V3 } from '@cad/language';
+import type { TessellatedBody } from '../contracts/kernel';
 import { sha256Hex } from '../core/sha256';
 import type { BodyState } from '../regen/types';
 import type { TrackedShape } from '../provenance/provenance';

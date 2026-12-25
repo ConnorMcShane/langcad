@@ -3,8 +3,7 @@
 // put all of it on the left or the right of the chain, as seen from the sketch normal. The wall is joined to the target body,
 // which it must touch across a face (an edge or a point is refused, as a tangent join is).
 import { isKernelFailure, type KernelOp } from '../../contracts/kernel';
-import { LENGTH } from '../../expr';
-import type { RibFeature } from '../../schema/types';
+import { LENGTH, type RibFeature } from '@cad/language';
 import { bodyMissing } from '../body-missing';
 import { applyCreation, booleanStep, fail, positive, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
 import { contactOf } from '../touches';

@@ -6,9 +6,8 @@
 // feature is flipped), the left of the chain (N x T) is -s * (T x d) direction, so the thickness sign that puts the material
 // on the left is -s, and on the right +s.
 
-import type { PlaneFrame, SweepSegmentSpec, V3 } from '../../contracts/kernel';
-import type { Id, SketchEntity } from '../../schema/types';
-import { localToModel } from '../frames';
+import { type Id, localToModel, type PlaneFrame, type SketchEntity, type V3 } from '@cad/language';
+import type { SweepSegmentSpec } from '../../contracts/kernel';
 import { fail, outputOf, type EvalContext, type FeatureOutput, type Solid } from '../features';
 import type { SketchOutput } from '../types';
 import { arcMidpoint } from './sweep';

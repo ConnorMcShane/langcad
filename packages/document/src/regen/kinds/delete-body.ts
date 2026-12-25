@@ -1,7 +1,7 @@
 // Delete part (P7-00 kind `deleteBody`; built in P7-01). It removes whole bodies from the tree at this point. It makes no geometry.
 // Suppressing it, or deleting the step, brings the bodies back. A later step that needs a removed body is refused in words
 // (see body-missing.ts).
-import type { DeleteBodyFeature } from '../../schema/types';
+import type { DeleteBodyFeature } from '@cad/language';
 import { outputOf, fail, type EvalContext, type Outcome } from '../features';
 import { nameOf } from '../body-missing';
 

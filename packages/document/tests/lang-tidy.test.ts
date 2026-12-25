@@ -1,9 +1,7 @@
 // The cleaning step: what can mean one thing is put right and told, and everything else is left to the writer.
 import { describe, expect, it } from 'vitest';
-import { compileProgram, reconcile, tidyProgram } from '../src/lang';
-import { evaluateSource } from '../src/expr';
+import { compileProgram, evaluateSource, type Feature, reconcile, tidyProgram } from '@cad/language';
 import { settleRules } from '../src/regen/rules';
-import type { Feature } from '../src/schema/types';
 
 const PLATE = 'model("A")\nparam width = 40 mm\nbase = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (width, 20))\n}\nplate = extrude(base, distance: 6 mm)\n';
 const errors = (s: string) => compileProgram(s).diagnostics.filter((d) => d.severity === 'error');

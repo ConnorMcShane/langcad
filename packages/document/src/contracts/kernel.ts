@@ -1,4 +1,5 @@
 import type { RawMeasure as MeasuredGeometry } from '../measure/measure';
+import type { PlaneFrame, V2, V3 } from '@cad/language';
 // GeometryKernel: the contract between the document layer and any B-rep binding (occt-wasm
 // in packages/kernel, or a fake in tests). It is owned by this package. A binding is
 // structurally compatible with it and does not import this package. Revision: ADR-006 (2026-12-15).
@@ -21,18 +22,6 @@ import type { RawMeasure as MeasuredGeometry } from '../measure/measure';
 //   7. Shell is inward only. Outward shell is not offered and the document layer reports it as
 //      unsupported.
 
-export type V2 = readonly [number, number];
-export type V3 = readonly [number, number, number];
-
-/**
- * A plane in model coordinates (Z-up, right-handed, mm). The y direction is always
- * normal x xDir, so a frame is fully described by origin, xDir and normal.
- */
-export interface PlaneFrame {
-  readonly origin: V3;
-  readonly xDir: V3;
-  readonly normal: V3;
-}
 
 export interface Bounds {
   readonly min: V3;

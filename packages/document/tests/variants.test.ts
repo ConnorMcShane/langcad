@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addConfiguration, setActiveConfiguration, setConfigurationOverride } from '../src/edit/commands';
 import { applyConfiguration } from '../src/regen/configuration';
 import { sampleDocument } from '../src/testing/fixtures';
-import { EditError } from '../src/core/diagnostics';
+import { EditError } from '@cad/language';
 
 describe('design variants', () => {
   it('adds a named variant with no overrides, and refuses a blank or duplicate name', () => {

@@ -3,7 +3,7 @@
 // program text through here, one statement at a time (see reconcile.ts).
 
 import { bodyMap, intoBody, onFace, titleOf } from './compile';
-import { facesOfEdgeKey } from '../provenance/provenance';
+import { facesOfEdgeKey } from '../schema/edge-keys';
 import type { AxisRef, Configuration, Feature, Id, ModelDocument, Parameter, PlaneRef, PointSel, ProfileRef, SketchConstraint, SketchFeature, SketchImportSource, ImportSource, TopoRef, TopoSelect } from '../schema/types';
 import { SKETCH_ORIGIN_ID } from '../schema/types';
 import { fmt, keyOfRegion, materialRegions, regionsOf } from './sketch';

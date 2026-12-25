@@ -1,7 +1,6 @@
 // Builds a cable, a circle swept along its route, and the room for it in another part.
-import type { PlaneFrame, ProfileCurve, ProfileRegion, SweepSegmentSpec, V2, V3 } from '../../contracts/kernel';
-import { LENGTH } from '../../expr';
-import type { CableFeature, ChannelFeature } from '../../schema/types';
+import { type CableFeature, type ChannelFeature, LENGTH, type PlaneFrame, type V2, type V3 } from '@cad/language';
+import type { ProfileCurve, ProfileRegion, SweepSegmentSpec } from '../../contracts/kernel';
 import { cableRoute, EASY_BEND, type CableRoute } from '../cable-route';
 import { applyCreation, booleanStep, fail, positive, scalar, sweepRegions, type EvalContext, type Outcome, type Solid } from '../features';
 import { sweepableRegion } from './sweep';

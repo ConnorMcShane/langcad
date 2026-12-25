@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenRun } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
-import type { AxisRef, Feature, ModelDocument, PlaneRef, ReferencePlaneFeature, TopoRef } from '../src/schema/types';
+import type { AxisRef, Feature, ModelDocument, PlaneRef, ReferencePlaneFeature, TopoRef } from '@cad/language';
 import { RealKernel, volumeOf } from './support/real-kernel';
 import { rectangleFrom } from './support/mechanical-docs';
 

@@ -662,3 +662,15 @@ A screw holds a part when there is material round its thread, and an insert, a n
 **Why.** One part at a time gave steps that nobody can do: a screw put into the case before the board it holds, and the bottom of the case after both.
 
 **Limits.** Only screws and inserts make a group, not a snap fit or a press fit. A clamp over a cable is closed before the cable is in, when the clamp is in a group and the cable is not.
+
+## ADR-045: the language is a package of its own
+
+**Date:** 2026-12-25. **Status:** accepted. Asked for by the user, who wants to release the language by itself with this app as its first user.
+
+**Decision.** `packages/language` holds the parser, the compiler, the writer, the guide, the steps a program compiles into, sizes and expressions, the parts library, outlines and the dependency graph. It imports nothing: no kernel, no solver, no undo, no browser. `packages/document` keeps rebuilding, undo, editing and project files. It exports the language again, so the app needed no change. A test reads the imports of every package except the app and the benchmark, and fails when one crosses its border.
+
+**What had to be cut.** The compiler used four small things from the rebuilding side: plane frames, the names of edges, an empty model and the flat curves of a sketch. They are now in the language, and the kernel and solver contracts take them from there.
+
+**Why in one repository.** The language still changes several times a day, together with the engine that builds it. A repository of its own can follow when it is published, which needs the user's yes.
+
+**Limits.** Older decisions name files under `packages/document/src/lang`, `schema`, `data`, `expr`, `graph` and `sketch`: they are now under `packages/language/src`. Tests of the language that need the test solver or a store are still in `packages/document/tests`.

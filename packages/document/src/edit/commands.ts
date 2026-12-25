@@ -2,11 +2,8 @@
 // with a stable code. Nothing here touches the regenerator or the store. The store applies these
 // through transactions, so UI and AI edits share one path.
 
-import { EditError } from '../core/diagnostics';
-import { buildGraph, directDependents, findCycles, featureReferences } from '../graph/graph';
+import { buildGraph, directDependents, EditError, type Feature, featureReferences, findCycles, type Id, kindProblems, type ModelDocument, type Parameter, type PlaneRef, type ProfileRef } from '@cad/language';
 import { parameterCycle, parameterNameIssue } from '../params/parameters';
-import { kindProblems } from '../schema/kinds';
-import type { Feature, Id, ModelDocument, Parameter, PlaneRef, ProfileRef } from '../schema/types';
 
 function indexOf(doc: ModelDocument, id: Id): number {
   const i = doc.features.findIndex((f) => f.id === id);

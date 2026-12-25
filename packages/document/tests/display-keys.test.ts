@@ -5,9 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BodyRevisions, displayKeysOf } from '../src/display/keys';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import { blockWithHolePart, emptyDocument, setSampleParameter } from '../src/samples/block-part';
+import { emptyDocument, type ModelDocument } from '@cad/language';
+import { blockWithHolePart, setSampleParameter } from '../src/samples/block-part';
 import type { BodyState } from '../src/regen/types';
-import type { ModelDocument } from '../src/schema/types';
 import { RealKernel } from './support/real-kernel';
 
 const TESS = { linear: 0.05, angular: 0.3 };

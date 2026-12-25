@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FakeSolver } from '../src/testing/fake-solver';
-import type { SolverEntity } from '../src/contracts/solver';
+import type { FlatEntity } from '@cad/language';
 
-const rect: SolverEntity[] = [
+const rect: FlatEntity[] = [
   { id: 'a', kind: 'point', x: 0, y: 0 },
   { id: 'b', kind: 'point', x: 39, y: 1 },
   { id: 'c', kind: 'point', x: 41, y: 19 },

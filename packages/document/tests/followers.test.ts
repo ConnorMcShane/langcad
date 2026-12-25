@@ -1,7 +1,7 @@
 // A size changed in the app, on which places and counts depend that are worked out as the program is read (follow in lang/reconcile).
 import { describe, expect, it } from 'vitest';
 import { setParameterExpr } from '../src/edit/commands';
-import { compileProgram } from '../src/lang';
+import { compileProgram } from '@cad/language';
 import { DocumentStore } from '../src/store/document-store';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';

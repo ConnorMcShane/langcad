@@ -6,11 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { addFeature } from '../src/edit/commands';
 import { DocumentStore } from '../src/store/document-store';
 import { serializeProject, parseProject } from '../src/persistence/envelope';
-import { emptyDocument } from '../src/samples/block-part';
+import { emptyDocument, type ModelDocument, type SketchFeature } from '@cad/language';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import type { SketchSolver, SolveRequest, SolveResult } from '../src/contracts/solver';
-import type { ModelDocument, SketchFeature } from '../src/schema/types';
 import type { RegenResult } from '../src/regen';
 
 type Ent = SketchFeature['entities'][number];

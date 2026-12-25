@@ -22,7 +22,7 @@ Run suites that do not need each other at the same time. Do not run them beside 
 
 ## A change to the CAD language
 
-1. The catalogue, the compiler and the writer in `packages/document/src/lang`, with a round-trip test.
+1. The catalogue, the compiler and the writer in `packages/language/src/lang`, with a round-trip test.
 2. A good error message for each way to get it wrong: what is wrong, then what to write instead.
 3. `npm run -s cad -- --skill > docs/CAD_LANGUAGE.md`. The guide text for a model stays under 18,000 characters: cut words elsewhere to make room.
 4. Raise `LANGUAGE_VERSION` when the words change.

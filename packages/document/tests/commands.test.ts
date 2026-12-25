@@ -12,8 +12,7 @@ import {
   setSuppressed,
 } from '../src/edit/commands';
 import { sampleDocument } from '../src/testing/fixtures';
-import type { Feature } from '../src/schema/types';
-import { EditError } from '../src/core/diagnostics';
+import { EditError, type Feature } from '@cad/language';
 
 function codeOf(fn: () => unknown): string {
   try {

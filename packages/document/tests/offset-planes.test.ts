@@ -6,7 +6,7 @@ import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument, setParamExpr } from '../src/testing/fixtures';
 import { addOffsetPlane, deleteFeature, directDependents, offsetPlaneFeature, setOffsetPlane } from '../src';
-import type { Feature, ModelDocument, PlaneRef } from '../src/schema/types';
+import type { Feature, ModelDocument, PlaneRef } from '@cad/language';
 import { RealKernel, volumeOf } from './support/real-kernel';
 import { param, rectangleFrom } from './support/mechanical-docs';
 

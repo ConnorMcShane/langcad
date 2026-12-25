@@ -12,8 +12,7 @@ import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
 import { addFeature } from '../src/edit/commands';
 import { parseProject, serializeProject } from '../src/persistence/envelope';
-import { kindProblems } from '../src/schema/kinds';
-import type { AxisRef, Feature, ModelDocument, RotateFeature, SketchEntity } from '../src/schema/types';
+import { type AxisRef, type Feature, kindProblems, type ModelDocument, type RotateFeature, type SketchEntity } from '@cad/language';
 import { RealKernel } from './support/real-kernel';
 
 const STAMP = '2026-12-18T00:00:00.000Z';

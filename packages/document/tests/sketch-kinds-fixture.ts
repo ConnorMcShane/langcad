@@ -1,6 +1,6 @@
 // Shared test data for the P8-00 contract: one well-formed example of each new step kind, and a sketch that holds the
 // P8-00 sketch entities and a DXF import source. All of them are added to the sample part (sketches s1 and s4, bodies f2 and f5).
-import type { Feature, ModelDocument, SketchFeature, TopoRef } from '../src/schema/types';
+import type { Feature, ModelDocument, SketchFeature, TopoRef } from '@cad/language';
 import { sampleDocument } from '../src/testing/fixtures';
 import { SHA, faceRef } from './step-kinds-fixture';
 

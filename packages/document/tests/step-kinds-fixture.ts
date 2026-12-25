@@ -1,5 +1,5 @@
 // Shared test data for the P7-00 step kinds: one well-formed example of each kind, added to the sample part.
-import type { Feature, ModelDocument, ProfileRef, TopoRef } from '../src/schema/types';
+import type { Feature, ModelDocument, ProfileRef, TopoRef } from '@cad/language';
 import { sampleDocument } from '../src/testing/fixtures';
 
 export const SHA = 'ab'.repeat(32);

@@ -1,10 +1,7 @@
 // P7-00: strict validation of the new step kinds, in plain words. Each case takes the valid example and breaks one thing.
 import { describe, expect, it } from 'vitest';
 import { addFeature, editFeature } from '../src/edit/commands';
-import { EditError } from '../src/core/diagnostics';
-import { kindProblems, KIND_LABELS, NEW_KINDS } from '../src/schema/kinds';
-import { migrateDocument, SchemaError } from '../src/schema/migrate';
-import type { Feature } from '../src/schema/types';
+import { EditError, type Feature, KIND_LABELS, kindProblems, migrateDocument, NEW_KINDS, SchemaError } from '@cad/language';
 import { SHA, allKindsDocument, newKindFeatures, profile } from './step-kinds-fixture';
 
 const example = (id: string): Feature => {

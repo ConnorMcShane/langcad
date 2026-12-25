@@ -1,6 +1,6 @@
 // A drawn thread (P7-03): the solid is not changed, and the thread is shown as a helix line on the cylinder it is drawn on.
 // The line is computed here, as points, so the viewport only draws it. It is display geometry, not a cut.
-import type { V3 } from '../contracts/kernel';
+import type { V3 } from '@cad/language';
 
 export interface ThreadDrawing {
   readonly origin: V3;

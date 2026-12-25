@@ -2,7 +2,8 @@
 // they are with their values as the sketch evaluates them ("the 20 mm vertical distance"), and never shows an id. The
 // solver's own wording is technical and goes in the detail field, which these functions do not produce.
 
-import type { SolveDiagnostic, SolveResult, SolverConstraintKind, SolverEntity } from '../contracts/solver';
+import type { FlatEntity } from '@cad/language';
+import type { SolveDiagnostic, SolveResult, SolverConstraintKind } from '../contracts/solver';
 
 const round = (v: number): string => String(Number(v.toFixed(3)));
 const mm = (v: number): string => `${round(v)} mm`;
@@ -59,7 +60,7 @@ export function describeConstraint(k: SolverConstraintKind): string {
 }
 
 /** What an entity is, in plain words. */
-export function describeEntity(e: SolverEntity | undefined): string {
+export function describeEntity(e: FlatEntity | undefined): string {
   if (!e) return 'an entity';
   switch (e.kind) {
     case 'point':
@@ -135,7 +136,7 @@ export function technicalDetail(res: SolveResult): string {
 export function unsolvedSentence(
   res: SolveResult,
   describe: (id: string) => string,
-  entityOf: (id: string) => SolverEntity | undefined = () => undefined,
+  entityOf: (id: string) => FlatEntity | undefined = () => undefined,
 ): string {
   const invalid = res.diagnostics.find((d) => d.code === 'INVALID_INPUT');
   if (invalid) {

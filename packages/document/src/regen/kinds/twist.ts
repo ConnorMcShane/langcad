@@ -1,11 +1,9 @@
 // An extrude whose profile turns as it goes: a worm, or a gear with slanted teeth. The kernel sweeps the profile along a line through
 // the point it turns about. The faces get the names an extrude gives them, so a step after it does not know the difference.
 
-import type { KernelOp, PlaneFrame, ProfileCurve, ProfileRegion, V3 } from '../../contracts/kernel';
-import { LENGTH } from '../../expr';
-import type { ExtrudeFeature, ExtrudeTwist } from '../../schema/types';
+import { type ExtrudeFeature, type ExtrudeTwist, LENGTH, localToModel, type PlaneFrame, type V3, yDirOf } from '@cad/language';
+import type { KernelOp, ProfileCurve, ProfileRegion } from '../../contracts/kernel';
 import { booleanStep, fail, scalar, sweepRegions, type EvalContext, type Solid } from '../features';
-import { localToModel, yDirOf } from '../frames';
 
 /** More than this many turns is a wrong lead, and would take minutes to build. */
 const MOST_TURNS = 60;

@@ -8,7 +8,7 @@ What a new session needs to resume. The plan is `PLAN.md`, the decisions are `DE
 
 | Piece | Where |
 |---|---|
-| Parser, compiler, writer back to text, guide for models | `packages/document/src/lang` |
+| Parser, compiler, writer back to text, guide for models | `packages/language/src/lang` |
 | Text and undo in the store; file format 3 | `packages/document/src/store/document-store.ts`, `src/persistence/envelope.ts` |
 | Build, report, pictures, tools for a model, command line | `packages/engine` (examples in `examples/*.cad`) |
 | Program pane | `apps/web/src/program` |

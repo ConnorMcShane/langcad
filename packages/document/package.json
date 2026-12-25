@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Headless parametric document, expressions, regeneration, undo and persistence. Owns the GeometryKernel and SketchSolver contracts.",
+  "description": "The model around a program: rebuilding its steps, undo, editing and project files. Owns the GeometryKernel and SketchSolver contracts.",
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing/index.ts",
@@ -19,6 +19,7 @@
     "fake-indexeddb": "^6.2.9"
   },
   "dependencies": {
+    "@cad/language": "0.1.0",
     "idb": "^8.0.4",
     "immer": "^11.2.14"
   }

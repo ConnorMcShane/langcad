@@ -4,8 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenRun } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import { emptyDocument } from '../src/samples/block-part';
-import type { BooleanFeature, Feature, ImportFeature, ImportFormat, ImportUnits, ModelDocument } from '../src/schema/types';
+import { type BooleanFeature, emptyDocument, type Feature, type ImportFeature, type ImportFormat, type ImportUnits, type ModelDocument } from '@cad/language';
 import { sha256HexBytes } from '../src/core/sha256';
 import type { BlobSource } from '../src/contracts/kernel';
 import { RealKernel, volumeOf } from './support/real-kernel';

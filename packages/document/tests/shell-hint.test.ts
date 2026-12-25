@@ -6,8 +6,8 @@ import { Regenerator } from '../src/regen';
 import { SHELL_AFTER_FILLET_HINT } from '../src/regen/features';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { addFeature } from '../src/edit/commands';
-import { blockWithHolePart, emptyDocument } from '../src/samples/block-part';
-import type { ModelDocument, ShellFeature, TopoRef } from '../src/schema/types';
+import { emptyDocument, type ModelDocument, type ShellFeature, type TopoRef } from '@cad/language';
+import { blockWithHolePart } from '../src/samples/block-part';
 import { RealKernel } from './support/real-kernel';
 
 let kernel: RealKernel;

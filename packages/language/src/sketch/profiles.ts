@@ -25,7 +25,7 @@
 //
 // Splines are approximated by the polyline through their solved control points.
 
-import type { SolverEntity } from '../contracts/solver';
+import type { FlatEntity } from './flat';
 import {
   type CurveShape,
   dist,
@@ -124,7 +124,7 @@ export function detectProfiles(curves: readonly SolvedCurve[], ellipses: readonl
 }
 
 export function curvesFromSolved(
-  entities: readonly SolverEntity[],
+  entities: readonly FlatEntity[],
   points: Readonly<Record<string, { readonly x: number; readonly y: number }>>,
   radii: Readonly<Record<string, number>>,
 ): SolvedCurve[] {
@@ -695,7 +695,7 @@ export function ellipseOutline(e: SolvedEllipse, n = ELLIPSE_SAMPLES): Pt[] {
 
 /** The solved ellipses of a sketch, from its solver entities and solved shapes (construction ellipses are excluded). */
 export function ellipsesFromSolved(
-  entities: readonly SolverEntity[],
+  entities: readonly FlatEntity[],
   points: Readonly<Record<string, { readonly x: number; readonly y: number }>>,
   shapes: Readonly<Record<string, { readonly majorRadius: number; readonly minorRadius: number; readonly rotation: number }>> | undefined,
 ): SolvedEllipse[] {

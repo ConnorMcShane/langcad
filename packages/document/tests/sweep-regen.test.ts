@@ -5,8 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeSolver } from '../src/testing/fake-solver';
-import type { Feature, ModelDocument, ProfileRef, SketchEntity, SketchFeature, SweepFeature, LoftFeature, HelixFeature } from '../src/schema/types';
-import { DOCUMENT_FORMAT, SCHEMA_VERSION } from '../src/schema/types';
+import { DOCUMENT_FORMAT, type Feature, type HelixFeature, type LoftFeature, type ModelDocument, type ProfileRef, SCHEMA_VERSION, type SketchEntity, type SketchFeature, type SweepFeature } from '@cad/language';
 import { RealKernel, volumeOf } from './support/real-kernel';
 
 let kernel: RealKernel;

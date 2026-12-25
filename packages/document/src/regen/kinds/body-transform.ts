@@ -3,7 +3,7 @@
 // was. Without it the target body itself moves. The kernel keeps the history of every face and edge, so a step after the move
 // can still name them (ADR-012). A mesh that does not close is refused, as a mirror is: moving it is not a solid operation.
 
-import type { Id } from '../../schema/types';
+import type { Id } from '@cad/language';
 import { isKernelFailure, type KernelResult } from '../../contracts/kernel';
 import { trackShape } from '../../provenance/provenance';
 import { bodyMissing } from '../body-missing';

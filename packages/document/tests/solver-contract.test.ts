@@ -8,8 +8,8 @@ import { changedConstraintIds, notSolvedMessage } from '../src/regen/features';
 import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { setParamExpr } from '../src/testing/fixtures';
-import { blockWithHolePart, emptyDocument, setSampleParameter } from '../src/samples/block-part';
-import type { ModelDocument } from '../src/schema/types';
+import { emptyDocument, type ModelDocument } from '@cad/language';
+import { blockWithHolePart, setSampleParameter } from '../src/samples/block-part';
 
 /** Records the options of every call, and answers with a scripted behaviour. */
 class ScriptedSolver implements SketchSolver {

@@ -2,8 +2,7 @@
 // flipped) into a sheet body with this feature's id. The sheet has faces and area, and no volume. A closed chain makes a tube of
 // faces with no caps, which is still a sheet.
 import { isKernelFailure, type KernelOp } from '../../contracts/kernel';
-import { LENGTH } from '../../expr';
-import type { SurfaceFeature } from '../../schema/types';
+import { LENGTH, type SurfaceFeature } from '@cad/language';
 import { applyCreation, positive, solidOf, type EvalContext, type Outcome } from '../features';
 import { kernelWords } from './creation-errors';
 import { chainSketchOf, depthVector, sheetChainOf } from './sheet-chain';

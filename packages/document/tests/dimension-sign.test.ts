@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { toSolverKind } from '../src/regen/features';
-import type { SketchConstraintKind } from '../src/schema/types';
+import type { SketchConstraintKind } from '@cad/language';
 
 const env = new Map();
 const A = { entity: 'p1', point: 'self' } as const;

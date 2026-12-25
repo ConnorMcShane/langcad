@@ -4,13 +4,11 @@
 // geometry always gives the same request.
 
 import { describe, expect, it } from 'vitest';
-import type { SolverEntity } from '../src/contracts/solver';
+import { emptyDocument, type ModelDocument, type FlatEntity } from '@cad/language';
 import type { SketchSolver, SolveRequest, SolveResult } from '../src/contracts/solver';
 import { Regenerator } from '../src/regen';
 import { tangentIsInternal } from '../src/regen/features';
-import { emptyDocument } from '../src/samples/block-part';
 import { FakeKernel } from '../src/testing/fake-kernel';
-import type { ModelDocument } from '../src/schema/types';
 
 /** Records every request, and answers each with its own stored points, so the sketch solves unchanged. */
 class RecordingSolver implements SketchSolver {
@@ -55,22 +53,22 @@ function tangentSketch(): ModelDocument {
 }
 
 
-const P = (id: string, x: number, y: number): SolverEntity => ({ id, kind: 'point', x, y });
+const P = (id: string, x: number, y: number): FlatEntity => ({ id, kind: 'point', x, y });
 
 describe('tangentIsInternal: derived from the stored geometry', () => {
   it('a circle drawn inside another (centre distance 3, radii 5 and 2) is internal', () => {
-    const e: SolverEntity[] = [P('p0', 0, 0), P('p1', 3, 0), { id: 'big', kind: 'circle', center: 'p0', radius: 5 }, { id: 'sm', kind: 'circle', center: 'p1', radius: 2 }];
+    const e: FlatEntity[] = [P('p0', 0, 0), P('p1', 3, 0), { id: 'big', kind: 'circle', center: 'p0', radius: 5 }, { id: 'sm', kind: 'circle', center: 'p1', radius: 2 }];
     expect(tangentIsInternal(e, 'big', 'sm')).toBe(true);
     expect(tangentIsInternal(e, 'sm', 'big')).toBe(true);
   });
 
   it('two circles side by side (centre distance 7, radii 5 and 2) are external', () => {
-    const e: SolverEntity[] = [P('p0', 0, 0), P('p1', 7, 0), { id: 'big', kind: 'circle', center: 'p0', radius: 5 }, { id: 'sm', kind: 'circle', center: 'p1', radius: 2 }];
+    const e: FlatEntity[] = [P('p0', 0, 0), P('p1', 7, 0), { id: 'big', kind: 'circle', center: 'p0', radius: 5 }, { id: 'sm', kind: 'circle', center: 'p1', radius: 2 }];
     expect(tangentIsInternal(e, 'big', 'sm')).toBe(false);
   });
 
   it('a circle and an arc: the arc radius is its start point distance from its centre (inside: true)', () => {
-    const e: SolverEntity[] = [
+    const e: FlatEntity[] = [
       P('p0', 0, 0),
       P('p1', 3, 0),
       P('pa', 5, 0),
@@ -82,7 +80,7 @@ describe('tangentIsInternal: derived from the stored geometry', () => {
   });
 
   it('an arc inside an arc is internal, and an arc outside an arc is external', () => {
-    const inside: SolverEntity[] = [
+    const inside: FlatEntity[] = [
       P('p0', 0, 0),
       P('pa', 5, 0),
       P('pb', 0, 5),
@@ -93,12 +91,12 @@ describe('tangentIsInternal: derived from the stored geometry', () => {
       { id: 'B', kind: 'arc', center: 'p1', start: 'qs', end: 'qe' },
     ];
     expect(tangentIsInternal(inside, 'A', 'B')).toBe(true);
-    const outside: SolverEntity[] = inside.map((e) => (e.id === 'p1' ? P('p1', 7, 0) : e.id === 'qs' ? P('qs', 9, 0) : e.id === 'qe' ? P('qe', 7, 2) : e));
+    const outside: FlatEntity[] = inside.map((e) => (e.id === 'p1' ? P('p1', 7, 0) : e.id === 'qs' ? P('qs', 9, 0) : e.id === 'qe' ? P('qe', 7, 2) : e));
     expect(tangentIsInternal(outside, 'A', 'B')).toBe(false);
   });
 
   it('curves that are not radial (a line) have no derived flag: the solver keeps its default', () => {
-    const e: SolverEntity[] = [P('p0', 0, 0), P('p1', 3, 0), { id: 'l', kind: 'line', start: 'p0', end: 'p1' }, { id: 'sm', kind: 'circle', center: 'p1', radius: 2 }];
+    const e: FlatEntity[] = [P('p0', 0, 0), P('p1', 3, 0), { id: 'l', kind: 'line', start: 'p0', end: 'p1' }, { id: 'sm', kind: 'circle', center: 'p1', radius: 2 }];
     expect(tangentIsInternal(e, 'l', 'sm')).toBeUndefined();
   });
 

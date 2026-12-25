@@ -2,43 +2,15 @@
 // solver for work through that context, and returns a state plus an optional output. Nothing here
 // stores anything: caching, ordering and commits belong to the regenerator.
 
-import type { Span } from '../core/diagnostics';
+import { ANGLE, bodyFacts, type BodyOperation, type BooleanFeature, buildGraph, type ChamferFeature, curvesFromSolved, type DetectedLoop, type DetectedRegion, detectProfiles, type Dimension, ellipsesFromSolved, type Env, evaluateQuantity, ExpressionError, type ExtraSketchEntity, type ExtrudeFeature, type Feature, type FilletFeature, findCycles, type Id, LENGTH, type LoopPiece, type ModelDocument, offsetFrame, ORIGIN_FRAMES, type PlaneFrame, type PlaneRef, type PointSel, type ProfileAnalysis, type ProfileIssue, type ProfileRef, readsNames, type ReferencePlaneFeature, type ReferencePlaneSpec, regionKey, type RevolveFeature, type ScalarInput, type ShellFeature, type SketchConstraint, type SketchConstraintKind, type SketchFeature, type FlatEntity, sortedUnique, type Span, textCurves, type TopoRef, type V3, yDirOf } from '@cad/language';
 import { plainReason } from './kernel-words';
-import { ExpressionError, type Env, ANGLE, LENGTH, type Dimension, evaluateQuantity, readsNames } from '../expr';
-import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type KernelResult, type PlaneFrame, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr, type V3 } from '../contracts/kernel';
+import { isKernelFailure, type Bounds, type BooleanKind, type KernelOp, type KernelResult, type ProfileCurve, type ProfileRegion, type ShapeToken, type SubshapeAddr } from '../contracts/kernel';
 import { describeConstraint, conflictSentence, technicalDetail, TIME_LIMIT_SENTENCE, TOO_SLOW_SENTENCE, SOLVER_STOPPED_SENTENCE, unsolvedSentence } from './sketch-messages';
-import { isSketchSolverFailure, isSketchUnsupported, type SolveOptions, type SolveRequest, type SolveResult, type SolverConstraintKind, type SolverEntity, type SolverConstraint } from '../contracts/solver';
+import { isSketchSolverFailure, isSketchUnsupported, type SolveOptions, type SolveRequest, type SolveResult, type SolverConstraintKind, type SolverConstraint } from '../contracts/solver';
 import { canonicalJson } from '../core/canonical';
-import { buildGraph, findCycles } from '../graph/graph';
 import { evaluateParameters } from './parameter-values';
 import { copiedEdgesOf, pinCopiedEdges, type CopiedEdge } from './copied-edges';
-import { curvesFromSolved, detectProfiles, ellipsesFromSolved, regionKey, sortedUnique, type DetectedRegion, type DetectedLoop, type LoopPiece, type ProfileAnalysis, type ProfileIssue } from '../sketch/profiles';
-import { textCurves } from '../sketch/text-outline';
 import { resolveRef, trackShape, type ResolveOptions, type TrackedShape } from '../provenance/provenance';
-import type {
-  BodyOperation,
-  ChamferFeature,
-  Feature,
-  FilletFeature,
-  ExtrudeFeature,
-  ExtraSketchEntity,
-  Id,
-  ModelDocument,
-  PlaneRef,
-  ProfileRef,
-  RevolveFeature,
-  PointSel,
-  ScalarInput,
-  SketchConstraint,
-  SketchConstraintKind,
-  SketchFeature,
-  ShellFeature,
-  TopoRef,
-  BooleanFeature,
-  ReferencePlaneFeature,
-  ReferencePlaneSpec,
-} from '../schema/types';
-import { ORIGIN_FRAMES, offsetFrame, yDirOf } from './frames';
 import { twistedRegions } from './kinds/twist';
 import { evalHole } from './holes';
 import { contactOf, touches } from './touches';
@@ -65,7 +37,6 @@ import { evalStandardPart } from './kinds/standard-part';
 import { evalSurface } from './kinds/surface';
 import { toPlaneRange } from './kinds/extrude-to-plane';
 import { bodyMissing } from './body-missing';
-import { bodyFacts } from '../schema/kinds';
 import { FACE_MESSAGES, resolveFaceForSketch, type FacePlaneRef } from './face-plane';
 import type { BodyState, RefIssue, FeatureState, SketchOutput } from './types';
 import type { BlobSource } from '../contracts/kernel';
@@ -203,7 +174,7 @@ function faceSketchFrame(plane: FacePlaneRef, ctx: EvalContext): PlaneFrame {
 
 /** Maps a schema constraint to the solver shape, evaluating its dimension in canonical units. */
 /** The centre and radius of a circle or arc from its stored geometry, or undefined for anything else. */
-function radialOf(entities: readonly SolverEntity[], id: string): { cx: number; cy: number; r: number } | undefined {
+function radialOf(entities: readonly FlatEntity[], id: string): { cx: number; cy: number; r: number } | undefined {
   const e = entities.find((x) => x.id === id);
   if (!e || (e.kind !== 'circle' && e.kind !== 'arc')) return undefined;
   const c = entities.find((x) => x.id === e.center);
@@ -219,7 +190,7 @@ function radialOf(entities: readonly SolverEntity[], id: string): { cx: number; 
  * radius. An internal tangent has centre distance |r1 - r2|, and an external one r1 + r2, so the larger radius is the
  * test. Undefined when either curve is not a circle or arc with a centre that is in the sketch.
  */
-export function tangentIsInternal(entities: readonly SolverEntity[], a: string, b: string): boolean | undefined {
+export function tangentIsInternal(entities: readonly FlatEntity[], a: string, b: string): boolean | undefined {
   const A = radialOf(entities, a);
   const B = radialOf(entities, b);
   if (!A || !B) return undefined;
@@ -227,7 +198,7 @@ export function tangentIsInternal(entities: readonly SolverEntity[], a: string, 
 }
 
 /** A tangent constraint with its internal flag derived from the stored geometry; other constraints unchanged. */
-function withDerivedInternal(k: SolverConstraintKind, entities: readonly SolverEntity[]): SolverConstraintKind {
+function withDerivedInternal(k: SolverConstraintKind, entities: readonly FlatEntity[]): SolverConstraintKind {
   if (k.kind !== 'tangent') return k;
   const internal = tangentIsInternal(entities, k.a, k.b);
   return internal === undefined ? k : { ...k, internal };
@@ -293,7 +264,7 @@ export function changedConstraintIds(previous: SolveRequest, current: SolveReque
 export function notSolvedMessage(
   res: SolveResult,
   describe: (id: string) => string = () => 'a constraint',
-  entityOf: (id: string) => SolverEntity | undefined = () => undefined,
+  entityOf: (id: string) => FlatEntity | undefined = () => undefined,
 ): string {
   return unsolvedSentence(res, describe, entityOf);
 }
@@ -472,12 +443,12 @@ function cornerRule(f: SketchFeature, changedSet: ReadonlySet<Id>, fixedPoints: 
  * part is kept rigid instead and may slide as one, with its translation along y pinned to the point. With no changed size
  * there is no plan, and the solve is the plain one.
  */
-function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: SolverConstraint[], changed: readonly Id[]): HoldPlan | null {
+function holdPlan(f: SketchFeature, entities: FlatEntity[], constraints: SolverConstraint[], changed: readonly Id[]): HoldPlan | null {
   // An offset's solver relations are named `id#n`: a change to any of them is a change to the offset `id`.
   const changedSet = new Set(changed.map((id) => id.split('#')[0]!));
   const fixedPoints = new Set<Id>();
   for (const c of f.constraints) if (c.enabled && c.constraint.kind === 'fixed') fixedPoints.add(c.constraint.point.entity);
-  const at = new Map(entities.filter((e): e is Extract<SolverEntity, { kind: 'point' }> => e.kind === 'point').map((e) => [e.id, e] as const));
+  const at = new Map(entities.filter((e): e is Extract<FlatEntity, { kind: 'point' }> => e.kind === 'point').map((e) => [e.id, e] as const));
   const held = new Set<Id>();
   const heldEntities = new Set<Id>();
   const heldRadii = new Map<Id, number>();
@@ -579,7 +550,7 @@ function holdPlan(f: SketchFeature, entities: SolverEntity[], constraints: Solve
 
 /** The sketch's entities at the positions a solve found: the start of a plain solve that is already a solution. */
 function seededAt(request: SolveRequest, at: SolveResult): SolveRequest {
-  const entities = request.entities.map((e): SolverEntity => {
+  const entities = request.entities.map((e): FlatEntity => {
     if (e.kind === 'point') {
       const p = at.points[e.id];
       return p ? { ...e, x: p.x, y: p.y } : e;
@@ -616,7 +587,7 @@ async function solveWithPlan(
 }
 
 /** The points an entity refers to, as the solver sees them. */
-function pointRefsOf(e: SolverEntity): string[] {
+function pointRefsOf(e: FlatEntity): string[] {
   switch (e.kind) {
     case 'line':
       return [e.start, e.end];
@@ -647,10 +618,10 @@ function pointRefsOf(e: SolverEntity): string[] {
 export function offsetParts(
   id: Id,
   k: Extract<SketchConstraintKind, { kind: 'offset' }>,
-  entities: readonly SolverEntity[],
+  entities: readonly FlatEntity[],
   constraints: readonly SketchConstraint[],
   env: Env,
-): { entities: SolverEntity[]; constraints: SolverConstraint[] } {
+): { entities: FlatEntity[]; constraints: SolverConstraint[] } {
   const value = sizeOf(k.value, LENGTH, env, 'offset distance');
   const byId = new Map(entities.map((e) => [e.id, e] as const));
   const refs = new Map<string, number>();
@@ -668,7 +639,7 @@ export function offsetParts(
     return e && e.kind === 'point' ? { x: e.x, y: e.y } : undefined;
   };
   const out: SolverConstraint[] = [];
-  const helpers: SolverEntity[] = [];
+  const helpers: FlatEntity[] = [];
   const push = (constraint: SolverConstraintKind): void => {
     out.push({ id: `${id}#${out.length}`, constraint });
   };
@@ -691,7 +662,7 @@ export function offsetParts(
       push({ kind: 'concentric', a: o.id, b: c.id });
       const centre = at(o.center);
       if (!centre) continue;
-      const radiusOf = (e: SolverEntity): number | undefined => {
+      const radiusOf = (e: FlatEntity): number | undefined => {
         if (e.kind === 'circle') return e.radius;
         if (e.kind !== 'arc') return undefined;
         const s = at(e.start);
@@ -752,7 +723,7 @@ export function solveRequestOf(
 ): { request: SolveRequest; helperIds: Set<Id> } {
   // P8-07: a copied edge's end points are pinned to their projection, and the copied line joins the request (copied-edges.ts).
   const pin = pinCopiedEdges(name, placeFixedPoints(name, sketchEntities, sketchConstraints, values), extra, copied);
-  const entities: SolverEntity[] = [...pin.points, ...ellipsesOf(extra), ...pin.lines];
+  const entities: FlatEntity[] = [...pin.points, ...ellipsesOf(extra), ...pin.lines];
   const helperIds = new Set<Id>();
   const constraints: SolverConstraint[] = [...pin.constraints];
   for (const c of sketchConstraints) {
@@ -781,8 +752,8 @@ export function solveRequestOf(
  * The solver's form of a sketch's ellipses (P8-07). Other extra kinds are refused by evalSketch before any solve, so they
  * never reach this.
  */
-function ellipsesOf(extra: readonly ExtraSketchEntity[]): SolverEntity[] {
-  const out: SolverEntity[] = [];
+function ellipsesOf(extra: readonly ExtraSketchEntity[]): FlatEntity[] {
+  const out: FlatEntity[] = [];
   for (const e of extra) {
     if (e.kind !== 'ellipse') continue;
     out.push({ id: e.id, kind: 'ellipse', center: e.center, majorRadius: e.majorRadius, minorRadius: e.minorRadius, rotation: e.rotation, ...(e.construction ? { construction: true } : {}) });
@@ -828,13 +799,13 @@ export async function evalSketch(f: SketchFeature, ctx: EvalContext): Promise<Ou
   // P8-07: each copied edge is read from its body now, before the solve (a missing or curved edge fails the sketch here).
   const copied = copiedEdgesOf(f.name, frame, extra, ctx);
   const { request, helperIds } = solveRequestOf(f.name, f.entities, f.constraints, ctx.values, extra, copied);
-  const entities: SolverEntity[] = [...request.entities];
+  const entities: FlatEntity[] = [...request.entities];
   const constraints: SolverConstraint[] = [...request.constraints];
   // Plain names for the messages: what each constraint and entity is, from the request the solver sees.
   const described = new Map(constraints.map((c) => [c.id, describeConstraint(c.constraint)]));
   const describe = (id: string): string => described.get(id) ?? 'a constraint';
   const entityById = new Map(entities.map((e) => [e.id, e]));
-  const entityOf = (id: string): SolverEntity | undefined => entityById.get(id);
+  const entityOf = (id: string): FlatEntity | undefined => entityById.get(id);
   const previous = ctx.previousSolve(f.id);
   const changed = previous ? changedConstraintIds(previous, request) : ctx.sizesAreNew ? sizeConstraintIds(f) : [];
   let res: SolveResult;

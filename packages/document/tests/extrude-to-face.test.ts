@@ -7,7 +7,7 @@ import { Regenerator, type RegenRun } from '../src/regen';
 import { addFeature } from '../src/edit/commands';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
-import type { ExtrudeExtent, Feature, ModelDocument, PlaneRef, TopoRef } from '../src/schema/types';
+import type { ExtrudeExtent, Feature, ModelDocument, PlaneRef, TopoRef } from '@cad/language';
 import { RealKernel, volumeOf } from './support/real-kernel';
 import { circleSketch, rectangleFrom } from './support/mechanical-docs';
 

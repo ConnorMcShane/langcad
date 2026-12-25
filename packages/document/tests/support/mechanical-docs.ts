@@ -1,7 +1,7 @@
 // Test-only document builders for holes, patterns and mirrors. They build on the sample block (f2: 40 x 20 x 10 mm,
 // bottom on the XY plane, top at z = 10). Top features sit on a reference plane at z = 10 (feature `rp`).
 
-import type { Feature, ModelDocument, Parameter, PlaneRef, SketchConstraint, SketchEntity } from '../../src/schema/types';
+import type { Feature, ModelDocument, Parameter, PlaneRef, SketchConstraint, SketchEntity } from '@cad/language';
 import { sampleDocument } from '../../src/testing/fixtures';
 
 const global = { kind: 'global' } as const;

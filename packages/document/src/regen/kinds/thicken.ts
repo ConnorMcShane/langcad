@@ -2,8 +2,7 @@
 // a wall of the thickness. A sheet body (no solid: `solids` is 0) is thickened whole into a solid, on its normal's side when
 // outward. Writes the target body. A kernel refusal is a plain sentence naming the feature.
 import { isKernelFailure, type KernelResult, type SubshapeAddr } from '../../contracts/kernel';
-import { LENGTH } from '../../expr';
-import type { ThickenFeature } from '../../schema/types';
+import { LENGTH, type ThickenFeature } from '@cad/language';
 import { bodyMissing } from '../body-missing';
 import { positive, refuseUnsewn, resolveAll, solidOf, type EvalContext, type Outcome } from '../features';
 import { kernelWords } from './creation-errors';

@@ -3,7 +3,7 @@ import { Regenerator, type RegenResult } from '../src/regen';
 import { FakeKernel, type FakeKernelOptions } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { replaceFeature, sampleDocument, setParamExpr } from '../src/testing/fixtures';
-import type { ModelDocument } from '../src/schema/types';
+import type { ModelDocument } from '@cad/language';
 
 function fresh(opts: { cacheLimit?: number; kernel?: FakeKernelOptions } = {}) {
   const kernel = new FakeKernel(opts.kernel);

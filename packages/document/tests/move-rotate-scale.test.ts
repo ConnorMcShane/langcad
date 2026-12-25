@@ -9,7 +9,7 @@ import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { edgeRef, sampleDocument } from '../src/testing/fixtures';
 import { parseProject, serializeProject } from '../src/persistence/envelope';
-import type { AxisRef, Feature, ModelDocument, MoveFeature, RotateFeature, ScaleFeature } from '../src/schema/types';
+import type { AxisRef, Feature, ModelDocument, MoveFeature, RotateFeature, ScaleFeature } from '@cad/language';
 import { RealKernel } from './support/real-kernel';
 
 const STAMP = '2026-12-18T00:00:00.000Z';

@@ -1,5 +1,5 @@
 // A step that needs a body the tree no longer has. When a delete part step removed it, the refusal says which step and what to do.
-import type { Id } from '../schema/types';
+import type { Id } from '@cad/language';
 import { fail, type EvalContext, type FeatureFailure } from './features';
 
 /** The name of a feature, or of the body it made (a body is named by the feature that made it). */

@@ -1,11 +1,8 @@
 // Builds a screw, nut, washer, ball bearing, motor or threaded insert at its places. Threads are not drawn: a shaft and the hole of a nut have the full
 // diameter of the thread, which is what other parts have to leave room for.
-import type { ProfileCurve, V2, V3 } from '../../contracts/kernel';
-import { BALL_BEARINGS, METRIC_SETS, MOTORS, standardSizes, THREADED_INSERTS } from '../../data/standard-parts';
-import { PART_LIBRARY, type Cut, type Lump } from '../../data/part-library';
+import { ANGLE, BALL_BEARINGS, type Cut, LENGTH, type Lump, METRIC_SETS, MOTORS, PART_LIBRARY, type StandardPartFeature, standardSizes, THREADED_INSERTS, type V2, type V3 } from '@cad/language';
+import type { ProfileCurve } from '../../contracts/kernel';
 import { sha256HexBytes } from '../../core/sha256';
-import { ANGLE, LENGTH } from '../../expr';
-import type { StandardPartFeature } from '../../schema/types';
 import { seatsOn } from '../seats';
 import { applyCreation, booleanStep, fail, positive, scalar, solidOf, type EvalContext, type Outcome, type Solid } from '../features';
 

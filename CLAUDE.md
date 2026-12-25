@@ -26,7 +26,7 @@ One session, one chat, no sub-agents. The user drives with a loop:
 
 - CAD geometry logic stays out of React components. Provider-specific AI logic stays out of the CAD domain.
 - Expensive geometry runs in Web Workers, never on the main thread.
-- AI and UI change the same program text. A new feature kind needs its entry in `packages/document/src/lang` (catalogue, compiler, writer) and a round-trip test, or it is saved as `raw(...)`. After a change to the language, run `npm run cad -- --skill > docs/CAD_LANGUAGE.md`.
+- AI and UI change the same program text. A new feature kind needs its entry in `packages/language/src/lang` (catalogue, compiler, writer) and a round-trip test, or it is saved as `raw(...)`. After a change to the language, run `npm run cad -- --skill > docs/CAD_LANGUAGE.md`.
 - Never persist triangle indices or transient kernel IDs as topology references.
 - The product name comes from one central config value.
 - Write tests for what you build, run them, and fix failures. Never weaken, skip or delete a test to get a pass.

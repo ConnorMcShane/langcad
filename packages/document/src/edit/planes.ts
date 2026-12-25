@@ -1,8 +1,7 @@
 // Reference planes that are offset from another plane. The schema and the evaluation (regen/features.ts) already exist;
 // these are the document edits the app makes, so the UI and any AI call one API.
 
-import { EditError } from '../core/diagnostics';
-import type { AxisRef, Feature, Id, ModelDocument, PlaneRef, ReferencePlaneFeature, ReferencePlaneSpec } from '../schema/types';
+import { type AxisRef, EditError, type Feature, type Id, type ModelDocument, type PlaneRef, type ReferencePlaneFeature, type ReferencePlaneSpec } from '@cad/language';
 import { addFeature, editFeature } from './commands';
 
 /** A new offset plane: `distance` is an expression (a number with a unit, a parameter name or a formula). */

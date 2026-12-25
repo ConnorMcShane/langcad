@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildGraph, dirtyClosure, featureNode, findCycles, paramNode, topologicalOrder } from '../src/graph/graph';
+import { buildGraph, dirtyClosure, featureNode, findCycles, type ModelDocument, paramNode, topologicalOrder } from '@cad/language';
 import { replaceFeature, sampleDocument, setParamExpr } from '../src/testing/fixtures';
-import type { ModelDocument } from '../src/schema/types';
 
 describe('graph', () => {
   it('parameter and feature edges follow the expressions and references', () => {

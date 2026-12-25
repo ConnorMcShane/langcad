@@ -5,7 +5,7 @@ import { FakeKernel } from '../src/testing/fake-kernel';
 import { FakeSolver } from '../src/testing/fake-solver';
 import { sampleDocument } from '../src/testing/fixtures';
 import { renameFeature, setSuppressed, deleteFeature, setParameterExpr } from '../src/edit/commands';
-import { EditError } from '../src/core/diagnostics';
+import { EditError } from '@cad/language';
 
 function newStore(document = sampleDocument()) {
   const kernel = new FakeKernel();
