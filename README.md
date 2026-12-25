@@ -12,10 +12,10 @@
 Draw a sketch, extrude it, add holes and fillets, and change any size later. Or describe the part, and let an AI write it. Both ways give the same thing: a short, readable list of steps that you own.
 
 <p align="center">
-  <a href="docs/video/langcad-tour.mp4"><img src="docs/video/langcad-tour.jpg" alt="Watch the tour of LangCAD Studio, 3 minutes and 20 seconds" width="720"></a>
+  <a href="https://youtu.be/oVWjCdTCypM"><img src="docs/images/tour.jpg" alt="Watch the tour of LangCAD Studio, 3 minutes and 20 seconds" width="720"></a>
 </p>
 
-<p align="center"><a href="docs/video/langcad-tour.mp4">Watch the tour</a> (3 min 20 s, with sound and captions): one request to an AI becomes a desk lamp, which is then changed by hand.</p>
+<p align="center"><a href="https://youtu.be/oVWjCdTCypM">Watch the tour on YouTube</a> (3 min 20 s, with sound and captions): one request to an AI becomes a desk lamp, which is then changed by hand.</p>
 
 > **Status:** in active development. The app works, and the [plan](docs/PLAN.md) shows what is live and what comes next.
 

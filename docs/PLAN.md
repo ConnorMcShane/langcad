@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 23:01
+Updated: 2026-12-25 23:15
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 23:15 | The video tour is on YouTube, and the README links to it there. The copy in the project is gone |
 | 2026-12-25 23:01 | A STEP file with several parts comes in right: each part once (it was twice, one on top of the other), and parts of an assembly inside another assembly stand where they belong |
 | 2026-12-25 22:49 | LangCAD has a logo: in the app, in the browser tab, on the benchmark and plan pages, and on GitHub. The README starts with it, has a video tour, and tells you sooner how to begin |
 | 2026-12-25 22:15 | The command line builds programs that import a STEP, STL or 3MF file: it finds the file beside the program, and `--import part.step` writes the line for it |
