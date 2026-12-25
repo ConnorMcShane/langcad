@@ -1,0 +1,243 @@
+{
+ "schema": 1,
+ "id": "2026-12-25-06-12-18-claude-haiku-5-5",
+ "startedAt": "2026-12-25T06:12:18.906Z",
+ "finishedAt": "2026-12-25T06:13:49.986Z",
+ "note": "With the warning for a blocked hinge pin",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.17",
+  "guide": "1f239d64e8c4",
+  "app": "0.1.0",
+  "commit": "86075a0",
+  "dirty": false
+ },
+ "whole": false,
+ "summary": {
+  "score": 1,
+  "byCategory": {
+   "everyday": {
+    "score": 1,
+    "taken": 1,
+    "total": 1,
+    "passed": 1,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 1,
+   "taken": 1,
+   "total": 1,
+   "passed": 1,
+   "completed": 1
+  },
+  "ms": 89844,
+  "usage": {
+   "input": 165437,
+   "cached": 122361,
+   "output": 18302
+  },
+  "failures": {},
+  "errors": {}
+ },
+ "tasks": [
+  {
+   "taskId": "everyday-1-screw-box",
+   "title": "A box for screws with a lid on a hinge",
+   "category": "everyday",
+   "level": 2,
+   "heldOut": false,
+   "taskHash": "82e6e4d289ea",
+   "prompt": "make me a small box for screws, about 80 by 50 by 30 mm, with a lid on a hinge that opens. I want to 3D print it and use a 3 mm pin for the hinge",
+   "drawing": null,
+   "start": null,
+   "status": "passed",
+   "score": 1,
+   "completed": true,
+   "checks": [
+    {
+     "id": "parts",
+     "group": "valid",
+     "label": "At least 2 parts to make, each one closed solid",
+     "weight": 2,
+     "expected": "2 or more, 1 solid each",
+     "pass": true,
+     "actual": "2 parts"
+    },
+    {
+     "id": "size",
+     "group": "size",
+     "label": "About as large as asked",
+     "weight": 2,
+     "expected": "about 80 x 50 x 30 mm",
+     "pass": true,
+     "actual": "80 x 52.5 x 33.8 mm"
+    },
+    {
+     "id": "hollow",
+     "group": "shape",
+     "label": "There is room inside",
+     "weight": 2,
+     "expected": "half of the box or more is free",
+     "pass": true,
+     "actual": "84.4% of its space is free"
+    },
+    {
+     "id": "opens",
+     "group": "structure",
+     "label": "Closed it covers the box, and open one can reach in",
+     "weight": 4,
+     "expected": "the lid turns out of the way",
+     "pass": true,
+     "actual": "lid moves away"
+    },
+    {
+     "id": "pin",
+     "group": "shape",
+     "label": "A 3 mm pin fits through the hinge",
+     "weight": 3,
+     "expected": "bores of 3 to 4 mm on the axis, in the box and in the lid",
+     "pass": true,
+     "actual": "yes, at lid_turn"
+    },
+    {
+     "id": "clear",
+     "group": "shape",
+     "label": "No part runs into another, as drawn and on its way",
+     "weight": 4,
+     "expected": "no collision",
+     "pass": true,
+     "actual": "free"
+    },
+    {
+     "id": "order",
+     "group": "shape",
+     "label": "It can be put together, one part after the other",
+     "weight": 3,
+     "expected": "a straight way in for each part",
+     "pass": true,
+     "actual": "box, then lid"
+    }
+   ],
+   "overlap": 0.7125866791572902,
+   "program": "model(\"Screw box with hinged lid\")\n\nparam length = 80 mm\nparam width = 50 mm\nparam height = 30 mm\nparam wall = 2 mm\nparam lid_t = 3 mm\nparam gap = 0.3 mm\nparam pin = 3 mm\nparam bore = pin + 0.3 mm\nparam knuckle_r = 3.5 mm\nparam middle_half = 13 mm\nparam hinge_gap = 2 mm\nparam side_clear = 1.5 mm\nparam lid_front_y = width / 2 - 5 mm\nparam hinge_y = width / 2 - 1 mm\nparam hinge_z = height + gap\nparam outer_len = length / 2 - side_clear - middle_half - hinge_gap\n\nbox_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 3 mm)\n}\nbox = extrude(box_sketch, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\nbox_knuckle_plane = plane(YZ, offset: -middle_half)\nbox_knuckle_sketch = sketch(on: box_knuckle_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nbox_knuckle = extrude(box_knuckle_sketch, distance: 2 * middle_half, join: hollow)\n\nlid_plane = plane(XY, offset: height + gap)\nlid_sketch = sketch(on: lid_plane) {\n  outline = path((-length / 2, -width / 2), (length / 2, -width / 2), (length / 2, hinge_y), (middle_half + hinge_gap, hinge_y), (middle_half + hinge_gap, lid_front_y), (-(middle_half + hinge_gap), lid_front_y), (-(middle_half + hinge_gap), hinge_y), (-length / 2, hinge_y))\n}\nlid = extrude(lid_sketch, distance: lid_t)\n\nlid_knuckle_left_plane = plane(YZ, offset: -(length / 2 - side_clear))\nlid_knuckle_left_sketch = sketch(on: lid_knuckle_left_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nlid_knuckle_left = extrude(lid_knuckle_left_sketch, distance: outer_len, join: lid)\n\nlid_knuckle_right_plane = plane(YZ, offset: middle_half + hinge_gap)\nlid_knuckle_right_sketch = sketch(on: lid_knuckle_right_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nlid_knuckle_right = extrude(lid_knuckle_right_sketch, distance: outer_len, join: lid)\n\npin_box_plane = plane(YZ, offset: -middle_half)\npin_box_sketch = sketch(on: pin_box_plane) {\n  pin_hole_box = circle(center: (hinge_y, hinge_z), diameter: bore)\n}\npin_cut_box = extrude(pin_box_sketch, distance: 2 * middle_half, cut: hollow)\n\npin_lid_plane = plane(YZ, offset: -(length / 2 - side_clear))\npin_lid_sketch = sketch(on: pin_lid_plane) {\n  pin_hole_lid = circle(center: (hinge_y, hinge_z), diameter: bore)\n}\npin_cut_lid = extrude(pin_lid_sketch, distance: length - 2 * side_clear, cut: lid)\n\nrecess_left_plane = plane(YZ, offset: -(length / 2 - side_clear))\nrecess_left_sketch = sketch(on: recess_left_plane) {\n  clear_left = circle(center: (hinge_y, hinge_z), radius: knuckle_r + 0.3 mm)\n}\nrecess_left_cut = extrude(recess_left_sketch, distance: outer_len + hinge_gap, cut: hollow)\n\nrecess_right_plane = plane(YZ, offset: middle_half)\nrecess_right_sketch = sketch(on: recess_right_plane) {\n  clear_right = circle(center: (hinge_y, hinge_z), radius: knuckle_r + 0.3 mm)\n}\nrecess_right_cut = extrude(recess_right_sketch, distance: outer_len + hinge_gap, cut: hollow)\n\nlid_turn = hinge(lid, on: hollow, axis: X, at: (0, hinge_y, hinge_z), from: -110 deg, to: 0 deg)\n",
+   "end": "answered",
+   "answer": "I made the box with a hinged lid, and the last build had no errors or warnings. It is an 80 × 50 × 30 mm box with 2 mm walls and floor, open on top. The lid is 3 mm thick and sits on the box, and the hinge runs along the back edge. The lid turns from closed to about 110° open without hitting the box.\n\nMain params: `wall` 2 mm, `lid_t` 3 mm, `gap` 0.3 mm (lid clearance), `pin` 3 mm, `bore` 3.3 mm (pin plus 0.3 mm of clearance), and `knuckle_r` 3.5 mm.\n\n- **Overall size:** The box body is 80 × 50 × 30 mm. The hinge knuckles stick out at the back, so the closed model measures 80 × 52.5 × 33.8 mm.\n- **Pin:** The pin itself is not modelled. Use a 3 mm pin about 75 mm long, which sits in the 3.3 mm bores. The bore runs through the lid knuckles and the middle box knuckle.\n- **Printing:** The box and lid are drawn closed, so they must be separated before printing. The lid's underside is a flat ceiling, so it may need supports if printed as drawn; printing it upside down avoids that. I did not rotate either part.\n- **Not confirmed:** I have not checked the fit in a printed part, so the 0.3 mm clearance and the 3.3 mm bore may need adjusting. The lid has no latch, so it will swing open unless you add one.",
+   "failures": [],
+   "errors": {},
+   "builds": 4,
+   "rounds": 6,
+   "ms": 89844,
+   "usage": {
+    "input": 165437,
+    "cached": 122361,
+    "output": 18302
+   },
+   "steps": [
+    {
+     "t": "say",
+     "at": 42599,
+     "text": "I'll check the printing guide for fits and holes first, since the pin hole and lid clearance depend on it."
+    },
+    {
+     "t": "call",
+     "at": 42758,
+     "tool": "printing_guide",
+     "input": "{\n \"name\": \"fits, holes, overhangs\"\n}",
+     "ok": true,
+     "answer": "PARTS THAT GO INTO EACH OTHER\n- Two parts of exactly the same size do not go together. Make the hole wider than what goes in: 0.1 mm (`tight`) to press in, 0.3 (`sliding`) to move, 0.5 (`loose`) to drop in. These are across the whole hole, and are starting values of this app.\n- Parts that move need 0.3 mm or more between them.\n- No value is right for every printer and filament. Before a large part, print a small piece with the hole and the pin alone.\n- Give the end of a pin and the mouth of a hole a small chamfer, so that they find each other.\n- A press fit pulls the layers apart when it is too tight. Leave 1.6 mm or more of wall round it, and use glue or a screw when it must hold for good.\n\nHOLES AND PINS\n- Upright holes come out a little too narrow. Where the size matters much, print the hole narrower and drill it.\n- For a screw that passes through, use the clearance size: 3.4 mm for M3, 4.5 mm for M4, 5.5 mm for M5.\n- A round hole that lies on its side sags at the top. Small ones are fine. Give a large one a pointed top, like a drop, or turn the part so that the hole stands upright.\n- A printed pin under 5 mm is weak. Use a screw or a metal pin, or give its foot a small fillet.\n\nOVERHANGS AND BRIDGES\n- A face may lean out up to 45 degrees without support.\n- Put a 45 degree chamfer or a rib under a ledge, in place of a flat underside.\n- A flat ceiling between two walls prints cleanly up to about 5 mm. Longer ones sag a little.\n- Faces that lie on support come out rough. Do not put a face there that shows or that must fit.",
+     "picture": false,
+     "errors": []
+    },
+    {
+     "t": "call",
+     "at": 47868,
+     "tool": "write_model",
+     "input": "model(\"Screw box with hinged lid\")\n\nparam length = 80 mm\nparam width = 50 mm\nparam height = 30 mm\nparam wall = 2 mm\nparam lid_t = 3 mm\nparam gap = 0.3 mm\nparam pin = 3 mm\nparam bore = pin + 0.3 mm\nparam knuckle_r = 3.5 mm\nparam middle_half = 13 mm\nparam hinge_gap = 2 mm\nparam lid_front_y = width / 2 - 5 mm\nparam hinge_y = width / 2 - 1 mm\nparam hinge_z = height + gap\n\nbox_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 3 mm)\n}\nbox = extrude(box_sketch, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\nbox_knuckle_plane = plane(YZ, offset: -middle_half)\nbox_knuckle_sketch = sketch(on: box_knuckle_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nbox_knuckle = extrude(box_knuckle_sketch, distance: 2 * middle_half, join: hollow)\n\nlid_plane = plane(XY, offset: height + gap)\nlid_sketch = sketch(on: lid_plane) {\n  outline = path((-length / 2, -width / 2), (length / 2, -width / 2), (length / 2, hinge_y), (middle_half + hinge_gap, hinge_y), (middle_half + hinge_gap, lid_front_y), (-(middle_half + hinge_gap), lid_front_y), (-(middle_half + hinge_gap), hinge_y), (-length / 2, hinge_y))\n}\nlid = extrude(lid_sketch, distance: lid_t)\n\nlid_knuckle_left_sketch = sketch(on: plane(YZ, offset: -length / 2)) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nlid_knuckle_left = extrude(lid_knuckle_left_sketch, distance: length / 2 - middle_half - hinge_gap, join: lid)\n\nlid_knuckle_right_sketch = sketch(on: plane(YZ, offset: middle_half + hinge_gap)) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nlid_knuckle_right = extrude(lid_knuckle_right_sketch, distance: length / 2 - middle_half - hinge_gap, join: lid)\n\npin_sketch = sketch(on: YZ) {\n  pin_hole = circle(center: (hinge_y, hinge_z), diameter: bore)\n}\npin_cut_box = extrude(pin_sketch, through: true, cut: hollow)\npin_cut_lid = extrude(pin_sketch, through: true, cut: lid)",
+     "ok": true,
+     "answer": "Put right in your program before the build: the plane written inside 'lid_knuckle_left_sketch' has a line of its own now, 'lid_knuckle_left_plane'; the plane written inside 'lid_knuckle_right_sketch' has a line of its own now, 'lid_knuckle_right_plane'.\nBuild 1 of 14. BUILT: every step built (18 steps).\n\nwarning NO_JOINT at line 34, column 1: 'lid' lies on one round axis with 'box', and the program does not say whether it turns there\n34 | lid = extrude(lid_sketch, distance: lid_t)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     If it turns, add: lid_turn = hinge(lid, on: box, axis: X, at: (27.5, 24, 30.3)), with from: and to: when it cannot go all the way round. If it is fixed there, add: lid_fix = attach(lid, to: box).\n\nwarning PARTS_OVERLAP at line 34, column 1: 'box' and 'lid' are in each other, near (-38.9, 22.4, 28.6)\n34 | lid = extrude(lid_sketch, distance: lid_t)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.\n\nBODIES\n- box \"Box\": 80 x 52.5 x 33.8 mm (x -40 to 40, y -25 to 27.5, z 0 to 33.8), volume 22.39 cm3 (16% of its box), 1 solid, 23 faces\n    flat faces: box.side(outline_bottom) looks -Y (front) at y = -25; box.bottom looks -Z (down) at z = 0; box.top looks +Z (up) at z = 30; box.side(outline_left) looks -X (left) at x = -40; box.side(outline_right) looks +X (right) at x = 40; box.side(outline_top) looks +Y (back) at y = 25; box_knuckle.bottom looks -X (left) at x = -13; box_knuckle.top looks +X (right) at x = 13\n    round, diameter 6 mm along Z: (-37, -22, 15) (37, -22, 15) (37, 22, 14.49) (-37, 22, 14.49)\n    round, diameter 3.3 mm along X: (0, 24, 30.3)\n    round, diameter 2 mm along Z: (-37, 22, 15.71) (-37, -22, 16) (37, -22, 16) (37, 22, 15.71)\n    round, diameter 7 mm along X: (0, 24, 30.3)\n- lid \"Lid\": 80 x 52.5 x 7 mm (x -40 to 40, y -25 to 27.5, z 26.8 to 33.8), volume 12.45 cm3 (42% of its box), 1 solid, 12 faces\n    flat faces: lid.side(outline_1) looks -Y (front) at y = -25; lid.side(outline_8) looks -X (left) at x = -40; lid.side(outline_2) looks +X (right) at x = 40; lid.bottom looks -Z (down) at z = 30.3; lid.top looks +Z (up) at z = 33.3; lid.side(outline_6) looks +X (right) at x = -15; lid.side(outline_5) looks +Y (back) at y = 20; lid.side(outline_4) looks -X (left) at x = 15\n    round, diameter 7 mm along X: (-27.5, 24, 30.3) (27.5, 24, 30.3)\n    round, diameter 3.3 mm along X: (-27.5, 24, 30.3) (27.5, 24, 30.3)\n\nWHERE THINGS ARE (seen from the front)\n- box_knuckle, added: x -13 to 13, y 20.5 to 27.5, z 26.95 to 33.8: centred left to right; 45.5 mm from the front edge and at the back edge\n- pin_cut_box, cut away: x -39.98 to 39.98, y 22.35 to 25.65, z 28.65 to 31.95: centred left to right; 47.35 mm from the front edge and 1.85 mm from the back edge\n- lid_knuckle_left, added: x -40 to -15, y 20.5 to 27.5, z 26.8 to 33.8: at the left edge and 55 mm from the right edge; 45.5 mm from the front edge and at the back edge\n- lid_knuckle_right, added: x 15 to 40, y 20.5 to 27.5, z 26.8 to 33.8: 55 mm from the left edge and at the right edge; 45.5 mm from the front edge and at the back edge\n- pin_cut_lid, cut away: x -40 to 40, y 22.35 to 25.65, z 28.65 to 31.95: the whole way from left to right; 47.35 mm from the front edge and 1.85 mm from the back edge. GOES THROUGH 2 WALLS with air between them: x -40 to -15, x 15 to 40. If only one was meant, give a distance instead of through\n\nPARTS LIST\n- make: 1 x Box\n- make: 1 x Lid\n\nPUTTING IT TOGETHER (in this order)\n1. box\n2. lid: CHECK: it cannot slide into its place, see NO_WAY_IN\n\nMOVING PARTS\n- none: the program has no hinge, slider or gears. If a part should turn or slide, say so with a joint; then the build checks it, and the person can move it in the view\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: on the bed: the lowest point is at z = 0\n- ok: flat base: 3992 mm2 lies flat on the bed\n- CHECK: overhangs: 4179 mm2 overhangs more than 45 degrees and may need support; the largest is near (0, -2.3, 30.3)\n- ok: way up: for printing, lay with its back (+Y) up: lid (260 mm2 hangs over, not 4025). Tell the person, and leave them in the program as they are\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 57680,
+     "text": "The first build has an overlap at the lid's outer knuckles and the box side walls, and the pin hole runs through the side walls. I'll shorten the outer knuckles, limit the pin hole to the box's middle knuckle, and add a hinge joint."
+    },
+    {
+     "t": "call",
+     "at": 61878,
+     "tool": "write_model",
+     "input": "model(\"Screw box with hinged lid\")\n\nparam length = 80 mm\nparam width = 50 mm\nparam height = 30 mm\nparam wall = 2 mm\nparam lid_t = 3 mm\nparam gap = 0.3 mm\nparam pin = 3 mm\nparam bore = pin + 0.3 mm\nparam knuckle_r = 3.5 mm\nparam middle_half = 13 mm\nparam hinge_gap = 2 mm\nparam side_clear = 1.5 mm\nparam lid_front_y = width / 2 - 5 mm\nparam hinge_y = width / 2 - 1 mm\nparam hinge_z = height + gap\nparam outer_len = length / 2 - side_clear - middle_half - hinge_gap\n\nbox_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 3 mm)\n}\nbox = extrude(box_sketch, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\nbox_knuckle_plane = plane(YZ, offset: -middle_half)\nbox_knuckle_sketch = sketch(on: box_knuckle_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nbox_knuckle = extrude(box_knuckle_sketch, distance: 2 * middle_half, join: hollow)\n\nlid_plane = plane(XY, offset: height + gap)\nlid_sketch = sketch(on: lid_plane) {\n  outline = path((-length / 2, -width / 2), (length / 2, -width / 2), (length / 2, hinge_y), (middle_half + hinge_gap, hinge_y), (middle_half + hinge_gap, lid_front_y), (-(middle_half + hinge_gap), lid_front_y), (-(middle_half + hinge_gap), hinge_y), (-length / 2, hinge_y))\n}\nlid = extrude(lid_sketch, distance: lid_t)\n\nlid_knuckle_left_plane = plane(YZ, offset: -(length / 2 - side_clear))\nlid_knuckle_left_sketch = sketch(on: lid_knuckle_left_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nlid_knuckle_left = extrude(lid_knuckle_left_sketch, distance: outer_len, join: lid)\n\nlid_knuckle_right_plane = plane(YZ, offset: middle_half + hinge_gap)\nlid_knuckle_right_sketch = sketch(on: lid_knuckle_right_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nlid_knuckle_right = extrude(lid_knuckle_right_sketch, distance: outer_len, join: lid)\n\npin_box_plane = plane(YZ, offset: -middle_half)\npin_box_sketch = sketch(on: pin_box_plane) {\n  pin_hole_box = circle(center: (hinge_y, hinge_z), diameter: bore)\n}\npin_cut_box = extrude(pin_box_sketch, distance: 2 * middle_half, cut: hollow)\n\npin_lid_plane = plane(YZ, offset: -(length / 2 - side_clear))\npin_lid_sketch = sketch(on: pin_lid_plane) {\n  pin_hole_lid = circle(center: (hinge_y, hinge_z), diameter: bore)\n}\npin_cut_lid = extrude(pin_lid_sketch, distance: length - 2 * side_clear, cut: lid)\n\nlid_turn = hinge(lid, on: hollow, axis: X, at: (0, hinge_y, hinge_z), from: 0 deg, to: 110 deg)",
+     "ok": true,
+     "answer": "Build 2 of 14. BUILT: every step built (21 steps).\n\nwarning PIN_BLOCKED at line 62, column 1: no pin goes through the hinge 'lid_turn': 'lid' and 'box' both have a hole of about 3.3 mm on its axis, and 'box' stands in the line between them, near x -26.3 to -13.4\n62 | lid_turn = hinge(lid, on: hollow, axis: X, at: (0, hinge_y, hinge_z), from: 0 deg, to: 110 deg)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Cut the hole for the pin through 'box' along its whole length, after everything that was joined to it, or move the axis clear of the rest of 'box'.\n\nwarning PARTS_OVERLAP at line 36, column 1: 'box' and 'lid' are in each other, near (-16.7, 23.9, 27.7)\n36 | lid = extrude(lid_sketch, distance: lid_t)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.\n\nBODIES\n- box \"Box\": 80 x 52.5 x 33.8 mm (x -40 to 40, y -25 to 27.5, z 0 to 33.8), volume 22.52 cm3 (16% of its box), 1 solid, 25 faces\n    flat faces: box.side(outline_bottom) looks -Y (front) at y = -25; box.bottom looks -Z (down) at z = 0; box.top looks +Z (up) at z = 30; box.side(outline_left) looks -X (left) at x = -40; box.side(outline_right) looks +X (right) at x = 40; box.side(outline_top) looks +Y (back) at y = 25; pin_cut_box.bottom looks +X (right) at x = -13; pin_cut_box.top looks -X (left) at x = 13; box_knuckle.bottom looks -X (left) at x = -13; box_knuckle.top looks +X (right) at x = 13\n    round, diameter 6 mm along Z: (-37, -22, 15) (37, -22, 15) (37, 22, 15) (-37, 22, 15)\n    round, diameter 2 mm along Z: (-37, 22, 16) (-37, -22, 16) (37, -22, 16) (37, 22, 16)\n    round, diameter 7 mm along X: (0, 24, 30.3)\n    round, diameter 3.3 mm along X: (0, 24, 30.3)\n- lid \"Lid\": 80 x 52.5 x 7 mm (x -40 to 40, y -25 to 27.5, z 26.8 to 33.8), volume 12.38 cm3 (42% of its box), 1 solid, 18 faces\n    flat faces: lid.side(outline_1) looks -Y (front) at y = -25; lid.side(outline_8) looks -X (left) at x = -40; lid.side(outline_2) looks +X (right) at x = 40; lid.bottom looks -Z (down) at z = 30.3; lid.top looks +Z (up) at z = 33.3; lid.side(outline_7) looks +Y (back) at y = 24; lid.side(outline_3) looks +Y (back) at y = 24; lid_knuckle_left.bottom looks -X (left) at x = -38.5; pin_cut_lid.bottom looks +X (right) at x = -38.5; lid.side(outline_6) looks +X (right) at x = -15; lid.side(outline_5) looks +Y (back) at y = 20; lid.side(outline_4) looks -X (left) at x = 15; lid_knuckle_right.top looks +X (right) at x = 38.5; pin_cut_lid.top looks -X (left) at x = 38.5\n    round, diameter 7 mm along X: (-26.75, 24, 30.3) (26.75, 24, 30.3)\n    round, diameter 3.3 mm along X: (-26.75, 24, 30.3) (26.75, 24, 30.3)\n\nWHERE THINGS ARE (seen from the front)\n- box_knuckle, added: x -13 to 13, y 20.5 to 27.5, z 26.95 to 33.8: centred left to right; 45.5 mm from the front edge and at the back edge\n- pin_cut_box, cut away: x -13 to 13, y 22.35 to 25.65, z 28.65 to 31.95: centred left to right; 47.35 mm from the front edge and 1.85 mm from the back edge\n- lid_knuckle_left, added: x -38.5 to -15, y 20.5 to 27.5, z 26.8 to 33.8: 1.5 mm from the left edge and 55 mm from the right edge; 45.5 mm from the front edge and at the back edge\n- lid_knuckle_right, added: x 15 to 38.5, y 20.5 to 27.5, z 26.8 to 33.8: 55 mm from the left edge and 1.5 mm from the right edge; 45.5 mm from the front edge and at the back edge\n- pin_cut_lid, cut away: x -38.5 to 38.5, y 22.35 to 25.65, z 28.65 to 31.95: centred left to right; 47.35 mm from the front edge and 1.85 mm from the back edge\n\nPARTS LIST\n- make: 1 x Box\n- make: 1 x Lid\n\nPUTTING IT TOGETHER (in this order)\n1. box\n2. lid: CHECK: it cannot slide into its place, see NO_WAY_IN\n\nMOVING PARTS\n- lid_turn: lid turns from 0 deg to 110 deg: no part runs into another on the way; at 110 deg it lies at x -40 to 40, y 20.5 to 40.8, z -16.8 to 33.8\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: way up: for printing, lay with its back (+Y) up: lid (245 mm2 hangs over, not 4011). Tell the person, and leave them in the program as they are\n\nIt built, with warnings. Settle them first, then compare the part with every point of the request.",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 71595,
+     "text": "The lid's outer knuckles still sit partly inside the box's back wall. I'll cut a clearance recess in that wall for each outer knuckle, so the knuckles turn freely."
+    },
+    {
+     "t": "call",
+     "at": 73549,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"lid_turn = hinge(\",\n   \"replace\": \"recess_left_plane = plane(YZ, offset: -(length / 2 - side_clear))\\nrecess_left_sketch = sketch(on: recess_left_plane) {\\n  clear_left = circle(center: (hinge_y, hinge_z), radius: knuckle_r + 0.3 mm)\\n}\\nrecess_left_cut = extrude(recess_left_sketch, distance: outer_len, cut: hollow)\\n\\nrecess_right_plane = plane(YZ, offset: middle_half + hinge_gap)\\nrecess_right_sketch = sketch(on: recess_right_plane) {\\n  clear_right = circle(center: (hinge_y, hinge_z), radius: knuckle_r + 0.3 mm)\\n}\\nrecess_right_cut = extrude(recess_right_sketch, distance: outer_len, cut: hollow)\\n\\nlid_turn = hinge(\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 3 of 14. BUILT: every step built (27 steps).\n\nwarning PIN_BLOCKED at line 74, column 1: no pin goes through the hinge 'lid_turn': 'lid' and 'box' both have a hole of about 3.3 mm on its axis, and 'box' stands in the line between them, near x -14.9 to -13.4\n74 | lid_turn = hinge(lid, on: hollow, axis: X, at: (0, hinge_y, hinge_z), from: 0 deg, to: 110 deg)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     Cut the hole for the pin through 'box' along its whole length, after everything that was joined to it, or move the axis clear of the rest of 'box'.\n\nwarning PARTS_COLLIDE at line 74, column 1: with 'lid_turn' at 9 deg, 'box' runs into 'lid', near (-38.9, -23.9, 24.1)\n74 | lid_turn = hinge(lid, on: hollow, axis: X, at: (0, hinge_y, hinge_z), from: 0 deg, to: 110 deg)\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n     If it goes the wrong way, change the signs: from: -110 deg, to: 0 deg in place of to: 110 deg. Otherwise give it more room there, move the axis, or make the range smaller.\n\nBODIES\n- box \"Box\": 80 x 52.5 x 33.8 mm (x -40 to 40, y -25 to 27.5, z 0 to 33.8), volume 22.19 cm3 (16% of its box), 1 solid, 33 faces\n    flat faces: box.side(outline_bottom) looks -Y (front) at y = -25; box.bottom looks -Z (down) at z = 0; box.top looks +Z (up) at z = 30; box.side(outline_left) looks -X (left) at x = -40; box.side(outline_right) looks +X (right) at x = 40; box.side(outline_top) looks +Y (back) at y = 25; recess_left_cut.bottom looks +X (right) at x = -38.5; recess_right_cut.top looks -X (left) at x = 38.5; recess_left_cut.top looks -X (left) at x = -15; box.top looks +Z (up) at z = 30; pin_cut_box.bottom looks +X (right) at x = -13; box_knuckle.bottom looks -X (left) at x = -13; box_knuckle.top looks +X (right) at x = 13; pin_cut_box.top looks -X (left) at x = 13; box.top looks +Z (up) at z = 30; recess_right_cut.bottom looks +X (right) at x = 15\n    round, diameter 6 mm along Z: (-37, -22, 15) (37, -22, 15) (37, 22, 14.48) (-37, 22, 14.48)\n    round, diameter 7.6 mm along X: (-27.29, 24, 30.3) (27.29, 24, 30.3)\n    round, diameter 2 mm along Z: (-37, -22, 16) (37, -22, 16) (-37, 22, 14.38) (37, 22, 14.38)\n    round, diameter 7 mm along X: (0, 24, 30.3)\n    round, diameter 3.3 mm along X: (0, 24, 30.3)\n- lid \"Lid\": 80 x 52.5 x 7 mm (x -40 to 40, y -25 to 27.5, z 26.8 to 33.8), volume 12.38 cm3 (42% of its box), 1 solid, 18 faces\n    flat faces: lid.side(outline_1) looks -Y (front) at y = -25; lid.side(outline_8) looks -X (left) at x = -40; lid.side(outline_2) looks +X (right) at x = 40; lid.bottom looks -Z (down) at z = 30.3; lid.top looks +Z (up) at z = 33.3; lid.side(outline_7) looks +Y (back) at y = 24; lid.side(outline_3) looks +Y (back) at y = 24; lid_knuckle_left.bottom looks -X (left) at x = -38.5; pin_cut_lid.bottom looks +X (right) at x = -38.5; lid.side(outline_6) looks +X (right) at x = -15; lid.side(outline_5) looks +Y (back) at y = 20; lid.side(outline_4) looks -X (left) at x = 15; lid_knuckle_right.top looks +X (right) at x = 38.5; pin_cut_lid.top looks -X (left) at x = 38.5\n    round, diameter 7 mm along X: (-26.75, 24, 30.3) (26.75, 24, 30.3)\n    round, diameter 3.3 mm along X: (-26.75, 24, 30.3) (26.75, 24, 30.3)\n\nWHERE THINGS ARE (seen from the front)\n- box_knuckle, added: x -13 to 13, y 20.5 to 27.5, z 26.95 to 33.8: centred left to right; 45.5 mm from the front edge and at the back edge\n- pin_cut_box, cut away: x -13 to 13, y 22.35 to 25.65, z 28.65 to 31.95: centred left to right; 47.35 mm from the front edge and 1.85 mm from the back edge\n- recess_left_cut, cut away: x -38.5 to -15, y 20.21 to 25, z 26.5 to 30: 1.5 mm from the left edge and 55 mm from the right edge; 45.21 mm from the front edge and 2.5 mm from the back edge\n- recess_right_cut, cut away: x 15 to 38.5, y 20.21 to 25, z 26.5 to 30: 55 mm from the left edge and 1.5 mm from the right edge; 45.21 mm from the front edge and 2.5 mm from the back edge\n- lid_knuckle_left, added: x -38.5 to -15, y 20.5 to 27.5, z 26.8 to 33.8: 1.5 mm from the left edge and 55 mm from the right edge; 45.5 mm from the front edge and at the back edge\n- lid_knuckle_right, added: x 15 to 38.5, y 20.5 to 27.5, z 26.8 to 33.8: 55 mm from the left edge and 1.5 mm from the right edge; 45.5 mm from the front edge and at the back edge\n- pin_cut_lid, cut away: x -38.5 to 38.5, y 22.35 to 25.65, z 28.65 to 31.95: centred left to right; 47.35 mm from the front edge and 1.85 mm from the back edge\n\nPARTS LIST\n- make: 1 x Box\n- make: 1 x Lid\n\nPUTTING IT TOGETHER (in this order)\n1. box\n2. lid: goes in towards -Z, at box\n\nMOVING PARTS\n- lid_turn: lid turns from 0 deg to 110 deg: runs into something at 9 deg; at 110 deg it lies at x -40 to 40, y 20.5 to 40.8, z -16.8 to 33.8\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: way up: for printing, lay with its back (+Y) up: lid (245 mm2 hangs over, not 4011). Tell the person, and leave them in the program as they are\n\nTHE PROGRAM NOW\nmodel(\"Screw box with hinged lid\")\n\nparam length = 80 mm\nparam width = 50 mm\nparam height = 30 mm\nparam wall = 2 mm\nparam lid_t = 3 mm\nparam gap = 0.3 mm\nparam pin = 3 mm\nparam bore = pin + 0.3 mm\nparam knuckle_r = 3.5 mm\nparam middle_half = 13 mm\nparam hinge_gap = 2 mm\nparam side_clear = 1.5 mm\nparam lid_front_y = width / 2 - 5 mm\nparam hinge_y = width / 2 - 1 mm\nparam hinge_z = height + gap\nparam outer_len = length / 2 - side_clear - middle_half - hinge_gap\n\nbox_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 3 mm)\n}\nbox = extrude(box_sketch, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\nbox_knuckle_plane = plane(YZ, offset: -middle_half)\nbox_knuckle_sketch = sketch(on: box_knuckle_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nbox_knuckle = extrude(box_knuckle_sketch, distance: 2 * middle_half, join: hollow)\n\nlid_plane = plane(XY, offset:\n... (2208 more characters)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 81360,
+     "text": "Two fixes remain. The lid swings into the box at positive angles, so the opening direction is reversed. The box wall between the outer knuckles and the middle knuckle also blocks the pin, so I'll extend each recess up to the middle knuckle."
+    },
+    {
+     "t": "call",
+     "at": 83239,
+     "tool": "edit_model",
+     "input": "{\n \"edits\": [\n  {\n   \"find\": \"recess_left_cut = extrude(recess_left_sketch, distance: outer_len, cut: hollow)\",\n   \"replace\": \"recess_left_cut = extrude(recess_left_sketch, distance: outer_len + hinge_gap, cut: hollow)\"\n  },\n  {\n   \"find\": \"recess_right_cut = extrude(recess_right_sketch, distance: outer_len, cut: hollow)\",\n   \"replace\": \"recess_right_cut = extrude(recess_right_sketch, distance: outer_len + hinge_gap, cut: hollow)\"\n  },\n  {\n   \"find\": \"recess_right_plane = plane(YZ, offset: middle_half + hinge_gap)\",\n   \"replace\": \"recess_right_plane = plane(YZ, offset: middle_half)\"\n  },\n  {\n   \"find\": \"from: 0 deg, to: 110 deg)\",\n   \"replace\": \"from: -110 deg, to: 0 deg)\"\n  }\n ]\n}",
+     "ok": true,
+     "answer": "Build 4 of 14. BUILT: every step built (27 steps).\n\nBODIES\n- box \"Box\": 80 x 52.5 x 33.8 mm (x -40 to 40, y -25 to 27.5, z 0 to 33.8), volume 22.16 cm3 (16% of its box), 1 solid, 29 faces\n    flat faces: box.side(outline_bottom) looks -Y (front) at y = -25; box.bottom looks -Z (down) at z = 0; box.top looks +Z (up) at z = 30; box.side(outline_left) looks -X (left) at x = -40; box.side(outline_right) looks +X (right) at x = 40; box.side(outline_top) looks +Y (back) at y = 25; recess_left_cut.bottom looks +X (right) at x = -38.5; recess_right_cut.top looks -X (left) at x = 38.5; recess_left_cut.top looks -X (left) at x = -13; recess_right_cut.bottom looks +X (right) at x = 13; recess_left_cut.top looks -X (left) at x = -13; recess_right_cut.bottom looks +X (right) at x = 13\n    round, diameter 6 mm along Z: (-37, -22, 15) (37, -22, 15) (37, 22, 14.48) (-37, 22, 14.48)\n    round, diameter 7.6 mm along X: (-26.29, 24, 30.3) (26.29, 24, 30.3)\n    round, diameter 2 mm along Z: (-37, -22, 16) (37, -22, 16) (-37, 22, 14.38) (37, 22, 14.38)\n    round, diameter 7 mm along X: (0, 24, 30.3)\n    round, diameter 3.3 mm along X: (0, 24, 30.3)\n- lid \"Lid\": 80 x 52.5 x 7 mm (x -40 to 40, y -25 to 27.5, z 26.8 to 33.8), volume 12.38 cm3 (42% of its box), 1 solid, 18 faces\n    flat faces: lid.side(outline_1) looks -Y (front) at y = -25; lid.side(outline_8) looks -X (left) at x = -40; lid.side(outline_2) looks +X (right) at x = 40; lid.bottom looks -Z (down) at z = 30.3; lid.top looks +Z (up) at z = 33.3; lid.side(outline_7) looks +Y (back) at y = 24; lid.side(outline_3) looks +Y (back) at y = 24; lid_knuckle_left.bottom looks -X (left) at x = -38.5; pin_cut_lid.bottom looks +X (right) at x = -38.5; lid.side(outline_6) looks +X (right) at x = -15; lid.side(outline_5) looks +Y (back) at y = 20; lid.side(outline_4) looks -X (left) at x = 15; lid_knuckle_right.top looks +X (right) at x = 38.5; pin_cut_lid.top looks -X (left) at x = 38.5\n    round, diameter 7 mm along X: (-26.75, 24, 30.3) (26.75, 24, 30.3)\n    round, diameter 3.3 mm along X: (-26.75, 24, 30.3) (26.75, 24, 30.3)\n\nWHERE THINGS ARE (seen from the front)\n- box_knuckle, added: x -13 to 13, y 20.5 to 27.5, z 26.95 to 33.8: centred left to right; 45.5 mm from the front edge and at the back edge\n- pin_cut_box, cut away: x -13 to 13, y 22.35 to 25.65, z 28.65 to 31.95: centred left to right; 47.35 mm from the front edge and 1.85 mm from the back edge\n- recess_left_cut, cut away: x -38.5 to -13, y 20.21 to 27.5, z 26.5 to 33.8: 1.5 mm from the left edge and 53 mm from the right edge; 45.21 mm from the front edge and at the back edge\n- recess_right_cut, cut away: x 13 to 38.5, y 20.21 to 27.5, z 26.5 to 33.8: 53 mm from the left edge and 1.5 mm from the right edge; 45.21 mm from the front edge and at the back edge\n- lid_knuckle_left, added: x -38.5 to -15, y 20.5 to 27.5, z 26.8 to 33.8: 1.5 mm from the left edge and 55 mm from the right edge; 45.5 mm from the front edge and at the back edge\n- lid_knuckle_right, added: x 15 to 38.5, y 20.5 to 27.5, z 26.8 to 33.8: 55 mm from the left edge and 1.5 mm from the right edge; 45.5 mm from the front edge and at the back edge\n- pin_cut_lid, cut away: x -38.5 to 38.5, y 22.35 to 25.65, z 28.65 to 31.95: centred left to right; 47.35 mm from the front edge and 1.85 mm from the back edge\n\nPARTS LIST\n- make: 1 x Box\n- make: 1 x Lid\n\nPUTTING IT TOGETHER (in this order)\n1. box\n2. lid: goes in towards -Z, at box\n\nMOVING PARTS\n- lid_turn: lid turns from -110 deg to 0 deg: no part runs into another on the way; at -110 deg it lies at x -40 to 40, y 20.5 to 43.6, z 26.8 to 76.3\n\nPRINTING\n- ok: solid: every body is one closed solid\n- ok: way up: for printing, lay with its back (+Y) up: lid (245 mm2 hangs over, not 4011). Tell the person, and leave them in the program as they are\n\nTHE PROGRAM NOW\nmodel(\"Screw box with hinged lid\")\n\nparam length = 80 mm\nparam width = 50 mm\nparam height = 30 mm\nparam wall = 2 mm\nparam lid_t = 3 mm\nparam gap = 0.3 mm\nparam pin = 3 mm\nparam bore = pin + 0.3 mm\nparam knuckle_r = 3.5 mm\nparam middle_half = 13 mm\nparam hinge_gap = 2 mm\nparam side_clear = 1.5 mm\nparam lid_front_y = width / 2 - 5 mm\nparam hinge_y = width / 2 - 1 mm\nparam hinge_z = height + gap\nparam outer_len = length / 2 - side_clear - middle_half - hinge_gap\n\nbox_sketch = sketch(on: XY) {\n  outline = rect(center: (0, 0), size: (length, width), corner_radius: 3 mm)\n}\nbox = extrude(box_sketch, distance: height)\nhollow = shell(box, open: box.top, thickness: wall)\n\nbox_knuckle_plane = plane(YZ, offset: -middle_half)\nbox_knuckle_sketch = sketch(on: box_knuckle_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nbox_knuckle = extrude(box_knuckle_sketch, distance: 2 * middle_half, join: hollow)\n\nlid_plane = plane(XY, offset: height + gap)\nlid_sketch = sketch(on: lid_plane) {\n  outline = path((-length / 2, -width / 2), (length / 2, -width / 2), (length / 2, hinge_y), (middle_half + hinge_gap, hinge_y), (middle_half + hinge_gap, lid_front_y), (-(middle_half + hinge_gap), lid_front_y), (-(middle_half + hinge_gap), hinge_y), (-length / 2, hinge_y))\n}\nlid = extrude(lid_sketch, distance: lid_t)\n\nlid_knuckle_left_plane = plane(YZ, offset: -(length / 2 - side_clear))\nlid_knuckle_left_sketch = sketch(on: lid_knuckle_left_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nlid_knuckle_left = extrude(lid_knuckle_left_sketch, distance: outer_len, join: lid)\n\nlid_knuckle_right_plane = plane(YZ, offset: middle_half + hinge_gap)\nlid_knuckle_right_sketch = sketch(on: lid_knuckle_right_plane) {\n  barrel = circle(center: (hinge_y, hinge_z), radius: knuckle_r)\n}\nlid_knuckle_right = extrude(lid_knuckle_right_sketch, distance: outer_len, join: lid)\n\npin_box_plane = plane(YZ, offset: -middle_half)\npin_box_sketch = sketch(on: pin_box_plane) {\n  pin_hole_box = circle(center: (hinge_y, hinge_z), diameter: bore)\n}\npin_cut_box = extrude(pin_box_sketch, distance: 2 * middle_half, cut: hollow)\n\npin_lid_plane = plane(YZ, \n... (1134 more characters)",
+     "picture": true,
+     "errors": []
+    },
+    {
+     "t": "say",
+     "at": 89529,
+     "text": "I made the box with a hinged lid, and the last build had no errors or warnings. It is an 80 × 50 × 30 mm box with 2 mm walls and floor, open on top. The lid is 3 mm thick and sits on the box, and the hinge runs along the back edge. The lid turns from closed to about 110° open without hitting the box.\n\nMain params: `wall` 2 mm, `lid_t` 3 mm, `gap` 0.3 mm (lid clearance), `pin` 3 mm, `bore` 3.3 mm (pin plus 0.3 mm of clearance), and `knuckle_r` 3.5 mm.\n\n- **Overall size:** The box body is 80 × 50 × 30 mm. The hinge knuckles stick out at the back, so the closed model measures 80 × 52.5 × 33.8 mm.\n- **Pin:** The pin itself is not modelled. Use a 3 mm pin about 75 mm long, which sits in the 3.3 mm bores. The bore runs through the lid knuckles and the middle box knuckle.\n- **Printing:** The box and lid are drawn closed, so they must be separated before printing. The lid's underside is a flat ceiling, so it may need supports if printed as drawn; printing it upside down avoids that. I did not rotate either part.\n- **Not confirmed:** I have not checked the fit in a printed part, so the 0.3 mm clearance and the 3.3 mm bore may need adjusting. The lid has no latch, so it will swing open unless you add one."
+    }
+   ],
+   "picture": "everyday-1-screw-box.png"
+  }
+ ]
+}
