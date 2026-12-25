@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 19:57
+Updated: 2026-12-25 20:03
 
 ## Decisions
 
@@ -18,6 +18,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 
 | ID | Decision | Options | Recommendation | Asked |
 |---|---|---|---|---|
+| D15 | A fillet on one piece of an interrupted edge can jump to another edge after a big size change (2 of 5 changes tried). The session "Fix editing of AI-written fillets and chamfers" has a rule that prevents it: `edge(A, B, near: ...)`. Should it come into the app? | Yes, add it / No, leave it | Yes. I fit it onto what is live now, and test it like any other change | 2026-12-25 |
 
 ## Left to do
 
