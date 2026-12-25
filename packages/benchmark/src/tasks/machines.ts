@@ -231,13 +231,13 @@ right_cap_fit = attach(right_cap, to: turned_knuckle)
 
 // ---- Quadcopter ----
 
-/** The propellers: what turns all the way about an upright axis and is 5 inches across. */
+/** The propellers: what turns all the way about an upright axis and is 5 inches across. One from the library is as good as one that is drawn. */
 const propellers = (made: readonly Piece[], p: Part): { readonly id: string; readonly at: V3; readonly across: number }[] =>
   p.built.mechanism.drives.flatMap((d) => {
     const line = lineOf(p, d);
     if (d.unit !== 'angle' || !line || Math.abs(line.dir[2]) < 0.999 || d.to - d.from < 359 * DEG) return [];
     const along = carried(p, d);
-    const wide = made.filter((q) => along.has(q.id)).map((q) => 2 * Math.max(...cornersOf(p, q.id).map((v) => off(line, v))));
+    const wide = [...made, ...boughtPieces(p)].filter((q) => along.has(q.id)).map((q) => 2 * Math.max(...cornersOf(p, q.id).map((v) => off(line, v))));
     const most = Math.max(0, ...wide);
     return most >= 122 && most <= 132 ? [{ id: d.id, at: line.point, across: most }] : [];
   });
@@ -360,7 +360,7 @@ spin_4 = hinge(prop_4, on: motor_4, axis: Z, at: (0, -reach, 0))
     { what: 'the propellers are in the motors', change: (r) => r.replace('arm_t + 17 mm)', 'arm_t + 13 mm)'), caughtBy: ['clear'] },
   ],
   checks: [
-    sound(14),
+    sound(14, (p) => propellers([], p).length),
     about('spin', 'Four propellers of 127 mm that turn all the way', '4, 122 to 132 mm across', (made, p) => {
       const found = propellers(made, p);
       return { pass: found.length === 4, actual: found.length > 0 ? `${found.length}: ${found.map((f) => `${n(f.across)} mm`).join(', ')}` : 'none' };
