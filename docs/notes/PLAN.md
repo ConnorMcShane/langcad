@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 16:06
+Updated: 2026-12-26 16:15
 
 ## Decisions
 
@@ -90,6 +90,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 16:15 | The assembly guide builds from the base up: a part goes on after the one that holds it, a motor before its screws, and an insert into its part while that is still in the hand. In the console the dial now comes before its knob |
 | 2026-12-26 16:06 | When the app changes a program, the empty lines and comments stay as they were written. Until now it folded empty lines together everywhere in the text |
 | 2026-12-26 15:54 | The build says when the shaft of a motor ends before the part it should turn, and when a hinge has a pin or a hole on one side only. Found by letting Haiku design a robot arm: full marks, and it could not be built. With the two checks its next arm had every shaft in its part. The benchmark now counts it too: two older arms by Haiku went from 100% to 87%. A robot arm by Opus, hollow and rounded, is in the examples. Haiku ran the main tasks again by a slip: 99.5%, 20 of 21 right. The benchmark command now refuses an option it does not know |
 | 2026-12-26 14:57 | The console for Hue lamps listens: "computer, sofa blue", "computer, all lamps off". The Pi understands it by itself, so no sound leaves it, and a button on the screen closes the microphone. Tried with 66 commands in six computer voices, all understood, and 48 ordinary sentences, none of which switched a lamp. Not tried on a real Pi yet |

@@ -203,3 +203,28 @@ wheel_fit = attach(wheel, to: drive)
     expect(b.report.fit).toMatchObject([{ body: 'drive' }, { body: 'wheel', out: 'X' }]);
   }
 }, 60_000);
+
+it('starts with the part a motor stands in, and a part goes on after the one that holds it', async () => {
+  const b = await buildProgram(engine, `model("M")
+foot_s = sketch(on: XY) { o = rect(center: (0, 0), size: (60, 60)) }
+foot = extrude(foot_s, distance: 4 mm)
+base_motor = motor("NEMA17", at: (0, 0, 42), length: 38 mm)
+table_plane = plane(XY, offset: 50 mm)
+table_s = sketch(on: table_plane) {
+  o = circle(center: (0, 0), diameter: 90 mm)
+  h = circle(center: (0, 0), diameter: 5 mm + tight)
+}
+table = extrude(table_s, distance: 20 mm)
+post_plane = plane(XY, offset: 70 mm)
+post_s = sketch(on: post_plane) { o = rect(center: (30, 0), size: (8, 8)) }
+post = extrude(post_s, distance: 40 mm)
+cap_plane = plane(XY, offset: 110 mm)
+cap_s = sketch(on: cap_plane) { o = rect(center: (30, 0), size: (20, 20)) }
+cap = extrude(cap_s, distance: 30 mm)
+turn = hinge(table, on: base_motor)
+post_on = attach(post, to: table)
+cap_on = attach(cap, to: post)
+`);
+  expect(b.report.ok).toBe(true);
+  expect(b.report.fit.map((s) => s.body)).toEqual(['foot', 'base_motor', 'table', 'post', 'cap']);
+});

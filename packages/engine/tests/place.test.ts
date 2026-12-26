@@ -121,6 +121,10 @@ it('robot-arm, an example, builds without a warning, and each motor turns what c
   const b = await buildProgram(engine, readFileSync(new URL('../examples/robot-arm.cad', import.meta.url), 'utf8'));
   expect(b.report.diagnostics).toEqual([]);
   expect(b.report.shafts.map((x) => `${x.motor} turns ${x.body}`)).toEqual(['base_motor turns turntable', 'shoulder_servo turns upper_arm', 'elbow_servo turns forearm', 'grip_servo turns left_finger']);
+  // From the base up: each part goes on what holds it, and an insert into its part before that part is mounted.
+  const at = (id: string): number => b.report.fit.findIndex((x) => x.body === id);
+  const inOrder = ['skirt', 'base_motor', 'base_motor_screws', 'turntable', 'shoulder_servo', 'upper_arm', 'fore_inserts', 'forearm', 'grip_servo', 'left_finger', 'right_finger', 'pivot_screw'];
+  expect([...inOrder].sort((x, y) => at(x) - at(y))).toEqual(inOrder);
   for (const p of b.report.bodies) for (const axis of [0, 1, 2]) expect(p.max[axis]! - p.min[axis]!).toBeLessThanOrEqual(180);
 });
 

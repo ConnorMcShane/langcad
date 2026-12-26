@@ -65,10 +65,23 @@ function takenBy(doc: ModelDocument, id: string, value: (expr: string) => number
 }
 
 /** What is known of the bought parts before their shapes are looked at. */
+/** The bodies that no joint moves, not even along with another one. */
+function standing(doc: ModelDocument, m: Pick<Mechanism, 'joints'>): string[] {
+  const moving = new Set(m.joints.flatMap((j) => (j.kind === 'fixed' ? [] : j.kind === 'gears' ? [j.body, j.by, ...(j.gear === undefined ? [] : [j.gear])] : [j.body])));
+  for (let n = -1; n !== moving.size; ) {
+    n = moving.size;
+    for (const j of m.joints) if (j.kind === 'fixed' && (moving.has(j.on) || moving.has(j.body))) { moving.add(j.body); moving.add(j.on); }
+  }
+  return doc.bodies.map((b) => b.id).filter((id) => !moving.has(id));
+}
+
 export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, params: RegenResult['paramValues'] = new Map(), sketches?: RegenResult['sketches']): Map<string, PartHint> {
   const value = params.size > 0 || doc.parameters.length === 0 ? valueIn(doc, params) : () => undefined;
   const moves = new Set(m.joints.map((j) => j.body));
-  const holds = m.joints.flatMap((j) => ('on' in j && j.on !== undefined && !moves.has(j.on) ? [[j.on, { still: true }] as const] : []));
+  const bought = new Set(doc.features.flatMap((f) => (f.kind === 'standardPart' || f.kind === 'cable' ? [f.id] : [])));
+  const named = m.joints.flatMap((j) => ('on' in j && j.on !== undefined && !moves.has(j.on) ? [j.on] : []));
+  // When something moves and only a motor holds the rest, the first part is one of those that the motor stands in: what no joint moves.
+  const holds = (named.some((id) => !bought.has(id)) || m.joints.every((j) => j.kind === 'fixed') ? named : standing(doc, m).filter((id) => !bought.has(id))).map((id) => [id, { still: true }] as const);
   const pairs = m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.gear ?? j.body, j.by], [j.by, j.gear ?? j.body]] as const : []));
   const out = new Map<string, PartHint>([...holds, ...doc.features.flatMap((f): (readonly [string, PartHint])[] => {
     if (f.kind === 'cable') {

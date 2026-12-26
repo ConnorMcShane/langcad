@@ -251,6 +251,26 @@ function screwed(a: PartHint | undefined, id: string, solids: ReadonlyMap<string
     Array.from({ length: 8 }, (_, i) => ((i + 0.37) * Math.PI) / 4).filter((w) => b.has([0, 1, 2].map((c) => o[c]! - d[c]! * deep + r * (u[c]! * Math.cos(w) + v[c]! * Math.sin(w))) as unknown as V3)).length >= 5));
 }
 
+/** Parts this near to each other hold each other, or will when the screw between them is tight (mm). */
+const HOLDS = 1;
+const FIELD = 24;
+
+/** Whether two parts touch somewhere along the third axis. */
+function meets(a: Solid, b: Solid): boolean {
+  if ([0, 1, 2].some((k) => Math.max(a.min[k]!, b.min[k]!) - Math.min(a.max[k]!, b.max[k]!) > HOLDS)) return false;
+  const lo = [0, 1].map((k) => Math.max(a.min[k]!, b.min[k]!));
+  const hi = [0, 1].map((k) => Math.min(a.max[k]!, b.max[k]!));
+  if (lo.some((x, k) => hi[k]! <= x)) return false;
+  for (let i = 0; i < FIELD; i++) for (let j = 0; j < FIELD; j++) {
+    const [x, y] = [i, j].map((n, k) => lo[k]! + ((n + 0.5) / FIELD) * (hi[k]! - lo[k]!)) as [number, number];
+    const p = a.crossings(x, y);
+    if (p.length < 2) continue;
+    const q = b.crossings(x, y);
+    for (let m = 0; m + 1 < p.length; m += 2) for (let n = 0; n + 1 < q.length; n += 2) if (Math.max(p[m]!, q[n]!) - Math.min(p[m + 1]!, q[n + 1]!) <= HOLDS) return true;
+  }
+  return false;
+}
+
 /** What two parts may be in each other on purpose. */
 export interface Meant {
   /** An insert and the part it is melted into. */
@@ -473,9 +493,10 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
 
   /**
    * Parts that screws hold together, and nothing holds to the rest, such as a lid and the board on it. They come off as one when they
-   * can, with a way out that is free for each of them. The part that all others go on is in none.
+   * can, with a way out that is free for each of them. The part that all others go on is in none. When `firm`, nothing may be left in
+   * the air, and a part with only its inserts will do: they are melted in while it is still in the hand.
    */
-  const together = (): (typeof outOrder)[number] | undefined => {
+  const together = (firm = false): (typeof outOrder)[number] | undefined => {
     const sets = new Map(left.map((x) => [x, new Set([x])]));
     const join = (a: string, b: string): void => {
       const [p, q] = [sets.get(a)!, sets.get(b)!];
@@ -484,7 +505,7 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
     };
     for (const a of left) for (const b of left) if (a !== b && (meant.melted(a, b) || screwedTo(a, b))) join(a, b);
     for (const set of new Set(sets.values())) {
-      if (set.size < 2 || set.has(left.at(-1)!) || ![...set].some((x) => hints.get(x)?.thick) || [...set].filter((x) => !hints.get(x)?.facing).length === 0) continue;
+      if (set.size < 2 || set.has(left.at(-1)!) || ![...set].some((x) => hints.get(x)?.thick || (firm && hints.get(x)?.melts)) || [...set].filter((x) => !hints.get(x)?.facing).length === 0 || (firm && !holdsWithout([...set]))) continue;
       const others = left.filter((x) => !set.has(x));
       const way = straight.filter((g) => [...set].every((x) => others.every((o) => pass(x, o, g.line)[g.s > 0 ? 'up' : 'down'])))
         .map((g) => ({ g, far: Math.max(...[...set].map((x) => travel(x, others, g))) })).sort((a, b) => a.far - b.far)[0]?.g;
@@ -501,6 +522,26 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
     if (!bitten.has(key)) bitten.set(key, screwed(hints.get(a), b, solids, hints));
     return bitten.get(key)!;
   };
+
+  const touching = new Map<string, boolean>();
+  const touch = (a: string, b: string): boolean => {
+    const key = a < b ? `${a} ${b}` : `${b} ${a}`;
+    if (!touching.has(key)) touching.set(key, [0, 1, 2].some((line) => meets(inLine(a, line), inLine(b, line))));
+    return touching.get(key)!;
+  };
+  /** In how many pieces these parts lie, when what touches is one piece. */
+  const piecesOf = (of: readonly string[]): number => {
+    const open = new Set(of);
+    let k = 0;
+    for (; open.size > 0; k++) {
+      const next = [[...open][0]!];
+      open.delete(next[0]!);
+      for (let a = next.pop(); a !== undefined; a = next.pop()) for (const b of [...open]) if (touch(a, b)) { open.delete(b); next.push(b); }
+    }
+    return k;
+  };
+  /** Whether nothing is left hanging in the air when these parts come off. */
+  const holdsWithout = (ids: readonly string[]): boolean => piecesOf(left.filter((x) => !ids.includes(x))) <= piecesOf(left);
 
   const outOrder: { readonly id: string; readonly inside?: readonly FitStep[]; readonly way?: Go; readonly leg?: V3; readonly stuck?: true; readonly inWay?: readonly InWay[] }[] = [];
   while (left.length > 1) {
@@ -529,7 +570,15 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
     const first = <T>(of: readonly T[], look: (x: T) => (typeof outOrder)[number] | undefined): void => {
       for (const x of of) if (!next) next = look(x);
     };
-    first(left.filter((x) => hints.get(x)?.facing && !melts.includes(x)), (id) => slide({ id, asFaced: true }));
+    const faced = left.filter((x) => hints.get(x)?.facing && !melts.includes(x));
+    // First what leaves the rest in one piece: a finger goes on after the arm that holds it, also when it could be there before.
+    const firm = (t: Try): (typeof outOrder)[number] | undefined => (t.id !== left.at(-1) && holdsWithout([t.id]) ? slide(t) : undefined);
+    first(faced, (id) => firm({ id, asFaced: true }));
+    next ??= together(true);
+    // A part stays while a screw is in it, also when the drawn thread would let it go.
+    first(loose.filter((x) => !left.some((o) => o !== x && hints.get(o)?.thick && screwedTo(o, x))), (id) => firm({ id }));
+    first(left.filter((x) => hints.get(x)?.runsWith), (id) => firm({ id, turning: true }));
+    first(faced, (id) => slide({ id, asFaced: true }));
     // No screw can be reached now: what is screwed together inside comes out as one.
     next ??= together();
     first(loose, (id) => slide({ id }));
