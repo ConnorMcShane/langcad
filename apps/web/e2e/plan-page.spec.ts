@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The plan page (/dev/). Counts are computed here straight from docs/PLAN.md, not from the page's parser, so the
+ * The plan page (/dev/). Counts are computed here straight from docs/notes/PLAN.md, not from the page's parser, so the
  * page is checked against the file itself.
  */
 
-const PLAN_PATH = fileURLToPath(new URL('../../../docs/PLAN.md', import.meta.url));
+const PLAN_PATH = fileURLToPath(new URL('../../../docs/notes/PLAN.md', import.meta.url));
 const STATUSES = ['live', 'built', 'building', 'engine', 'planned'] as const;
 const LABELS: Record<(typeof STATUSES)[number], string> = {
   live: 'In your app',
@@ -41,7 +41,7 @@ async function openPlan(page: Page, width: number, theme: 'dark' | 'light' = 'da
   await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
 }
 
-test('the plan page counts what is left from docs/PLAN.md', async ({ page }) => {
+test('the plan page counts what is left from docs/notes/PLAN.md', async ({ page }) => {
   const errors: string[] = [];
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());

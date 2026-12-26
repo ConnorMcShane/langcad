@@ -1,5 +1,5 @@
 /**
- * Helix curves: the kernel operation `helix` (contract.ts). Research: docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md section 4.
+ * Helix curves: the kernel operation `helix` (contract.ts). Research: docs/notes/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md section 4.
  * A cylindrical helix is the library's own curve. A conical one (an end radius) is a spline through densely sampled points
  * of the helix; the spline's length is checked against a numerical integral in the tests.
  */

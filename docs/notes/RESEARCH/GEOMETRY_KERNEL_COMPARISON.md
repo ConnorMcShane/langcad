@@ -154,7 +154,7 @@ Conclusion: an LGPL-2.1 wasm is acceptable for a product if the `.wasm` is a sep
 
 ## brepjs
 
-See docs/RESEARCH/notes/P0-03-brepjs.md (owned by mission P0-03). In brief, from the npm tarball [V]: brepjs 20.32.2 is Apache-2.0, and its peer dependencies include `occt-wasm` ^5.0.0 among other kernels (`brepjs-opencascade`, `brepkit-wasm`, `brepjs-manifold`). So brepjs is a higher-level layer that can sit on occt-wasm. Whether it provides a feature history is not covered here.
+See docs/notes/RESEARCH/notes/P0-03-brepjs.md (owned by mission P0-03). In brief, from the npm tarball [V]: brepjs 20.32.2 is Apache-2.0, and its peer dependencies include `occt-wasm` ^5.0.0 among other kernels (`brepjs-opencascade`, `brepkit-wasm`, `brepjs-manifold`). So brepjs is a higher-level layer that can sit on occt-wasm. Whether it provides a feature history is not covered here.
 
 ## Reproduce
 

@@ -313,10 +313,10 @@ describe('splitRow and helpers', () => {
   });
 });
 
-describe('docs/PLAN.md', () => {
+describe('docs/notes/PLAN.md', () => {
   it('reads with no problems', () => {
     const here = fileURLToPath(new URL('.', import.meta.url));
-    const source = readFileSync(`${here}../../../../docs/PLAN.md`, 'utf8');
+    const source = readFileSync(`${here}../../../../docs/notes/PLAN.md`, 'utf8');
     const plan = parsePlan(source);
     expect(plan.problems).toEqual([]);
     expect(plan.releases.length).toBeGreaterThan(0);
@@ -342,7 +342,7 @@ describe('what is left', () => {
     expect(plan.problems[0]!.message).toContain('"soon"');
   });
   it('the real file has no problems and something left', () => {
-    const plan = parsePlan(readFileSync(fileURLToPath(new URL('../../../../docs/PLAN.md', import.meta.url)), 'utf8'));
+    const plan = parsePlan(readFileSync(fileURLToPath(new URL('../../../../docs/notes/PLAN.md', import.meta.url)), 'utf8'));
     expect(plan.problems).toEqual([]);
   });
 });

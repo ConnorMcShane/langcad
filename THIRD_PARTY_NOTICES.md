@@ -3118,7 +3118,7 @@ SOFTWARE.
 - Version: gemma-4-E4B-it.
 - Licence: Apache-2.0.
 - Shipped with the app: no. Not in the app. The user downloads the weights.
-- Notice: Licence as recorded in docs/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.
+- Notice: Licence as recorded in docs/notes/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.
 - Source: https://huggingface.co/google/gemma-4-E4B-it.
 
 **Apache License 2.0 (verbatim copy of the standard text)** (scripts/third-party/texts/Apache-2.0.txt)
@@ -3548,7 +3548,7 @@ SOFTWARE.
 - Version: Qwen3.5-9B, Qwen3.5-4B.
 - Licence: Apache-2.0.
 - Shipped with the app: no. Not in the app. The user downloads the weights.
-- Notice: Copyright 2026 Alibaba Cloud. Licence as recorded in docs/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.
+- Notice: Copyright 2026 Alibaba Cloud. Licence as recorded in docs/notes/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.
 - Source: https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE.
 
 **Apache License 2.0 (verbatim copy of the standard text)** (scripts/third-party/texts/Apache-2.0.txt)

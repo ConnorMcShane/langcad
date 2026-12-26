@@ -22,7 +22,7 @@ The language describes stable geometric constructions and operations, parameters
 
 **Decision:** use `@salusoft89/planegcs` (the FreeCAD solver compiled to WASM), in a worker, behind our own `SketchSolver` interface.
 
-**Why:** in our tests it solved a 100-line chain in 4.4 ms against 86 ms for a custom TypeScript solver, reported correct degrees of freedom, and named the redundant and conflicting constraints. Details are in `RESEARCH/SKETCH_SOLVER_COMPARISON.md`.
+**Why:** in our tests it solved a 100-line chain in 4.4 ms against 86 ms for a custom TypeScript solver, reported correct degrees of freedom, and named the redundant and conflicting constraints. Details are in `notes/RESEARCH/SKETCH_SOLVER_COMPARISON.md`.
 
 **Consequences:**
 - It is LGPL. Ship it as a separate, replaceable WASM file with its licence text. The licence audit (P0-14) must confirm the obligations.
@@ -38,7 +38,7 @@ The language describes stable geometric constructions and operations, parameters
 
 **Decision:** build on `occt-wasm`, pinned to exactly 5.27.0, inside a dedicated module worker and behind our own kernel adapter. `brepjs` 20.32.2 may be used inside the adapter where it clearly saves work (for example threads and 3MF). Neither library's types may appear outside `packages/kernel`.
 
-**Why:** it passed all volume, STEP, tessellation and browser-worker checks; needs no special cross-origin headers; has TypeScript types; and is the only candidate exposing typed OCCT operation history, which persistent face and edge references need. Details are in `RESEARCH/GEOMETRY_KERNEL_COMPARISON.md` and `RESEARCH/notes/P0-03-brepjs.md`.
+**Why:** it passed all volume, STEP, tessellation and browser-worker checks; needs no special cross-origin headers; has TypeScript types; and is the only candidate exposing typed OCCT operation history, which persistent face and edge references need. Details are in `notes/RESEARCH/GEOMETRY_KERNEL_COMPARISON.md` and `notes/RESEARCH/notes/P0-03-brepjs.md`.
 
 **Risks:**
 - One effective maintainer and frequent breaking releases. The adapter and exact pin contain this. replicad is the fallback.
@@ -63,13 +63,13 @@ The language describes stable geometric constructions and operations, parameters
 - llama.cpp is the official release build b13269, at `~/models/llama.cpp/llama-server`. Homebrew cannot install it on macOS 14.
 - First check on 2026-12-14: Gemma turned "Make the wall thickness 3mm" into the correct `modify_parameter` call at 25 tokens per second, with other agents running.
 
-Details: `RESEARCH/LLM_PROVIDER_ARCHITECTURE.md` and `RESEARCH/LOCAL_AI_MODELS.md`.
+Details: `notes/RESEARCH/LLM_PROVIDER_ARCHITECTURE.md` and `notes/RESEARCH/LOCAL_AI_MODELS.md`.
 
 ## ADR-004: parametric document design
 
 **Date:** 2026-12-14. **Status:** accepted, subject to P0-27.
 
-**Decision:** follow `RESEARCH/PARAMETRIC_ARCHITECTURE.md`: a plain JSON document, our own expression parser with units, a dependency graph with cached incremental regeneration, patch-based undo in which one AI request is one step, and provenance keys with a fingerprint fallback for faces and edges.
+**Decision:** follow `notes/RESEARCH/PARAMETRIC_ARCHITECTURE.md`: a plain JSON document, our own expression parser with units, a dependency graph with cached incremental regeneration, patch-based undo in which one AI request is one step, and provenance keys with a fingerprint fallback for faces and edges.
 
 **Open risks:** boolean history from occt-wasm is undecoded (P0-23), and the fingerprint thresholds are untested on real geometry.
 
@@ -106,7 +106,7 @@ Details: `RESEARCH/LLM_PROVIDER_ARCHITECTURE.md` and `RESEARCH/LOCAL_AI_MODELS.m
 
 **Date:** 2026-12-15. **Status:** accepted. These apply before the app is shared in any form. Local development is unaffected.
 
-Full audit: `RESEARCH/LICENCE_AUDIT.md`.
+Full audit: `notes/RESEARCH/LICENCE_AUDIT.md`.
 
 **Required before release:**
 - Serve the kernel and solver WASM files, with their loader scripts, from configurable URLs so a user can replace them.
@@ -205,7 +205,7 @@ Full audit: `RESEARCH/LICENCE_AUDIT.md`.
 
 **Date:** 2026-12-17. **Status:** accepted. The user approved the list of additions in the chat on this date.
 
-**Decision:** the document format gains the kinds `split`, `deleteBody`, `sweep`, `loft`, `helix`, `thread` and `import`, and the extrude extent `toPlane`. Details and file ownership: `docs/RESEARCH/P7_FORMAT_PROPOSAL.md`.
+**Decision:** the document format gains the kinds `split`, `deleteBody`, `sweep`, `loft`, `helix`, `thread` and `import`, and the extrude extent `toPlane`. Details and file ownership: `docs/notes/RESEARCH/P7_FORMAT_PROPOSAL.md`.
 
 - The schema version stays 1. Nothing existing changes, and a file saved earlier saves back to the same bytes.
 - An older app version does not know the new kinds: it keeps them unread and says so.
@@ -280,7 +280,7 @@ The user's answers to the open items on the plan page (D1 to D4 and D6). Each li
 
 **Date:** 2026-12-21. **Status:** accepted by the user.
 
-**Decision:** the project no longer uses sub-agents, worktree agents, or the orchestrator guard hook. The agent definitions in `.claude/agents/` and the hook in `.claude/hooks/` were removed. The working method is `docs/AGENT_WORKFLOW.md`, and `CLAUDE.md` is rewritten to match. The project default model is Haiku.
+**Decision:** the project no longer uses sub-agents, worktree agents, or the orchestrator guard hook. The agent definitions in `.claude/agents/` and the hook in `.claude/hooks/` were removed. The working method is `docs/notes/AGENT_WORKFLOW.md`, and `CLAUDE.md` is rewritten to match. The project default model is Haiku.
 
 **Why:** the user has limited tokens for the week. Sub-agents and worktrees spent much of it on merging, re-running tests and reports.
 

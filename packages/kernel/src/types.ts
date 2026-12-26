@@ -2,7 +2,7 @@
  * Public kernel types. Provisional: contracts change when the parametric layer lands.
  * Nothing here refers to occt-wasm. Lengths are millimetres, angles are radians.
  * The operation-level contract (KernelOp, KernelResult, HistoryMapping) follows
- * docs/RESEARCH/PARAMETRIC_ARCHITECTURE.md section 6, with the differences listed in the package README.
+ * docs/notes/RESEARCH/PARAMETRIC_ARCHITECTURE.md section 6, with the differences listed in the package README.
  */
 
 export type Vec3 = readonly [number, number, number];

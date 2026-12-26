@@ -8,7 +8,7 @@ export const MAX_IMPORT_BYTES = 50 * 1024 * 1024;
 
 /**
  * Largest mesh (STL or 3MF, all objects together) that is read into a solid. Sewing 100,000 triangles takes about 10 s on
- * the measured machine (docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md, section 6c), so a larger mesh is refused rather than
+ * the measured machine (docs/notes/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md, section 6c), so a larger mesh is refused rather than
  * left to run for minutes in the worker.
  */
 export const MAX_MESH_TRIANGLES = 100_000;

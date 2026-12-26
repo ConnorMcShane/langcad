@@ -186,7 +186,7 @@ immediately handing the work back.
 ## 3.2 Concurrent mission workflow
 
 Opus must operate a continuous, parallel delegation cycle. The full
-protocol is in `docs/AGENT_WORKFLOW.md`.
+protocol is in `docs/notes/AGENT_WORKFLOW.md`.
 
 1.  Find every mission whose dependencies are merged and whose files do
     not overlap with a running mission.
@@ -291,7 +291,7 @@ The configuration is in the repository:
 -   `CLAUDE.md` gives the orchestrator and subagent rules.
 
 Subagents do not spawn further subagents, so Opus keeps control of
-concurrency. Preserve progress in `docs/PROGRESS.md` so work can resume
+concurrency. Preserve progress in `docs/notes/PROGRESS.md` so work can resume
 in a new session. Verify from the transcripts that agents use Haiku.
 
   -----------------------------------------------------------------------
@@ -344,12 +344,12 @@ Maintain:
 -   `docs/ROADMAP.md` --- milestones and dependencies.
 -   `docs/DECISIONS.md` --- architecture decision records.
 -   `docs/TESTING.md` --- test strategy and commands.
--   `docs/AGENT_WORKFLOW.md` --- mission delegation protocol.
--   `docs/PROGRESS.md` --- completed and outstanding work.
+-   `docs/notes/AGENT_WORKFLOW.md` --- mission delegation protocol.
+-   `docs/notes/PROGRESS.md` --- completed and outstanding work.
 -   `docs/KNOWN_LIMITATIONS.md` --- known issues and limitations.
--   `docs/RESEARCH/` --- investigation reports and benchmark results.
+-   `docs/notes/RESEARCH/` --- investigation reports and benchmark results.
 
-Opus updates `docs/PROGRESS.md` after every completed mission. Subagents do
+Opus updates `docs/notes/PROGRESS.md` after every completed mission. Subagents do
 not edit it, which avoids conflicts between parallel branches.
 
 ------------------------------------------------------------------------
@@ -368,7 +368,7 @@ unsuitable CAD kernel or abstraction.
 
 The investigations below are mandatory. They are mostly independent, so run
 them concurrently, with one researcher per candidate or question.
-`docs/PROGRESS.md` contains the ready-to-launch Phase 0 waves.
+`docs/notes/PROGRESS.md` contains the ready-to-launch Phase 0 waves.
 
 ## 4.1 OCCT integration options
 
@@ -433,7 +433,7 @@ parameter management and sketch constraint solving.
 
 ### Required output
 
-Produce `docs/RESEARCH/GEOMETRY_KERNEL_COMPARISON.md` containing:
+Produce `docs/notes/RESEARCH/GEOMETRY_KERNEL_COMPARISON.md` containing:
 
 -   Comparison table.
 -   Evidence and links to primary documentation/repositories.
@@ -477,7 +477,7 @@ changes geometry colours.
 
 ### Required output
 
-`docs/RESEARCH/SKETCH_SOLVER_COMPARISON.md`, including a working proof
+`docs/notes/RESEARCH/SKETCH_SOLVER_COMPARISON.md`, including a working proof
 of concept where practical.
 
 ## 4.3 Parametric feature-history architecture
@@ -508,7 +508,7 @@ referenced face or edge can no longer be resolved.
 
 ### Required output
 
-`docs/RESEARCH/PARAMETRIC_ARCHITECTURE.md`, with a proposed document
+`docs/notes/RESEARCH/PARAMETRIC_ARCHITECTURE.md`, with a proposed document
 schema and regeneration strategy.
 
 ## 4.4 Browser performance investigation
@@ -548,7 +548,7 @@ caching and incremental regeneration.
 
 ### Required output
 
-`docs/RESEARCH/PERFORMANCE_BENCHMARKS.md`.
+`docs/notes/RESEARCH/PERFORMANCE_BENCHMARKS.md`.
 
 Do not conclude that OCCT is too slow based on assumptions or
 comparisons with a different class of geometry operation. Benchmark
@@ -581,7 +581,7 @@ Investigate:
 
 ### Required output
 
-`docs/RESEARCH/VIEWPORT_AND_SELECTION.md` and a small working selection
+`docs/notes/RESEARCH/VIEWPORT_AND_SELECTION.md` and a small working selection
 prototype.
 
 ## 4.6 LLM provider abstraction investigation
@@ -617,7 +617,7 @@ Keep all provider-specific logic outside the CAD domain layer.
 
 ### Required output
 
-`docs/RESEARCH/LLM_PROVIDER_ARCHITECTURE.md`, with example interfaces
+`docs/notes/RESEARCH/LLM_PROVIDER_ARCHITECTURE.md`, with example interfaces
 and provider capability matrix.
 
 ## 4.7 llama.cpp and vision-model investigation
@@ -646,7 +646,7 @@ Qwen family. Verify the exact model architecture and llama.cpp support.
 
 ### Required output
 
-`docs/RESEARCH/LOCAL_AI_MODELS.md`.
+`docs/notes/RESEARCH/LOCAL_AI_MODELS.md`.
 
 ## 4.8 Image-to-CAD feasibility investigation
 
@@ -680,7 +680,7 @@ manufacturing tolerances.
 
 ### Required output
 
-`docs/RESEARCH/IMAGE_TO_CAD_ARCHITECTURE.md`, including a practical
+`docs/notes/RESEARCH/IMAGE_TO_CAD_ARCHITECTURE.md`, including a practical
 first-version scope.
 
 ## 4.9 Licensing and dependency audit
@@ -705,7 +705,7 @@ Do not copy code from a project without understanding its licence.
 
 ### Required output
 
-`docs/RESEARCH/LICENCE_AUDIT.md`.
+`docs/notes/RESEARCH/LICENCE_AUDIT.md`.
 
 ## 4.10 Phase 0 architecture decision review
 
@@ -2040,7 +2040,7 @@ predominantly Haiku-implemented engineering project.
 The final deliverable must be a working, tested, professional parametric
 CAD application with integrated local and cloud AI capabilities.
 
-**Begin with Phase 0**, by launching the waves in `docs/PROGRESS.md`.
+**Begin with Phase 0**, by launching the waves in `docs/notes/PROGRESS.md`.
 Research the geometry kernel options,
 investigate brepjs and the constraint solver options, validate
 performance, complete the proof of concepts and establish the

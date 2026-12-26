@@ -1,5 +1,5 @@
 /**
- * ISO metric thread grooves: the kernel operation `thread` (contract.ts). Research: docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md
+ * ISO metric thread grooves: the kernel operation `thread` (contract.ts). Research: docs/notes/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md
  * section 5. The profile constants are ISO 68-1 / ISO 262: external minor = d - 1.22687 P (depth 0.61343 P); internal minor
  * D1 = d - 1.08253 P (depth 0.54127 P). External: crest flat P/8 at the major, flanks at 30 degrees, root flat P/6 at the minor
  * (P - P/8 - 2 * 0.61343 P tan 30). Internal (30 degrees too): flat

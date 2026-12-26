@@ -17,7 +17,7 @@ Draw a sketch, extrude it, add holes and fillets, and change any size later. Or 
 
 <p align="center"><a href="https://youtu.be/oVWjCdTCypM">Watch the tour on YouTube</a> (3 min 20 s, with sound and captions): one request to an AI becomes a desk lamp, which is then changed by hand.</p>
 
-> **Status:** in active development. The app works, and the [plan](docs/PLAN.md) shows what is live and what comes next.
+> **Status:** version 0.1, in active development. The app works. The language can still change between versions.
 
 ## Contents
 
@@ -181,6 +181,8 @@ Read [the architecture](docs/ARCHITECTURE.md) for how a change flows, and [the d
 npm run typecheck && npm test    # types and unit tests
 npm run test:e2e                 # browser tests
 ```
+
+Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) says how to report a fault, add a part or change the code.
 
 ## What it cannot do yet
 

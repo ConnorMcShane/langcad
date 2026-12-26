@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 11:42
+Updated: 2026-12-26 11:43
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 11:43 | The public repo is tidied: work notes in `docs/notes`, a page for contributors, forms for issues, and automatic tests on GitHub |
 | 2026-12-26 11:42 | A size changed in a sketch is written where the program says it. A rect, a grid or a ring keeps its one line, where it was written out as loose points before. The holes of a grid change together as you type, a rect stays about its center, and dragging a label changes nothing in the text (its place on such a shape is not kept in the project) |
 | 2026-12-26 11:27 | Changing a joint in its window changes only that setting in its line. A hinge on a motor was pinned to fixed numbers as soon as its window was closed with OK, and no longer followed the motor |
 | 2026-12-26 11:18 | A mirror has its pencil button in the list of steps, like every other step with a window |

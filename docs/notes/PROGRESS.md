@@ -1,17 +1,17 @@
 # Where things stand
 
-The short way into this project for someone who starts on it, a person or an AI. What comes next is in `PLAN.md`, and why things are as they are is in `DECISIONS.md`.
+The short way into this project for someone who starts on it, a person or an AI. What comes next is in `PLAN.md`, and why things are as they are is in `../DECISIONS.md`.
 
 ## The idea
 
-The model is a program in the LangCAD language (ADR-019). That text is the only source: the app's list of steps is worked out from it, and every click in the app changes the text. Read `CAD_LANGUAGE.md` first, then `ARCHITECTURE.md`.
+The model is a program in the LangCAD language (ADR-019). That text is the only source: the app's list of steps is worked out from it, and every click in the app changes the text. Read `../CAD_LANGUAGE.md` first, then `../ARCHITECTURE.md`.
 
 ## Where to look
 
 | Piece | Where |
 |---|---|
 | The language: parser, compiler, writer back to text, guide for models | `packages/language/src/lang` |
-| Parts to buy, with their sizes | `packages/language/src/data/parts`, how to add one in `PARTS_LIBRARY.md` |
+| Parts to buy, with their sizes | `packages/language/src/data/parts`, how to add one in `../PARTS_LIBRARY.md` |
 | The geometry kernel and the sketch solver | `packages/kernel`, `packages/solver` |
 | The open model: its text, its steps and undo; the format of a saved project | `packages/document/src/store/document-store.ts`, `src/persistence/envelope.ts` |
 | Build, report, pictures, guide, drawings, files for printing, command line | `packages/engine` (examples in `examples/*.cad`) |

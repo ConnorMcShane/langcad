@@ -1,5 +1,5 @@
 /**
- * Lofts: the kernel operation `loft` (contract.ts). Research: docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md section 3.
+ * Lofts: the kernel operation `loft` (contract.ts). Research: docs/notes/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md section 3.
  *
  * A loft joins two or more section profiles (outer loops, no holes). Each lateral face is named by the section edge it
  * came from and the span it covers: `lat:<label>@<s>-<s+1>` between two sections, or `lat:<label>@apex-0` and

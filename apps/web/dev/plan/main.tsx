@@ -1,12 +1,12 @@
 /**
- * Development-only plan page at /dev/ and /dev/index.html. It reads docs/PLAN.md at build time (Vite ?raw import), so an
+ * Development-only plan page at /dev/ and /dev/index.html. It reads docs/notes/PLAN.md at build time (Vite ?raw import), so an
  * edit to that file appears on the page without code changes. It is excluded from the production build.
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../src/styles/tokens.css';
 import './plan.css';
-import planSource from '../../../../docs/PLAN.md?raw';
+import planSource from '../../../../docs/notes/PLAN.md?raw';
 import { PlanPage } from './PlanPage';
 import { followTheme } from './theme';
 

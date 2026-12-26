@@ -1,6 +1,6 @@
 # LLM provider architecture (P0-11, spec 4.6 and 5.5)
 
-Status: research complete, 2026-12-14. Mission P0-11. Companion file: `docs/RESEARCH/LOCAL_AI_MODELS.md` (local models, llama.cpp flags, memory).
+Status: research complete, 2026-12-14. Mission P0-11. Companion file: `docs/notes/RESEARCH/LOCAL_AI_MODELS.md` (local models, llama.cpp flags, memory).
 Proof of concept: `poc/P0-11/schema-adapters/` (internal types, three adapters, 16 fixture tests, all passing). Memory estimator: `poc/P0-11/memory-estimate/estimate.mjs`.
 
 No paid API was called. No model weights were downloaded. llama.cpp is not installed on this machine (`which llama-server` returns nothing), so nothing in this document was measured against a running llama-server. Everything about llama-server is from source and docs, and is labelled as such.
@@ -254,7 +254,7 @@ What the PoC does not prove:
 2. **Schema plus tools on each provider** is [U] for Anthropic and OpenAI. Keep the `submit_plan` pattern as the default until tested.
 3. **OpenAI model capabilities** come from a config table and can go stale. Add a test that fails when the table lists a model the API no longer returns.
 4. **Anthropic cancellation billing** is [U].
-5. **llama.cpp release history** is inconsistent across sources. Pin a build tag in the backend's setup notes and record it in `docs/PROGRESS.md` once installed.
+5. **llama.cpp release history** is inconsistent across sources. Pin a build tag in the backend's setup notes and record it in `docs/notes/PROGRESS.md` once installed.
 6. **Chat Completions for OpenAI** is not implemented. Only Responses is covered. Fine for v1 if OpenAI is a fallback rather than the default.
 7. **Interface deviation from spec 5.5:** `getCapabilities` is async, and `generate` is derived from `stream`. Both are deliberate and should be confirmed by the orchestrator, because the spec text is a sketch.
 

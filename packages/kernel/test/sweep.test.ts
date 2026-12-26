@@ -2,7 +2,7 @@
  * Sweeps and paths on the real kernel. Every volume is checked against a hand calculation (mm^3, within 0.1 %), every
  * result is valid, closed and one solid per profile, and every face is named from its source. The round corner's hand
  * value is derived in the test: the two legs less their overlap, plus the round transition (a quarter disc of radius
- * w/2 and height h). Research: docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md section 2.
+ * w/2 and height h). Research: docs/notes/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md section 2.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { KernelSession } from '../src/session.js';

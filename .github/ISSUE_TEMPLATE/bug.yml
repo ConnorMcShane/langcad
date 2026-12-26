@@ -1,0 +1,21 @@
+name: Something is wrong
+description: A part comes out wrong, the app stops, or a message makes no sense
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: program
+    attributes:
+      label: The program
+      description: In the app, choose Program and copy the text. The shorter the program that still shows the fault, the better. Issues are public, so leave out what you want to keep to yourself.
+      render: text
+  - type: input
+    id: where
+    attributes:
+      label: Browser and computer
+      placeholder: Chrome 143, macOS 14

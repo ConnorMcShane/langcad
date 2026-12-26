@@ -314,7 +314,7 @@
       "licence": "Apache-2.0",
       "shipped": false,
       "where": "Not in the app. The user downloads the weights.",
-      "notice": "Licence as recorded in docs/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.",
+      "notice": "Licence as recorded in docs/notes/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.",
       "sources": [
         "https://huggingface.co/google/gemma-4-E4B-it"
       ],
@@ -353,7 +353,7 @@
       "licence": "Apache-2.0",
       "shipped": false,
       "where": "Not in the app. The user downloads the weights.",
-      "notice": "Copyright 2026 Alibaba Cloud. Licence as recorded in docs/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.",
+      "notice": "Copyright 2026 Alibaba Cloud. Licence as recorded in docs/notes/RESEARCH/LICENCE_AUDIT.md. The model card was not re-checked for this notice.",
       "sources": [
         "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE"
       ],

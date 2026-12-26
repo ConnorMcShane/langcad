@@ -1,5 +1,5 @@
 /**
- * Typed kernel errors, shaped to the GeometryKernel contract (docs/RESEARCH/PARAMETRIC_ARCHITECTURE.md
+ * Typed kernel errors, shaped to the GeometryKernel contract (docs/notes/RESEARCH/PARAMETRIC_ARCHITECTURE.md
  * section 6). `code` is the contract set. `reason` says which failure it was (for example
  * SELF_INTERSECTING_PROFILE). Every error names the feature and gives a likely cause.
  * Nothing here refers to occt-wasm: the adapter maps library errors onto these.

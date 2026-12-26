@@ -1,9 +1,9 @@
 /**
- * Strict reader for docs/PLAN.md. It never guesses and never drops a row silently: every problem becomes a
+ * Strict reader for docs/notes/PLAN.md. It never guesses and never drops a row silently: every problem becomes a
  * Problem with its line number, and the page shows the list. Rows that cannot be read are left out of the counts
  * and the timeline, and the problem stays visible until the file is fixed.
  *
- * Expected layout (see the top of docs/PLAN.md):
+ * Expected layout (see the top of docs/notes/PLAN.md):
  *   Updated: YYYY-MM-DD HH:MM
  *   ## Decisions  table: ID | Decision | Options | Recommendation | Asked (open decisions only; may be empty)
  *   ## Left to do table: Step | Item | Status | What you get. Rows of one step stand together, in the order of the work.

@@ -1,5 +1,5 @@
 /**
- * The operation-level GeometryKernel contract (docs/RESEARCH/PARAMETRIC_ARCHITECTURE.md section 6).
+ * The operation-level GeometryKernel contract (docs/notes/RESEARCH/PARAMETRIC_ARCHITECTURE.md section 6).
  * Operations are the unit of work. Tokens are valid only in the session that issued them and are
  * never persisted. History is positional, and unchanged sub-shapes are reported as `same`.
  */

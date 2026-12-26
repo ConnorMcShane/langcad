@@ -1,0 +1,52 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  units:
+    name: Types, unit tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Unit tests
+        run: |
+          failed=0
+          for dir in packages/* apps/*; do
+            grep -q '"test"' "$dir/package.json" || continue
+            echo "::group::$dir"
+            (cd "$dir" && npx vitest run) || { failed=1; echo "::error::Tests failed in $dir"; }
+            echo "::endgroup::"
+          done
+          exit $failed
+      - run: npm run build
+
+  browser:
+    name: The built app in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e:prod

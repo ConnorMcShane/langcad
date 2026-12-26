@@ -2,7 +2,7 @@
  * ISO metric thread grooves on the real kernel. Each case cuts the groove from a rod (external) or from a block with a bore
  * (internal) with the existing `cut` operation, and checks the result's volume against the hand value: the body's volume
  * less the groove's volume inside it (Pappus, A * 2 pi * r_c * turns). The groove's own volume is checked against its
- * hand value too. Research: docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md section 5.
+ * hand value too. Research: docs/notes/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md section 5.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { KernelSession } from '../src/session.js';

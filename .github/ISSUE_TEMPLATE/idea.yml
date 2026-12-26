@@ -1,0 +1,11 @@
+name: An idea
+description: Something the app or the language should be able to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want to make, and what is in the way?
+      description: The part or the machine you have in mind helps more than the name of a tool.
+    validations:
+      required: true

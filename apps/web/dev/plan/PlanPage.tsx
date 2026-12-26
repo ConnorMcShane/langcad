@@ -10,7 +10,7 @@ import { LeftSection } from './LeftSection';
 import { overallOf, parsePlan, type Plan } from './parse-plan';
 
 /** The plan, in the order a reader asks: what do you need from me, how far is it, what is left, what is new, and what is there already. */
-export function PlanPage({ source }: { /** The text of docs/PLAN.md. */ source: string }) {
+export function PlanPage({ source }: { /** The text of docs/notes/PLAN.md. */ source: string }) {
   const plan: Plan = useMemo(() => parsePlan(source), [source]);
   const answers = useAnswers();
   return (
@@ -35,7 +35,7 @@ export function PlanPage({ source }: { /** The text of docs/PLAN.md. */ source: 
       </header>
       {plan.problems.length > 0 ? (
         <section className="problems" role="alert" aria-labelledby="problems-title">
-          <h2 id="problems-title">{plan.problems.length} {plan.problems.length === 1 ? 'problem' : 'problems'} in docs/PLAN.md</h2>
+          <h2 id="problems-title">{plan.problems.length} {plan.problems.length === 1 ? 'problem' : 'problems'} in docs/notes/PLAN.md</h2>
           <p className="problems-note">Rows with problems are left out until the file is fixed.</p>
           <ul>
             {plan.problems.map((p, i) => (

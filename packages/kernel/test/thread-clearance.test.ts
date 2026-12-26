@@ -9,7 +9,7 @@
  *
  * Mating: a bolt and a nut on one axis. The nut's groove is half a pitch from the bolt's (its groove centred on the bolt's
  * tooth). With clearance c the flanks are apart by c times the flank slope, measured across the flank normal; with zero
- * clearance they touch. Intersection and distance are measured on the kernel. Research: docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md.
+ * clearance they touch. Intersection and distance are measured on the kernel. Research: docs/notes/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { KernelSession } from '../src/session.js';

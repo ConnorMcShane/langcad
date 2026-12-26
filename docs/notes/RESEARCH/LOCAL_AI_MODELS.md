@@ -1,6 +1,6 @@
 # Local AI models and llama.cpp on a 16 GB M2 MacBook Air (P0-11, spec 4.7 and 10.6)
 
-Status: research complete, 2026-12-14. Mission P0-11. Companion: `docs/RESEARCH/LLM_PROVIDER_ARCHITECTURE.md`.
+Status: research complete, 2026-12-14. Mission P0-11. Companion: `docs/notes/RESEARCH/LLM_PROVIDER_ARCHITECTURE.md`.
 Machine: Apple M2 (`hw.model` Mac14,2), 16 GiB unified memory (`hw.memsize` 17179869184), macOS 14.2 (23C64), `iogpu.wired_limit_mb` 0 (default). Read with `sysctl`, not changed.
 
 Nothing was downloaded and llama.cpp is not installed (`which llama-server` returns nothing). Every memory figure below is an estimate from file sizes and model configs. No token rate, peak RSS or tool-call success rate has been measured. Section 7 defines the benchmark that must run before the planner is committed to a model.

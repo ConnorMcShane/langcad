@@ -1,5 +1,5 @@
 /**
- * Paths and sweeps: the kernel operations `path` and `sweep` (contract.ts). Research: docs/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md
+ * Paths and sweeps: the kernel operations `path` and `sweep` (contract.ts). Research: docs/notes/RESEARCH/R6_SWEEP_LOFT_THREAD_IMPORT.md
  * sections 2 and 7.
  *
  * A path is a chain of connected lines, arcs and splines. It is refused when its edges meet each other, fold back, or

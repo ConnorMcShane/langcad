@@ -17,7 +17,7 @@ Mission R6-00, 2026-12-17. Branch `r6-00-research`. Research only: no product co
 |---|---|---|
 | Node | v25.9.0 | `node -v` |
 | npm | 11.12.1 | `npm -v` |
-| occt-wasm (pinned, installed in the worktree and in `poc/r6`) | 5.27.0, OCCT commit `a9620f61e167ebaef90a15d61d25ebe00a6a8720` | [occt-wasm SOURCE.txt](../../node_modules/occt-wasm/SOURCE.txt), lockfile line 1649 |
+| occt-wasm (pinned, installed in the worktree and in `poc/r6`) | 5.27.0, OCCT commit `a9620f61e167ebaef90a15d61d25ebe00a6a8720` | [occt-wasm SOURCE.txt](../../../node_modules/occt-wasm/SOURCE.txt), lockfile line 1649 |
 | occt-wasm, newer patch releases (not used) | v5.27.1 dated 14 Dec 2026 (bug fixes: closed rims, B-spline seams, offsets, out-of-memory errors; no sweep, loft, helix, thread or STEP change listed). v5.28.0 dated 15 Dec 2026 (conic curves, B-spline edit API) | [v5.27.1 release](https://github.com/andymai/occt-wasm/releases/tag/v5.27.1), [releases page](https://github.com/andymai/occt-wasm/releases) |
 | brepjs (ADR-002 allows it for threads and 3MF) | not installed in this mission. Its `brepjs-mesh2solid` package turns STL, OBJ, PLY and 3MF meshes into solids; not tested | [brepjs packages](https://github.com/andymai/brepjs/tree/main/packages), [brepjs README](https://github.com/andymai/brepjs) |
 | Machine during runs | 8 cores, load average 13 to 17 from other agents. **All times below are from a loaded machine and are roughly 1.5 to 3 times what an idle machine would show.** | `uptime` |
@@ -345,9 +345,9 @@ Helper modules: `scripts/common.mjs` (kernel init, polyline and rectangle wires,
 
 ## 13. Sources
 
-- occt-wasm, pinned: [npm package files](../../node_modules/occt-wasm/), [SOURCE.txt](../../node_modules/occt-wasm/SOURCE.txt), [repository](https://github.com/andymai/occt-wasm)
+- occt-wasm, pinned: [npm package files](../../../node_modules/occt-wasm/), [SOURCE.txt](../../../node_modules/occt-wasm/SOURCE.txt), [repository](https://github.com/andymai/occt-wasm)
 - occt-wasm v5.27.1 release notes: [release](https://github.com/andymai/occt-wasm/releases/tag/v5.27.1); latest releases: [releases](https://github.com/andymai/occt-wasm/releases)
 - brepjs packages (mesh2solid): [packages](https://github.com/andymai/brepjs/tree/main/packages)
 - Onshape help: [sweep](https://cad.onshape.com/help/Content/PartStudio/sweep.htm), [loft](https://cad.onshape.com/help/Content/loft.htm), [helix](https://cad.onshape.com/help/Content/helix.htm), [External Thread](https://cad.onshape.com/help/Content/PartStudio/external_thread.htm)
 - Onshape forum, modelled threads: [cosmetic thread thread](https://forum.onshape.com/discussion/9246/how-to-create-cosmetic-thread)
-- Project: `docs/DECISIONS.md` ADR-002, ADR-006, ADR-007, ADR-012; `docs/PLAN.md` R6 row and "Sweep and loft", "Helix and threads", "STEP and STL import"; `ai_native_parametric_cad_spec.md` sections 6.4, 6.5, 11.1
+- Project: `docs/DECISIONS.md` ADR-002, ADR-006, ADR-007, ADR-012; `docs/notes/PLAN.md` R6 row and "Sweep and loft", "Helix and threads", "STEP and STL import"; `ai_native_parametric_cad_spec.md` sections 6.4, 6.5, 11.1

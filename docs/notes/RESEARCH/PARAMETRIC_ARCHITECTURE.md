@@ -77,7 +77,7 @@ export type SketchEntity =                        // points, lines, circles, arc
 export interface SketchConstraint { readonly id: Id; readonly enabled: boolean; readonly constraint: SketchConstraintKind }
 ```
 
-Dimensional constraints hold a `ScalarInput`, so a parameter can drive a sketch. Solver output (degrees of freedom, conflict sets) is cache-only. The solver itself is the planegcs adapter from `docs/RESEARCH/SKETCH_SOLVER_COMPARISON.md`, and the document layer does not depend on it. The POC evaluates only the rectangle sketch (two distance constraints), not a general solve.
+Dimensional constraints hold a `ScalarInput`, so a parameter can drive a sketch. Solver output (degrees of freedom, conflict sets) is cache-only. The solver itself is the planegcs adapter from `docs/notes/RESEARCH/SKETCH_SOLVER_COMPARISON.md`, and the document layer does not depend on it. The POC evaluates only the rectangle sketch (two distance constraints), not a general solve.
 
 ### 1.2 Features (discriminated union)
 
@@ -531,8 +531,8 @@ Not done in this mission, and why: the UI, the real kernel adapter in a worker, 
 
 Local (this repository):
 - `ai_native_parametric_cad_spec.md`, sections 4.3, 5.3, 5.4, 6.1, 6.3, 6.6, 7, 12, 14.
-- `docs/RESEARCH/SKETCH_SOLVER_COMPARISON.md` (P0-05).
-- `docs/RESEARCH/GEOMETRY_KERNEL_COMPARISON.md` (P0-01), for the binding recommendation.
+- `docs/notes/RESEARCH/SKETCH_SOLVER_COMPARISON.md` (P0-05).
+- `docs/notes/RESEARCH/GEOMETRY_KERNEL_COMPARISON.md` (P0-01), for the binding recommendation.
 - `poc/P0-03/results.json` (fillet timing, Node).
 - `poc/P0-08/` (this mission's prototype, all paths above).
 

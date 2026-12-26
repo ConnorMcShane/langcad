@@ -1,6 +1,6 @@
 /**
  * A kernel session: issues string tokens for bodies, runs KernelOps, and implements the GeometryKernel
- * contract (docs/RESEARCH/PARAMETRIC_ARCHITECTURE.md section 6). Tokens start with the session id, so a
+ * contract (docs/notes/RESEARCH/PARAMETRIC_ARCHITECTURE.md section 6). Tokens start with the session id, so a
  * token from another session, or from before a crash, is rejected rather than resolved to the wrong body.
  * Nothing here is persisted: tokens and positions are transient.
  */
