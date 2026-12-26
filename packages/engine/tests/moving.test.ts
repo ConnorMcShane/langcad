@@ -138,6 +138,19 @@ drive = gears(pinion, gear_b)
       expect(b.report.motion!.travels[0]!.rolls).toEqual([{ body: 'small', on: 'base', turns: expect.closeTo(60 / (24 * Math.PI), 3) }]);
     }
   });
+  it('a slide without a stop is told, and one with a stop at each end is not', async () => {
+    const ways = async (program: string): Promise<unknown> => {
+      const b = await buildProgram(engine, program);
+      expect(b.report.ok).toBe(true);
+      return b.report.openEnds;
+    };
+    const free = rolling('along: X, from: -30 mm, to: 30 mm', TURNS);
+    expect(await ways(free)).toEqual([{ drive: 'run', ways: ['X', '-X'] }]);
+    expect(formatReport(free, (await buildProgram(engine, free)).report)).toMatch(/- run: .*no part stops it towards X or -X/);
+    const wall = (id: string, x: number): string => box(id, x, 0, 0, [4, 20, 20]);
+    expect(await ways(`${free}${wall('right', 50)}`)).toEqual([{ drive: 'run', ways: ['-X'] }]);
+    expect(await ways(`${free}${wall('right', 50)}${wall('left', -50)}`)).toBeUndefined();
+  });
   it('the order of the joints makes no difference', async () => {
     const program = rolling('along: X, to: 30 mm', TURNS);
     const lines = program.trimEnd().split('\n');

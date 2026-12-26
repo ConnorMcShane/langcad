@@ -4,6 +4,7 @@
 
 import { withoutPlay } from './no-play';
 import { floating } from './floating';
+import { openEnds, type OpenEnd } from './slide-ends';
 import { looseMotors } from './loose-motor';
 import { noPivot } from './no-pivot';
 import { offShaft } from './off-shaft';
@@ -63,6 +64,8 @@ export interface BuildReport {
   readonly expected: { readonly met: number; readonly of: number };
   /** How the parts move and what they run into. Absent when the program has one body, or is not finished. */
   readonly motion?: MotionReport;
+  /** The sliders that nothing stops, and which way they run off. */
+  readonly openEnds?: readonly OpenEnd[];
   /** What the shown bodies weigh whose material is known (grams, printed parts as if solid), and how many are left out. Only when a part to make has a material. */
   readonly weight?: { readonly grams: number; readonly without: number };
   /** What to make and what to buy. Empty when nothing is bought and there is one body. */
@@ -862,13 +865,14 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
   if (ok) missed.push(...withoutPlay(compiled, made, solids), ...pinWays(compiled, mechanism, bodies, solids), ...offShaft(compiled, mechanism, bodies, solids), ...noPivot(compiled, mechanism, bodies, solids), ...looseMotors(compiled, mechanism, solids, hints), ...(made.length > 0 && bodies.every((b) => b.visible) ? floating(compiled, solids, hints) : []), ...thinHoleWalls(compiled, made, all));
   if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }, solids));
+  const open = motion && bodies.every((b) => b.visible) ? openEnds(mechanism, solids, hints) : [];
   const visible = bodies.filter((b) => b.visible);
   const weights = weigh(doc, looks, visible);
   const weight = ok && made.some((b) => weights.has(b.id)) ? { grams: [...weights.values()].reduce((k, w) => k + w.grams, 0), without: visible.length - weights.size } : undefined;
   const parts = result ? withWeights(partsList(doc, bodies, result.paramValues, looks), weight ? weights : new Map()) : [];
   const bare = result ? bareParts(doc, result, parts) : [];
   const outside = ok ? outsideMotors(compiled, bodies) : [];
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare.length > 0 ? { bare } : {}), ...(outside.length > 0 ? { outside } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare.length > 0 ? { bare } : {}), ...(outside.length > 0 ? { outside } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}), ...(open.length > 0 ? { openEnds: open } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -955,7 +959,7 @@ export function formatReport(source: string, r: BuildReport): string {
     for (const t of r.motion.travels) {
       const free = t.hits.length === 0 ? 'no part runs into another on the way' : `runs into something at ${setting(t.drive, t.hits[0]!.value)}`;
       const ends = t.ends.map((e) => `; at ${setting(t.drive, e.value)} ${t.body === t.drive.body ? 'it' : t.body} lies at x ${n(e.min[0], 1)} to ${n(e.max[0], 1)}, y ${n(e.min[1], 1)} to ${n(e.max[1], 1)}, z ${n(e.min[2], 1)} to ${n(e.max[2], 1)}`).join('');
-      out.push(`- ${t.drive.id}: ${t.drive.body} ${t.drive.unit === 'angle' ? 'turns' : 'slides'} from ${setting(t.drive, t.drive.from)} to ${setting(t.drive, t.drive.to)}: ${free}${ends}${t.turns.map((w) => `; ${w.body} turns ${n(Math.abs(w.ratio), 3)} times as far${w.across ? '' : `, the ${w.ratio < 0 ? 'other' : 'same'} way round`}`).join('')}${(t.rolls ?? []).map((w) => `; ${w.body} rolls along the rack of ${w.on}, ${n(Math.abs(w.turns), 1)} turns from one end to the other`).join('')}`);
+      out.push(`- ${t.drive.id}: ${t.drive.body} ${t.drive.unit === 'angle' ? 'turns' : 'slides'} from ${setting(t.drive, t.drive.from)} to ${setting(t.drive, t.drive.to)}: ${free}${ends}${t.turns.map((w) => `; ${w.body} turns ${n(Math.abs(w.ratio), 3)} times as far${w.across ? '' : `, the ${w.ratio < 0 ? 'other' : 'same'} way round`}`).join('')}${(t.rolls ?? []).map((w) => `; ${w.body} rolls along the rack of ${w.on}, ${n(Math.abs(w.turns), 1)} turns from one end to the other`).join('')}${r.openEnds?.some((o) => o.drive === t.drive.id) ? `; no part stops it towards ${r.openEnds.find((o) => o.drive === t.drive.id)!.ways.join(' or ')}: pushed further than this, it comes off` : ''}`);
     }
   }
   if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {

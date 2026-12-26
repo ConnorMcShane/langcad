@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 18:01
+Updated: 2026-12-26 18:24
 
 ## Decisions
 
@@ -90,6 +90,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 18:24 | The build tells when nothing stops a sliding part at an end, so that no model says there is a stop when there is none. It is a fact and no warning: a drawer may come out |
 | 2026-12-26 18:01 | `gears(...)` may stand anywhere among the joints. Haiku wrote it one line above the slider, was refused, and gave up on a gear that was right |
 | 2026-12-26 17:44 | A gear on a carriage rolls along a rack that stands still, as in a camera slider or a lift (ADR-051, language 1.28). The build also finds teeth that run into each other when the steps of its check are as long as the teeth, and knows that such a gear goes in at the end of its rack. All three found by letting Haiku design a camera slider |
 | 2026-12-26 16:57 | The build says when a board or another library part hangs in the air: nothing lies against it and it does not stand on the table. Found in Haiku's second cat feeder, whose Pico had no posts under it |
