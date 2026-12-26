@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 09:33
+Updated: 2026-12-26 09:43
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 09:43 | A fillet or chamfer that fails because its edge runs on into the next one with a slight bend now says so, and what works: pick the next edge too, or the whole rim. It said to try a smaller size, which did not help |
 | 2026-12-26 09:33 | A mesh with a sealed hollow space in it, from an STL or 3MF file, comes in as a solid with that space, and can be cut and combined |
 | 2026-12-26 09:20 | An STL file with several parts in it, or a 3MF object made of several pieces, comes in as solids that can be cut and combined. Only files of one piece did before |
 | 2026-12-26 07:15 | A STEP file from another program often holds a loose surface beside its solids. One was enough to make the whole import impossible to cut, round or combine, or to give a wrong volume. Now the solids come in, and the step says how many surfaces were left out |

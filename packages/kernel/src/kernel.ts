@@ -48,6 +48,9 @@ const EMPTY_RESULT_REASON: Readonly<Record<'fuse' | 'cut' | 'intersect' | 'fille
 /** Millimetres per unit an import can name. */
 export const UNIT_TO_MM: Readonly<Record<ImportUnits, number>> = { mm: 1, cm: 10, m: 1000, in: 25.4 };
 
+/** A blend on one of two edges that meet at less than this (measured: from 7 to 19 degrees it can fail) has no clean place to end. */
+const SLIGHT_BEND = (20 * Math.PI) / 180;
+
 /** Sewing tolerance in mm. STL and 3MF coordinates are float32, so duplicate corners agree far closer than this. */
 export const SEW_TOLERANCE = 1e-4;
 
@@ -613,10 +616,36 @@ export class Kernel {
         // Only a straight edge has its middle on it, which is where the two faces are compared.
         return n !== undefined && m !== undefined && this.#occt.curve(edges[p]!).kind === 'line' && Math.abs(n[0] * m[0] + n[1] * m[1] + n[2] * m[2]) > 1 - 1e-9;
       });
-      return smooth ? new KernelError({ reason: 'EDGE_IS_SMOOTH', feature, message: 'an edge joins two faces with no corner' }) : undefined;
+      if (smooth) return new KernelError({ reason: 'EDGE_IS_SMOOTH', feature, message: 'an edge joins two faces with no corner' });
+      return this.#runsOn(edges, faces, adjacency, positions) ? new KernelError({ reason: 'EDGE_RUNS_ON', feature, message: 'an edge meets one that is not picked at a slight bend' }) : undefined;
     } finally {
       for (const h of [...edges, ...faces]) this.#occt.release(h);
     }
+  }
+
+  /** True when a picked edge goes on, round the same face, in an edge that is not picked, and their other two faces meet at less than SLIGHT_BEND. */
+  #runsOn(edges: readonly Handle[], faces: readonly Handle[], adjacency: readonly (readonly number[])[], positions: readonly number[]): boolean {
+    const ends = edges.map((e) => {
+      const vertices = this.#occt.subShapes(e, 'vertex');
+      const at = vertices.map((v) => this.#occt.vertexPoint(v));
+      for (const v of vertices) this.#occt.release(v);
+      return at;
+    });
+    return positions.some((p) =>
+      edges.some((_, q) => {
+        if (positions.includes(q)) return false;
+        const shared = adjacency[p]?.find((f) => adjacency[q]?.includes(f));
+        const mine = adjacency[p]?.find((f) => f !== shared);
+        const next = adjacency[q]?.find((f) => f !== shared);
+        if (shared === undefined || mine === undefined || next === undefined || mine === next) return false;
+        const at = ends[p]!.find((a) => ends[q]!.some((b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-6));
+        const n = at && this.#outwardAt(faces[mine]!, at);
+        const m = at && this.#outwardAt(faces[next]!, at);
+        const cos = n && m ? Math.abs(n[0] * m[0] + n[1] * m[1] + n[2] * m[2]) : 0;
+        // A blend goes along by itself where there is no bend at all.
+        return cos > Math.cos(SLIGHT_BEND) && cos < 1 - 1e-6;
+      }),
+    );
   }
 
   /** The outward normal of a planar or cylindrical face at a point on it, or undefined for other kinds. */

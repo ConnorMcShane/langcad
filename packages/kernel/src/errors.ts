@@ -31,6 +31,8 @@ export const KERNEL_REASONS = [
   'FILLET_FAILED',
   'EDGE_IS_SEAM',
   'EDGE_IS_SMOOTH',
+  /** An edge meets the next one at a slight bend, and only one of the two is picked: the blend has no place to end. */
+  'EDGE_RUNS_ON',
   'CHAMFER_FAILED',
   'SHELL_FAILED',
   'BOOLEAN_FAILED',
@@ -88,6 +90,7 @@ const CODE_OF_REASON: Readonly<Record<KernelReason, KernelErrorCode>> = {
   FILLET_FAILED: 'FAILED_OPERATION',
   EDGE_IS_SEAM: 'FAILED_OPERATION',
   EDGE_IS_SMOOTH: 'FAILED_OPERATION',
+  EDGE_RUNS_ON: 'FAILED_OPERATION',
   CHAMFER_FAILED: 'FAILED_OPERATION',
   SHELL_FAILED: 'FAILED_OPERATION',
   BOOLEAN_FAILED: 'FAILED_OPERATION',

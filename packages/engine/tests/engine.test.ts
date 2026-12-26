@@ -502,6 +502,16 @@ describe('where things are, and what the program expects', () => {
     expect((await buildProgram(engine, bracket('(0, -10)', 'f = fillet(edge(b, b.up, v.front), radius: 2 mm)\n'))).report.ok).toBe(true);
   });
 
+  it('says to take the next edge too when an edge runs on into it with a slight bend, and the whole rim works', async () => {
+    const bar = (step: string) => `model("H")\ns = sketch(on: XY) { r = rect(center: (0, 0), size: (25.8, 80)) }\narm = extrude(s, distance: 6 mm)\nh = sketch(on: XY) { c = circle(center: (0, 40), diameter: 26) }\nhead = extrude(h, distance: 6 mm, join: arm)\n${step}\n`;
+    for (const step of ['e = fillet(edges(arm.top, kind: circle), radius: 0.3 mm)', 'e = chamfer(edges(arm.top, kind: circle), distance: 0.3 mm)']) {
+      const { report } = await buildProgram(engine, bar(step));
+      expect(report.diagnostics[0]!.message).toContain('Pick the next edge too, or the whole rim.');
+      expect(report.diagnostics[0]!.hint ?? '').not.toContain('nearest other thing');
+    }
+    expect((await buildProgram(engine, bar('e = fillet(edges(arm.top), radius: 1 mm)'))).report.ok).toBe(true);
+  });
+
   it('compares the finished part with the expect lines', async () => {
     const good = await buildProgram(engine, bracket('(0, -10)', 'expect(size: (40, 30, 20))\nexpect(hole: 5 mm, at: (0, -10, 0))\n'));
     expect(good.report.diagnostics).toEqual([]);

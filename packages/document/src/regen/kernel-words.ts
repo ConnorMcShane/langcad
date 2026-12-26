@@ -22,6 +22,7 @@ const WORDS: Readonly<Record<string, string>> = {
   FILLET_FAILED: 'The fillet could not be made on these edges. Try a smaller radius, or fewer edges.',
   EDGE_IS_SEAM: 'One of these lines is not a corner: it is where a round face closes on itself. Take it out, and pick the rim at the end of the round face instead.',
   EDGE_IS_SMOOTH: 'One of these edges is already smooth: its two faces run into each other with no corner between them. Take it out, and pick an edge with a corner.',
+  EDGE_RUNS_ON: 'One of these edges runs on into the next one with only a slight bend, and that one is not picked. Pick the next edge too, or the whole rim.',
   CHAMFER_FAILED: 'The chamfer could not be made on these edges. Try a smaller distance, or fewer edges.',
   // Both, not only the thickness: at an inside corner no thickness helps. The kernel's likely cause says which it is.
   SHELL_FAILED: 'The shell could not be made. Try another open face, or another thickness.',

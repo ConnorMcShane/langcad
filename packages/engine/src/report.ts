@@ -9,7 +9,7 @@ import { layParts } from './way-up';
 import { textOff } from './text-off';
 import { holdNothing } from './holds-nothing';
 import { insertHoles } from './inserts';
-import { beltsOf, describePart, frameOnFace, isoMetricHole, isTextPiece, toLocal, MOTORS, MATERIALS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape } from '@cad/document';
+import { beltsOf, describePart, frameOnFace, isoMetricHole, isTextPiece, toLocal, MOTORS, MATERIALS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape, plainReason } from '@cad/document';
 
 import { meantOverlaps, takeApart, type FitStep } from './exploded';
 import { looksOf } from './looks';
@@ -578,6 +578,9 @@ function leftSharp(compiled: Compiled, f: ModelDocument['features'][number], { o
   };
 }
 
+/** Refusals about the edges themselves: what stands near them has nothing to do with it. */
+const NO_CORNER = ['EDGE_IS_SEAM', 'EDGE_IS_SMOOTH', 'EDGE_RUNS_ON'].map(plainReason);
+
 /** What stands closest to the edges of a fillet or chamfer that could not be made: mostly a hole or a step in its way. */
 function inTheWay(f: ModelDocument['features'][number], result: Pick<RegenResult, 'bodies'>, meshes: ReadonlyMap<string, TessellatedBody>): string | undefined {
   if (f.kind !== 'fillet' && f.kind !== 'chamfer') return undefined;
@@ -776,7 +779,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
     for (const f of doc.features) {
       const state = result.features.get(f.id);
       let d = state && stepDiag(doc, compiled, result, f.id, state);
-      const blocker = d && state?.state === 'error' ? inTheWay(f, result, meshes) : undefined;
+      const blocker = d && state?.state === 'error' && !NO_CORNER.some((words) => state.message.includes(words)) ? inTheWay(f, result, meshes) : undefined;
       if (d && blocker !== undefined) d = { ...d, hint: blocker };
       if (d) diagnostics.push(d);
       if (state?.state === 'ok' && state.leftSharp) diagnostics.push(leftSharp(compiled, f, state.leftSharp));
