@@ -124,7 +124,7 @@ export function paint(bodies: readonly TessellatedBody[], v: Eye, colourOf: (bod
   const { W, H, right, up, eye, scale, cx, cy } = v;
   const depth = new Float32Array(W * H).fill(-Infinity);
   const colour = new Uint8Array(W * H * 3);
-  for (let i = 0; i < colour.length; i++) colour[i] = PAPER[(i % 3) as 0 | 1 | 2];
+  for (let i = 0; i < colour.length; i += 3) for (let q = 0; q < 3; q++) colour[i + q] = PAPER[q as 0 | 1 | 2];
   const owner = new Int16Array(W * H).fill(-1);
   const axis = section ? { X: 0, Y: 1, Z: 2 }[section.axis] : 0;
   const cutAt = section?.at ?? Infinity;
@@ -140,34 +140,36 @@ export function paint(bodies: readonly TessellatedBody[], v: Eye, colourOf: (bod
       const Z = new Float32Array(count);
       const C = new Float32Array(count);
       for (let i = 0; i < count; i++) {
-        const p: V3 = [f.positions[i * 3]!, f.positions[i * 3 + 1]!, f.positions[i * 3 + 2]!];
-        X[i] = cx + dot(p, right) * scale;
-        Y[i] = cy - dot(p, up) * scale;
-        Z[i] = dot(p, eye);
-        C[i] = p[axis]!;
+        const [x, y, z] = [f.positions[i * 3]!, f.positions[i * 3 + 1]!, f.positions[i * 3 + 2]!];
+        X[i] = cx + (x * right[0] + y * right[1] + z * right[2]) * scale;
+        Y[i] = cy - (x * up[0] + y * up[1] + z * up[2]) * scale;
+        Z[i] = x * eye[0] + y * eye[1] + z * eye[2];
+        C[i] = f.positions[i * 3 + axis]!;
       }
       for (let t = 0; t + 2 < f.indices.length; t += 3) {
         const a = f.indices[t]!;
         const b = f.indices[t + 1]!;
         const c = f.indices[t + 2]!;
-        const area = (X[b]! - X[a]!) * (Y[c]! - Y[a]!) - (Y[b]! - Y[a]!) * (X[c]! - X[a]!);
+        const [xa, xb, xc, ya, yb, yc] = [X[a]!, X[b]!, X[c]!, Y[a]!, Y[b]!, Y[c]!];
+        const area = (xb - xa) * (yc - ya) - (yb - ya) * (xc - xa);
         if (Math.abs(area) < 1e-9) continue;
         // The mesh turns anticlockwise seen from outside, and y runs down on the picture.
         const inside = area > 0;
         if (inside && !section) continue;
-        const x0 = Math.max(0, Math.floor(Math.min(X[a]!, X[b]!, X[c]!)));
-        const x1 = Math.min(W - 1, Math.ceil(Math.max(X[a]!, X[b]!, X[c]!)));
-        const y0 = Math.max(0, Math.floor(Math.min(Y[a]!, Y[b]!, Y[c]!)));
-        const y1 = Math.min(H - 1, Math.ceil(Math.max(Y[a]!, Y[b]!, Y[c]!)));
+        // Only the pixels whose middle can lie in the triangle. Most triangles are smaller than a pixel and have none.
+        const x0 = Math.max(0, Math.ceil(Math.min(xa, xb, xc) - 0.5 - 1e-4));
+        const x1 = Math.min(W - 1, Math.floor(Math.max(xa, xb, xc) - 0.5 + 1e-4));
+        const y0 = Math.max(0, Math.ceil(Math.min(ya, yb, yc) - 0.5 - 1e-4));
+        const y1 = Math.min(H - 1, Math.floor(Math.max(ya, yb, yc) - 0.5 + 1e-4));
         for (let y = y0; y <= y1; y++) {
           for (let x = x0; x <= x1; x++) {
             const px = x + 0.5;
             const py = y + 0.5;
-            const wa = ((X[b]! - px) * (Y[c]! - py) - (Y[b]! - py) * (X[c]! - px)) / area;
-            const wb = ((X[c]! - px) * (Y[a]! - py) - (Y[c]! - py) * (X[a]! - px)) / area;
+            const wa = ((xb - px) * (yc - py) - (yb - py) * (xc - px)) / area;
+            const wb = ((xc - px) * (ya - py) - (yc - py) * (xa - px)) / area;
             const wc = 1 - wa - wb;
             if (wa < 0 || wb < 0 || wc < 0) continue;
-            if (wa * C[a]! + wb * C[b]! + wc * C[c]! > cutAt) continue;
+            if (section && wa * C[a]! + wb * C[b]! + wc * C[c]! > cutAt) continue;
             const z = wa * Z[a]! + wb * Z[b]! + wc * Z[c]!;
             const i = y * W + x;
             if (z <= depth[i]!) continue;

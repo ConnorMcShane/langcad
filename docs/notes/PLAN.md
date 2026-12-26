@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 12:23
+Updated: 2026-12-26 12:39
 
 ## Decisions
 
@@ -35,6 +35,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | The console, for Philips Hue bulbs without a Bridge | live | A Raspberry Pi 5, a 5 inch touch screen, three sliders, a dial, a microphone, and rails for a USB Zigbee stick with its aerial outside. Six cables name their pins. It is one of the examples. Its program is in `builds/hue-console`, tested against stand-ins. The microphone is not used yet. Nothing is printed or wired yet |
 | Ambitious designs | Lamp parts | live | LED bulbs, E27 and E14 holders of ready-made cord sets, and the ring that holds a shade. Cords by brand are not in: their makers do not give the sizes |
 | Ambitious designs | Parts for drones and robots | live | Motors and servos, brushless motors, propellers, bearings with and without a flange, springs, brackets, hubs, wheels, ball casters, rails, linear bearings, aluminium profile, standoffs, motor drivers and battery holders. More parts are added when a project needs them |
+| Ambitious designs | Rusty, a robot on tracks | live | Asked by the user. 38 printed parts, two motors, six servos, a voice and eyes that light up, with a guide of 114 steps, the program for his board, a page to steer him by phone, and a film. Nothing of it has been built yet |
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
 | Room to work | The assistant in its own window | live | The button beside the Assistant tab. Move it to a second screen, and the 3D view gets the space |
 | Room to work | A calmer toolbar | live | The tools you use most, and the rest under More, sorted by what they do. Fuller again since 2026-12-25, as you asked. Pin a tool there to keep it on the bar; right-click one on the bar to take it off |
@@ -89,6 +90,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 12:39 | Rusty, a robot on tracks, is an example design with a program for his board. In the guide a part that is hidden from all sides is now drawn through the others. Pictures are drawn faster, and are the same to the last pixel |
+| 2026-12-26 12:37 | Version 0.1 is released on GitHub: https://github.com/ConnorMcShane/langcad/releases/tag/v0.1.0. All tests pass there too |
 | 2026-12-26 12:23 | The first run of the tests on GitHub failed on Linux: a stand-in program in three tests does not work there. Mended. The guide also no longer says that a wheel cannot slide off the shaft of a gearmotor when it can |
 | 2026-12-26 12:08 | Version 0.1 is in the app, after the full check: every unit suite, 610 browser tests and the production check pass |
 | 2026-12-26 11:43 | The public repo is tidied: work notes in `docs/notes`, a page for contributors, forms for issues, and automatic tests on GitHub |

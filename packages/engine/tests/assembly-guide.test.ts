@@ -47,3 +47,19 @@ it('a name cannot put anything else in the page, and joints are named at the end
   expect(html).toContain('Check that it moves');
   expect(html).toMatch(/Lid hinge turns from -110° to 0°/);
 });
+
+it('a part that is hidden from all sides is drawn through the others, with its number', async () => {
+  // A box that is closed but for a small hole below, and a wire inside.
+  const html = await assemblyGuide(await inputOf(`model("Closed")
+case_sketch = sketch(on: XY) { outline = rect(center: (0, 0), size: (60, 60)) }
+case = extrude(case_sketch, distance: 50 mm)
+room_floor = plane(XY, offset: 4 mm)
+room_sketch = sketch(on: room_floor) { outline = rect(center: (0, 0), size: (50, 50)) }
+room = extrude(room_sketch, distance: 42 mm, cut: case)
+hole_sketch = sketch(on: XY) { round = circle(center: (0, 0), diameter: 6 mm) }
+hole = extrude(hole_sketch, distance: 4 mm, cut: case)
+wire = cable(from: (-15, 0, 25), to: (15, 0, 25), diameter: 2 mm)
+`));
+  const step = html.split('<h2>Step 1 of 1')[1]!;
+  expect(step.match(/<svg[\s\S]*?<\/svg>/)![0].match(/<text /g)).toHaveLength(1);
+});

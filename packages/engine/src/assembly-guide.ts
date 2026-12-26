@@ -107,19 +107,36 @@ function firstOf(mesh: TessellatedBody, places: readonly V3[]): TessellatedBody 
   };
 }
 
-/** How much of the bodies that matter is seen from here, on a small picture: the share of all pixels of the least seen one. */
-function seen(meshes: readonly TessellatedBody[], fresh: ReadonlySet<number>, box: Box, eye: V3): number {
-  const v = camera(box, eye, 110, 76);
-  const count = new Map([...fresh].map((i) => [i, 0]));
-  for (const o of paint(meshes.map((m) => ({ ...m, edges: [] })), v, () => PALE).owner) if (count.has(o)) count.set(o, count.get(o)! + 1);
-  return Math.min(...count.values());
+/** Only these bodies, each at its own place in the list. */
+const only = (meshes: readonly TessellatedBody[], keep: ReadonlySet<number>): TessellatedBody[] => meshes.map((m, i) => (keep.has(i) ? m : { ...m, faces: [], edges: [] }));
+
+function pixels(owner: Int16Array, bodies: Iterable<number>): Map<number, number> {
+  const count = new Map([...bodies].map((i) => [i, 0]));
+  for (const o of owner) if (count.has(o)) count.set(o, count.get(o)! + 1);
+  return count;
 }
 
-/** From where the new parts are seen best. A view from below, or another view than the last step, must be clearly better. */
-function bestEye(meshes: readonly TessellatedBody[], fresh: ReadonlySet<number>, last: V3): V3 {
+/**
+ * From where the new parts are seen best: where the least seen one has the most pixels, on a small picture. What lies behind others
+ * counts a little, so that a part that is hidden from all sides is drawn from where it is largest. A view from below, or another view
+ * than the last step, must be clearly better.
+ */
+function bestEye(meshes: readonly TessellatedBody[], fresh: ReadonlySet<number>, last: V3): { readonly eye: V3; readonly hidden: boolean } {
   const box = boxOf(meshes);
-  const rated = EYES.map((eye) => ({ eye, good: seen(meshes, fresh, box, eye) * (eye[2] < 0 ? 0.5 : 1) * (eye === last ? 1.6 : 1) }));
-  return rated.reduce((a, b) => (b.good > a.good ? b : a)).eye;
+  const bare = meshes.map((m) => ({ ...m, edges: [] }));
+  const alone = only(bare, fresh);
+  const count = (from: readonly TessellatedBody[], eye: V3): number[] => [...pixels(paint(from, camera(box, eye, 110, 76), () => PALE).owner, fresh).values()];
+  // Drawn without the others a part is never smaller than among them. So most views need not be drawn with all the others.
+  const views = EYES.map((eye) => ({ eye, whole: count(alone, eye), weight: (eye[2] < 0 ? 0.5 : 1) * (eye === last ? 1.6 : 1) })).map((v) => ({ ...v, most: Math.min(...v.whole) })).sort((a, b) => b.most * b.weight - a.most * a.weight);
+  let best = { eye: views[0]!.eye, good: -1, hidden: false };
+  for (const { eye, whole, most, weight } of views) {
+    if (1.02 * most * weight <= best.good) break;
+    const open = count(bare, eye);
+    const good = (Math.min(...open) + 0.02 * most) * weight;
+    // With some to spare, as this picture is small: the large one decides for each part.
+    if (good > best.good) best = { eye, good, hidden: open.some((n, i) => n < 2 * HIDDEN * whole[i]! + 2) };
+  }
+  return best;
 }
 
 /**
@@ -152,6 +169,8 @@ function spotOf(owner: Int16Array, W: number, body: number): P2 | null {
 }
 
 const RADIUS = 19;
+/** A new part of which less than this share is seen, is drawn through what is in front of it. */
+const HIDDEN = 0.25;
 
 /** Puts each number outside its part, away from the middle of the picture and from the other numbers. */
 function standing(spots: readonly { readonly number: number; readonly at: P2 }[], [w, h]: P2): Scene['labels'] {
@@ -173,13 +192,21 @@ function standing(spots: readonly { readonly number: number; readonly at: P2 }[]
   });
 }
 
-async function draw(meshes: readonly TessellatedBody[], eye: V3, colourOf: (i: number) => V3, numbers: ReadonlyMap<number, number>, paths: readonly (readonly [V3, V3])[], size: readonly [number, number] = SIZE): Promise<Scene> {
+async function draw(meshes: readonly TessellatedBody[], eye: V3, colourOf: (i: number) => V3, numbers: ReadonlyMap<number, number>, paths: readonly (readonly [V3, V3])[], through: boolean, size: readonly [number, number] = SIZE): Promise<Scene> {
   const w = size[0];
   const box = boxOf(meshes);
   // A flat thing gets a flat picture, not a tall empty one.
   const h = size === SIZE ? Math.round(Math.min(size[1], Math.max(LOW, w * shapeOf(box, eye)))) : size[1];
   const v = camera(box, eye, w, h);
   const { colour, owner } = paint(meshes, v, colourOf);
+  // A new part that is mostly behind others is seen through them.
+  const alone = through ? paint(only(meshes, new Set(numbers.keys())), v, colourOf) : undefined;
+  const [open, whole] = [pixels(owner, numbers.keys()), pixels(alone?.owner ?? owner, numbers.keys())];
+  alone?.owner.forEach((o, i) => {
+    if (o < 0 || owner[i] === o || numbers.has(owner[i]!) || open.get(o)! >= HIDDEN * whole.get(o)!) return;
+    owner[i] = o;
+    for (let k = 3 * i; k < 3 * i + 3; k++) colour[k] = Math.round(0.3 * colour[k]! + 0.7 * alone.colour[k]!);
+  });
   const rgb = new Uint8Array(w * h * 3);
   smaller(colour, v.W, w, h, (x, y, c) => rgb.set(c, (y * w + x) * 3));
   const spots = [...numbers].flatMap(([body, number]) => {
@@ -300,9 +327,9 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
 
   const apart = spread(arranged(fits, input.byHand), 1);
   const all = movedMeshes(new Map(ids.map((id) => [id, mesh(id)])), apart);
-  let eye = bestEye(all, new Set(ids.keys()), EYES[0]!);
+  let { eye } = bestEye(all, new Set(ids.keys()), EYES[0]!);
   // One number for each line of the list: two bodies of one kind have the same number, and it is written at both.
-  const overview = await draw(all, eye, (i) => colour(ids[i]!), new Map(ids.flatMap((id, i) => (lineOf.has(id) ? [[i, lineOf.get(id)!.number] as const] : []))), []);
+  const overview = await draw(all, eye, (i) => colour(ids[i]!), new Map(ids.flatMap((id, i) => (lineOf.has(id) ? [[i, lineOf.get(id)!.number] as const] : []))), [], false);
 
   const box = boxOf([...bodies.values()]);
   const gap = Math.max(5, 0.12 * Math.hypot(...box.max.map((x, k) => x - box.min[k]!)));
@@ -333,7 +360,8 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
     const poses = new Map(step.fits.flatMap((f) => whole(f).map((id) => [id, moveBy(offsets.get(f.body)!)] as const)));
     const meshes = movedMeshes(new Map(shown.map((id) => [id, mesh(id)])), poses);
     const fresh = new Set(step.fits.map((_, k) => placed.length + k));
-    eye = bestEye(meshes, fresh, eye);
+    const best = bestEye(meshes, fresh, eye);
+    eye = best.eye;
     const paths = step.fits.flatMap((f) => {
       if (!f.out || f.bends) return [];
       return placesOf(f).flatMap((p): [V3, V3][] => {
@@ -343,7 +371,7 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
         return turn ? [[far, turn], [turn, p]] : [[far, p]];
       });
     });
-    const scene = await draw(meshes, eye, (k) => (k >= placed.length ? colour(shown[k]!) : PALE), new Map([...fresh].flatMap((k) => (lineOf.has(shown[k]!) ? [[k, lineOf.get(shown[k]!)!.number] as const] : []))), paths);
+    const scene = await draw(meshes, eye, (k) => (k >= placed.length ? colour(shown[k]!) : PALE), new Map([...fresh].flatMap((k) => (lineOf.has(shown[k]!) ? [[k, lineOf.get(shown[k]!)!.number] as const] : []))), paths, best.hidden);
     const from = (f: FitStep): string => `${FROM[f.out!]}${f.dir ? ', at a slant, square to the face it goes on' : ''}`;
     const words = step.fits.map((f) => {
       const host = input.names.get(f.on ?? '') ?? '';
@@ -362,11 +390,11 @@ export async function assemblyGuide(input: GuideInput): Promise<string> {
     sections.push(`<section><h2>Step ${i + 1} of ${steps.length}</h2><p>${words.join(' ')}</p><ul class="needs">${needs.join('')}</ul>${figure(scene, `Step ${i + 1}`)}</section>`);
     placed.push(...step.fits.map((f) => f.body));
   }
-  const finished = await draw([...bodies.values()], EYES[0]!, (i) => colour([...bodies.keys()][i]!), new Map(), []);
+  const finished = await draw([...bodies.values()], EYES[0]!, (i) => colour([...bodies.keys()][i]!), new Map(), [], false);
   const rows = await Promise.all(parts.map(async (p, i) => {
     const id = p.bodies.find((b) => bodies.has(b.id))?.id;
     const one = id === undefined ? undefined : firstOf(mesh(id), hints.get(id)?.places ?? []);
-    const small = one && one.faces.length > 0 ? figure(await draw([one], EYES[0]!, () => colour(id!), new Map(), [], SMALL), p.name) : '';
+    const small = one && one.faces.length > 0 ? figure(await draw([one], EYES[0]!, () => colour(id!), new Map(), [], false, SMALL), p.name) : '';
     return { get: p.get, row: `<li><b>${i + 1}</b>${small}<span><strong>${p.count} ×</strong> ${esc(p.name)}</span></li>` };
   }));
   const list = (get: PartLine['get'], title: string): string => {
