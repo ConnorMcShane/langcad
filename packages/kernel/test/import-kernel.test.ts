@@ -122,14 +122,19 @@ describe('STL meshes', () => {
     await s.release(r.shape);
   });
 
+  /** The same triangles wound the other way: two corners of each change places. */
+  const turned = (triangles: Float64Array): Float64Array => {
+    const out = triangles.slice();
+    for (let t = 0; t < out.length; t += 9) for (let k = 0; k < 3; k++) [out[t + 3 + k], out[t + 6 + k]] = [out[t + 6 + k]!, out[t + 3 + k]!];
+    return out;
+  };
+  const stlOf = (...meshes: Float64Array[]) => ({ format: 'stl' as const, units: 'mm' as const, bytes: binaryStl(Float64Array.from(meshes.flatMap((m) => [...m]))) });
+
   it('an STL of several parts is that many solids, whichever way each is wound, and can be cut', async () => {
     const before = s.stats().liveHandles;
     const second = cubeTriangles(5, [30, 0, 0]);
-    // Wound the other way: two corners of each triangle change places.
-    const turned = second.slice();
-    for (let t = 0; t < turned.length; t += 9) for (let k = 0; k < 3; k++) [turned[t + 3 + k], turned[t + 6 + k]] = [turned[t + 6 + k]!, turned[t + 3 + k]!];
-    for (const other of [second, turned]) {
-      const r = await s.importFile({ format: 'stl', units: 'mm', bytes: binaryStl(Float64Array.from([...cubeTriangles(10), ...other])) });
+    for (const other of [second, turned(second)]) {
+      const r = await s.importFile(stlOf(cubeTriangles(10), other));
       expect(r).toMatchObject({ sewn: true, solids: 2 });
       close(r.volume, 1125, 1e-6);
       const box = await s.run({ op: 'box', x: 5, y: 5, z: 5 }, []);
@@ -140,10 +145,35 @@ describe('STL meshes', () => {
     expect(s.stats().liveHandles).toBe(before);
   });
 
-  it('a hollow space is not taken for a part, and loose triangles are kept as they are', () => {
-    const inner = cubeTriangles(4, [3, 3, 3]).slice();
-    for (let t = 0; t < inner.length; t += 9) for (let k = 0; k < 3; k++) [inner[t + 3 + k], inner[t + 6 + k]] = [inner[t + 6 + k]!, inner[t + 3 + k]!];
-    expect(piecesOfStl(binaryStl(Float64Array.from([...cubeTriangles(10), ...inner])))).toBeUndefined();
+  it('a hollow space in a part stays hollow, also with a part in it, and in a file that is wound inside out', async () => {
+    const before = s.stats().liveHandles;
+    const hollow = [cubeTriangles(10), turned(cubeTriangles(6, [2, 2, 2]))];
+    const ball = cubeTriangles(2, [4, 4, 4]);
+    for (const [meshes, solids, volume] of [
+      [hollow, 1, 1000 - 216],
+      [hollow.map(turned), 1, 1000 - 216],
+      [[...hollow, ball], 2, 1000 - 216 + 8],
+      [[cubeTriangles(10), turned(cubeTriangles(2, [1, 1, 1])), turned(cubeTriangles(3, [5, 5, 5]))], 1, 1000 - 8 - 27],
+    ] as const) {
+      const r = await s.importFile(stlOf(...meshes));
+      expect(r).toMatchObject({ sewn: true, solids });
+      close(r.volume, volume, 1e-6);
+      await s.release(r.shape);
+    }
+    expect(s.stats().liveHandles).toBe(before);
+  });
+
+  it('a part in the opening of another is no hollow space, though it is wound the other way', async () => {
+    // Two blocks that share no edge would be two pieces, so the ring is a torus. The cube stands in its hole.
+    const ring = torusTriangles(20, 5, 24, 12);
+    const alone = await s.importFile(stlOf(ring));
+    const r = await s.importFile(stlOf(ring, turned(cubeTriangles(4, [-2, -2, -2]))));
+    expect(r).toMatchObject({ sewn: true, solids: 2 });
+    close(r.volume, alone.volume! + 64, 1e-6);
+    for (const x of [alone, r]) await s.release(x.shape);
+  });
+
+  it('loose triangles are kept as they are', () => {
     const loose = new Float64Array(9 * 2000);
     for (let i = 0; i < 2000; i++) loose.set([3 * i, 0, 0, 3 * i + 1, 0, 0, 3 * i, 1, 0], 9 * i);
     expect(piecesOfStl(binaryStl(loose))).toBeUndefined();

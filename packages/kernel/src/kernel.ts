@@ -7,7 +7,7 @@ import { asLoft, hollowLoft } from './hollow-loft.js';
 import { hollowTight } from './tight-corners.js';
 import { composeHistory } from './history-compose.js';
 import { OcctAdapter, type Handle, type RawEvolution } from './occt/adapter.js';
-import { piecesOfStl, signedVolumeOfStl } from './import/stl.js';
+import { type MeshPiece, piecesOfStl, signedVolumeOfStl } from './import/stl.js';
 import { KernelError, likelyCauseFor, type KernelReason } from './errors.js';
 import { decodeHistory, type DecodedHistory } from './history.js';
 import { assembleTessellation } from './tessellation.js';
@@ -911,16 +911,8 @@ export class Kernel {
   importMeshPart(bytes: Uint8Array, units: ImportUnits, name: string, s: Scope): ImportPart {
     // Triangles are sewn into one shell, and a solid has one: separate pieces, as an STL of several parts holds, are made one by one.
     const pieces = piecesOfStl(bytes);
-    if (pieces) {
-      const made: ImportPart[] = [];
-      for (const piece of pieces) {
-        made.push(this.importMeshPart(piece, units, name, s));
-        if (!made.at(-1)!.sewn) break;
-      }
-      const handle = made.at(-1)!.sewn ? s.keep(this.#occt.compound(made.map((m) => m.handle))) : undefined;
-      for (const m of made) s.drop(m.handle);
-      if (handle !== undefined) return { name, solids: made.reduce((n, m) => n + m.solids, 0), sewn: true, handle };
-    }
+    const whole = pieces && this.#solidOfPieces(pieces, units, name, s);
+    if (whole) return whole;
     let shape = s.own(this.#occt.importStl(bytes));
     const factor = UNIT_TO_MM[units];
     if (factor !== 1) shape = s.own(this.#occt.scaleShape(shape, factor));
@@ -944,6 +936,43 @@ export class Kernel {
       if (e instanceof KernelError && e.reason === 'WORKER_CRASHED') throw e;
     }
     return { name, solids: 0, sewn: false, handle: s.keep(shape) };
+  }
+
+  /** Each piece of a mesh as a solid, and a piece that is a hollow space cut from the one round it. Undefined when a piece does not close. */
+  #solidOfPieces(pieces: readonly MeshPiece[], units: ImportUnits, name: string, s: Scope): ImportPart | undefined {
+    const solids = new Map<number, Handle>();
+    const volume = (h: Handle): number => this.#occt.volume(h);
+    const done = (): undefined => {
+      for (const h of solids.values()) s.drop(h);
+      return undefined;
+    };
+    for (const [i, piece] of pieces.entries()) {
+      const made = this.importMeshPart(piece.stl, units, name, s);
+      solids.set(i, made.handle);
+      if (!made.sewn) return done();
+    }
+    for (const [i, { within }] of pieces.entries()) {
+      const room = solids.get(i)!;
+      const size = volume(room);
+      // The smallest one round it first. The volume left says whether it was inside: all of it, or nothing.
+      for (const k of [...within].reverse()) {
+        const outer = solids.get(k)!;
+        const before = volume(outer);
+        const raw = this.#occt.boolean('cut', outer, room);
+        const cut = this.#unwrapSingleSolid(s.own(raw.result), s).body;
+        const gone = before - volume(cut);
+        if (Math.abs(gone) < size * 1e-3) continue;
+        if (Math.abs(gone - size) > size * 1e-3 || !this.#occt.isValid(cut)) return done();
+        solids.set(k, s.keep(cut));
+        solids.delete(i);
+        s.drop(outer);
+        s.drop(room);
+        break;
+      }
+    }
+    const handle = solids.size === 1 ? [...solids.values()][0]! : s.keep(this.#occt.compound([...solids.values()]));
+    if (solids.size > 1) for (const h of solids.values()) s.drop(h);
+    return { name, solids: solids.size, sewn: true, handle };
   }
 
   /** Several part handles as one compound, kept by the scope. The parts stay valid; the caller may release them. */

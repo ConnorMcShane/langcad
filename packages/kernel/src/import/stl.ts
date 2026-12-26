@@ -134,11 +134,15 @@ function trianglesOfStl(bytes: Uint8Array): Float64Array {
   return Float64Array.from((decodeText(bytes).match(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/gi) ?? []).flatMap((v) => v.trim().split(/\s+/).slice(1).map(Number)));
 }
 
-/**
- * The separate pieces of a mesh, each as an STL of its own: triangles that share an edge are in one piece. Undefined when the
- * mesh is one piece, and when a piece with the other winding lies inside another: that is a hollow space, not a part.
- */
-export function piecesOfStl(bytes: Uint8Array): Uint8Array[] | undefined {
+/** One separate piece of a mesh, as an STL of its own. */
+export interface MeshPiece {
+  readonly stl: Uint8Array;
+  /** A piece wound the other way than the largest one, within the box of these pieces (by index): perhaps a hollow space in one of them. */
+  readonly within: readonly number[];
+}
+
+/** The separate pieces of a mesh, the largest first: triangles that share an edge are in one piece. Undefined when the mesh is one piece. */
+export function piecesOfStl(bytes: Uint8Array): MeshPiece[] | undefined {
   const t = trianglesOfStl(bytes);
   const count = Math.floor(t.length / 9);
   const root = Int32Array.from({ length: count }, (_, i) => i);
@@ -183,9 +187,13 @@ export function piecesOfStl(bytes: Uint8Array): Uint8Array[] | undefined {
       max[k % 3] = Math.max(max[k % 3]!, v);
     });
     const stl = binaryStl(own);
-    return { stl, min, max, out: signedVolumeOfStl(stl) > 0 };
+    return { stl, min, max, volume: signedVolumeOfStl(stl) };
   });
+  made.sort((a, b) => Math.abs(b.volume) - Math.abs(a.volume));
+  const outward = made[0]!.volume > 0;
   const inside = (a: (typeof made)[number], b: (typeof made)[number]): boolean => a.min.every((v, k) => v >= b.min[k]! && a.max[k]! <= b.max[k]!);
-  if (made.some((a) => made.some((b) => a !== b && a.out !== b.out && inside(a, b)))) return undefined;
-  return made.map((m) => m.stl);
+  return made.map((m) => ({
+    stl: m.stl,
+    within: m.volume > 0 === outward ? [] : made.flatMap((o, k) => (o.volume > 0 === outward && inside(m, o) ? [k] : [])),
+  }));
 }
