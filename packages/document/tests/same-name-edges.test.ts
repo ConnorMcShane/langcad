@@ -20,4 +20,11 @@ describe('edges with the same name', () => {
   it('and an edge with a name of its own goes by that name', () => {
     expect(topoRefTo(shape, 'edge', 1)!.query).toBeUndefined();
   });
+  it('two faces of one name, as on two pegs of one step, are told apart the same way', () => {
+    const face = (index: number, key: string, x: number) => ({ kind: 'face' as const, index, key, createdBy: 'pegs', fingerprint: { type: 'face' as const, geom: 'plane', area: 200, centroid: [x, 0, 12] as const } });
+    const pegs = { items: [face(0, 'pegs/cap:top', -20), face(1, 'pegs/cap:top', 20), face(2, 'pegs/lat:a', 0)], aliases: new Map() } as unknown as TrackedShape;
+    for (const i of [0, 1]) expect(resolveRef(topoRefTo(pegs, 'face', i)!, pegs)).toMatchObject({ state: 'resolved', targets: [i] });
+    expect(topoRefTo(pegs, 'face', 1)!.query).toEqual({ kind: 'select', on: ['pegs/cap:top'], near: [20, 0, 12] });
+    expect(topoRefTo(pegs, 'face', 2)!.query).toBeUndefined();
+  });
 });

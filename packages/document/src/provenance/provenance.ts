@@ -374,10 +374,14 @@ export function topoRefTo(shape: TrackedShape, kind: 'face' | 'edge', index: num
   const item = shape.items.find((i) => i.kind === kind && i.index === index);
   if (!item) return undefined;
   const ref: TopoRef = { featureId: item.createdBy, type: kind, key: item.key, fingerprint: item.fingerprint, cardinality: 'one' };
-  // A rim that something stands on is several edges between the same two faces, so the name alone does not say which. The place does.
-  const between = kind === 'edge' && shape.items.some((i) => i !== item && i.kind === kind && i.key === item.key) ? facesOfEdgeKey(item.key) : undefined;
-  if (!between) return ref;
+  // One name can be on several: the pieces of a rim that something stands on, or the same face of two screws of one step. The name
+  // alone does not say which. The place does.
+  if (!shape.items.some((i) => i !== item && i.kind === kind && i.key === item.key)) return ref;
   // Read by people in the program, so to a hundredth of a millimetre.
   const [x, y, z] = item.fingerprint.centroid.map((v) => Math.round(v * 100) / 100 + 0);
-  return { ...ref, query: { kind: 'select', between, near: [x!, y!, z!] } };
+  const near: readonly [number, number, number] = [x!, y!, z!];
+  // faces(...) with near: gives a list of one, so the reference says the same.
+  if (kind === 'face') return { ...ref, cardinality: 'many', query: { kind: 'select', on: [item.key], near } };
+  const between = facesOfEdgeKey(item.key);
+  return between ? { ...ref, query: { kind: 'select', between, near } } : ref;
 }
