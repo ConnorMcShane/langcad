@@ -163,7 +163,7 @@ export function GearsDialog() {
             {draft.kind === 'rack' ? null : size('Bore', 'bore2')}
           </div>
           {draft.kind === 'belt' ? <ScalarField label="Belt length" testId="field-gear-belt" text={draft.belt || (plan.belt ?? '')} dim={LENGTH} env={env} error={errors.belt} onChange={(belt) => update({ belt })} /> : null}
-          {draft.kind === 'worm' ? null : (
+          {draft.kind === 'worm' || draft.kind === 'planets' ? null : (
             <>
               <ScalarField label="Which way it lies" testId="field-gear-toward" text={draft.toward} dim={ANGLE} env={env} error={errors.toward} onChange={(toward) => update({ toward })} />
               {fresh ? <p className="field-note">{`0 deg is towards ${a}, 90 deg towards ${b}, -90 deg towards -${b}.`}</p> : null}

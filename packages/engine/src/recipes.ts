@@ -214,6 +214,87 @@ large_sketch = sketch(on: XY) {
 large_gear = extrude(large_sketch, distance: thick)`,
   },
   {
+    name: 'planetary-gears',
+    asks: /\b(planetary|planet gears?|epicyclic|ring gears?|sun gears?|internal gears?)\b/i,
+    shows: 'A sun gear with a knob turns three planets, which roll round inside a ring and take a slow carrier with a pointer along. All parts go in from above.',
+    program: `model("Planetary gears")
+param tooth_size = 1.5 mm
+# The ring has the teeth of the sun and twice those of a planet: 15 + 2 * 15 = 45. Sun and ring together, 60, can be divided by the 3 planets.
+# The carrier turns 15 / (15 + 45) times as fast as the sun: once for 4 turns.
+param far = tooth_size * (15 + 15) / 2 # from the sun to a planet
+param outside = 80 mm
+param base = 4 mm
+param thick = 8 mm
+param axle = 8 mm
+param pin = 6 mm
+param gear_z = base + 0.3 mm
+param top = base + thick + 1 mm # the upper edge of the ring
+floor_sketch = sketch(on: XY) {
+  rim = circle(center: (0, 0), diameter: outside)
+  bore = circle(center: (0, 0), diameter: axle + sliding)
+}
+housing = extrude(floor_sketch, distance: base)
+gear_plane = plane(XY, offset: gear_z)
+sun_sketch = sketch(on: gear_plane) { teeth = gear(center: (0, 0), teeth: 15, module: tooth_size) }
+sun = extrude(sun_sketch, distance: thick)
+planet_1_sketch = sketch(on: gear_plane) {
+  teeth = gear(teeth: 15, meets: sun_sketch.teeth, toward: 0 deg)
+  bore = circle(center: (far, 0), diameter: pin + sliding)
+}
+planet_1 = extrude(planet_1_sketch, distance: thick)
+planet_2_sketch = sketch(on: gear_plane) {
+  teeth = gear(teeth: 15, meets: sun_sketch.teeth, toward: 120 deg)
+  bore = circle(center: (far * cos(120 deg), far * sin(120 deg)), diameter: pin + sliding)
+}
+planet_2 = extrude(planet_2_sketch, distance: thick)
+planet_3_sketch = sketch(on: gear_plane) {
+  teeth = gear(teeth: 15, meets: sun_sketch.teeth, toward: 240 deg)
+  bore = circle(center: (far * cos(240 deg), far * sin(240 deg)), diameter: pin + sliding)
+}
+planet_3 = extrude(planet_3_sketch, distance: thick)
+# The ring lies round planet 1, and its middle is back at the sun.
+ring_plane = plane(XY, offset: base)
+ring_sketch = sketch(on: ring_plane) {
+  rim = circle(center: (0, 0), diameter: outside)
+  teeth = gear(teeth: 45, inside: true, meets: planet_1_sketch.teeth, toward: 180 deg)
+}
+ring_wall = extrude(ring_sketch, distance: top - base, join: housing)
+# The sun and its axle are one part: the axle turns in the floor and carries the knob.
+axle_sketch = sketch(on: XY) { round = circle(center: (0, 0), diameter: axle) }
+sun_axle = extrude(axle_sketch, distance: top + 18 mm, join: sun)
+# The carrier lies on the ring, and its pins hang down into the planets.
+carrier_plane = plane(XY, offset: top + 0.5 mm)
+carrier_sketch = sketch(on: carrier_plane) {
+  outline = circle(center: (0, 0), diameter: 2 * far + 16 mm)
+  bore = circle(center: (0, 0), diameter: axle + sliding)
+}
+carrier = extrude(carrier_sketch, distance: 4 mm)
+pin_plane = plane(XY, offset: base + 1 mm)
+pin_sketch = sketch(on: pin_plane) { pins = ring(circle(diameter: pin), center: (0, 0), diameter: 2 * far, count: 3) }
+pins = extrude(pin_sketch, distance: top - base, join: carrier)
+pointer_sketch = sketch(on: carrier_plane) { outline = hull(circle(center: (far, 0), diameter: 14), circle(center: (outside / 2 - 3 mm, 0), diameter: 4)) }
+pointer = extrude(pointer_sketch, distance: 4 mm, join: carrier)
+# The knob is pressed on the axle and keeps the carrier down.
+knob_plane = plane(XY, offset: top + 5 mm)
+knob_sketch = sketch(on: knob_plane) {
+  outline = circle(center: (0, 0), diameter: 26)
+  bore = circle(center: (0, 0), diameter: axle + tight)
+}
+knob = extrude(knob_sketch, distance: 13 mm)
+knob_soft = fillet(edge(knob.top, knob.side(outline)), radius: 3 mm)
+turn = hinge(sun, on: housing, axis: Z, at: (0, 0, 0))
+knob_on = attach(knob, to: sun)
+carrier_turn = hinge(carrier, on: housing, axis: Z, at: (0, 0, 0))
+planet_1_turn = hinge(planet_1, on: carrier, axis: planet_1.side(bore))
+planet_2_turn = hinge(planet_2, on: carrier, axis: planet_2.side(bore))
+planet_3_turn = hinge(planet_3, on: carrier, axis: planet_3.side(bore))
+mesh_1 = gears(sun, planet_1)
+mesh_2 = gears(sun, planet_2)
+mesh_3 = gears(sun, planet_3)
+# The ring stands still, so the planets take the carrier round.
+ring_mesh = gears(planet_1, housing)`,
+  },
+  {
     name: 'gear-and-rack',
     asks: /\b(rack and pinion|pinion|toothed (rack|bar)|gear rack|linear actuator)\b/i,
     shows: 'A gear that pushes a straight bar with teeth: a turn becomes a slide.',
@@ -627,7 +708,7 @@ soft = chamfer(edges(base.bottom), distance: 0.8 mm)`,
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['motor-inside-an-arm', 'worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'robot-arm', 'cam-and-follower', 'crank-and-slide', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['motor-inside-an-arm', 'worm-drive', 'planetary-gears', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'robot-arm', 'cam-and-follower', 'crank-and-slide', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not

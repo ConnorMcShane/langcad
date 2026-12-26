@@ -60,6 +60,8 @@ export interface GearShape {
   readonly start: number;
   /** How far the teeth slant, above zero as a right-hand screw. */
   readonly helix: number;
+  /** The outline is a hole, with the teeth of a ring round it. `start` is then where the first gap points. */
+  readonly inside?: true;
   /** The worm it was drawn for; how high the axis of that lies above this sketch, and which way the wheel goes when the worm turns. */
   readonly worm?: { readonly name: string; readonly height: number; readonly way: 1 | -1 };
 }
@@ -565,6 +567,9 @@ export class SketchBuilder {
     if (!given && !other) this.c.fail('MISSING_SETTING', 'gear needs module (length): the size of the teeth', b.span, 'Such as module: 2 mm. A gear measures module * teeth across.');
     const m = given ? this.c.positive(given, 'the module') : other!.module;
     if (other && Math.abs(m.num - other.module.num) > 1e-9) this.c.fail('BAD_SIZE', `these gears cannot run together: their modules are ${fmt(m.num)} mm and ${fmt(other.module.num)} mm`, given!.span, 'Leave module out here: it is taken from the other gear.');
+    const inside = b.flag('inside') ?? false;
+    if (inside && other?.inside) this.c.fail('BAD_SIZE', 'both gears would have their teeth inside, and these can never meet', b.need('inside').span, 'Only the ring gets inside: true. The gear that runs in it is an ordinary gear.');
+    if (other && (inside || other.inside) && (inside ? teeth <= other.teeth : teeth >= other.teeth)) this.c.fail('BAD_SIZE', `the ring needs more teeth than the gear that runs in it: ${inside ? teeth : other.teeth} against ${inside ? other.teeth : teeth}`, b.need('teeth').span, 'For planets round a sun, the ring has as many as the sun and twice a planet.');
     const slope = b.get('pressure');
     const pressure = slope ? this.c.angle(slope).num : (other?.pressure ?? (20 * Math.PI) / 180);
     if (other && Math.abs(pressure - other.pressure) > 1e-9) this.c.fail('BAD_SIZE', 'these gears cannot run together: the slope of their teeth differs', slope!.span);
@@ -578,11 +583,15 @@ export class SketchBuilder {
     let start: number;
     if (other) {
       const way = toward ? this.c.angle(toward).num : 0;
-      const far = times((teeth + other.teeth) / 2);
+      const nested = inside || other.inside === true;
+      const far = times((nested ? Math.abs(teeth - other.teeth) : teeth + other.teeth) / 2);
       const angle = { text: `${fmt((way * 180) / Math.PI)} deg`, num: way, constant: true };
       at = [plus(other.center[0], polar(far, 'cos', angle)), plus(other.center[1], polar(far, 'sin', angle))];
       // A gap of this gear faces a tooth of the other.
       start = way + Math.PI - (turn / teeth) * (0.5 - ((way - other.start) * other.teeth) / turn);
+      // In a ring, a tooth of the one stands where the other has its gap, and both count the same way round. They touch on the far side of the smaller.
+      const meet = inside ? way + Math.PI : way;
+      if (nested) start = meet - ((meet - other.start) * other.teeth) / teeth;
     } else {
       at = this.spot(center!);
       const s = b.get('start');
@@ -590,9 +599,9 @@ export class SketchBuilder {
     }
     const slant = b.get('helix');
     if (slant && other) this.c.fail('MISSING_SETTING', 'helix belongs to center: with meets, the slant of the teeth comes from the other gear', slant.span, 'Leave helix out.');
-    const helix = other ? -other.helix : slant ? this.c.angle(slant).num : 0;
+    const helix = other ? (inside || other.inside ? other.helix : -other.helix) : slant ? this.c.angle(slant).num : 0;
     if (Math.abs(helix) > Math.PI / 4 + 1e-9) this.c.fail('BAD_SIZE', 'the teeth can slant 45 deg at most', slant!.span, 'Such as helix: 20 deg.');
-    this.teeth(name, { center: at, teeth, module: m, pressure, start, helix }, play, b);
+    this.teeth(name, { center: at, teeth, module: m, pressure, start, helix, ...(inside ? { inside: true as const } : {}) }, play, b);
   }
 
   /** The outline of a gear that has its place. */
@@ -605,8 +614,9 @@ export class SketchBuilder {
     // Radii in modules. The flank is the involute of the base circle; below that circle it goes straight to the foot.
     const pitch = teeth / 2;
     const base = pitch * Math.cos(pressure);
-    const foot = pitch - 1.25;
-    const tip = pitch + 1;
+    // A ring has its teeth where this outline has its gaps: there they are shorter, and the play makes this outline wider.
+    const foot = pitch - (gear.inside ? 1 : 1.25);
+    const tip = pitch + (gear.inside ? 1.25 : 1);
     const low = Math.max(base, foot);
     const inv = (r: number): number => {
       const c = Math.acos(Math.min(1, base / r));
@@ -614,14 +624,15 @@ export class SketchBuilder {
     };
     /** Half the width of a tooth at a radius, as an angle, before the play. */
     const width = (r: number): number => Math.PI / (2 * teeth) + inv(pitch) - inv(r);
-    const thinner = play.num / (2 * m.num * teeth);
+    const less = gear.inside ? -1 : 1;
+    const thinner = (less * play.num) / (2 * m.num * teeth);
     if (width(tip) - thinner <= 0) this.c.fail('BAD_SIZE', `${teeth} teeth are too few: they would end in a point`, b.need('teeth').span, 'Use more teeth, or a smaller pressure angle.');
     const plain = isLiteral(play) && isLiteral(m);
     const flank = [0, 0.3, 0.65, 1].map((k) => low + (tip - low) * k);
     const place = (r: number, middle: number, side: 1 | -1): Spot => {
       const free = middle + side * width(Math.max(r, low));
       const num = free - side * thinner;
-      const text = plain ? `${fmt((num * 180) / Math.PI)} deg` : `${fmt((free * 180) / Math.PI)} deg ${side === 1 ? '-' : '+'} ${paren(play)} / ${paren(times(2 * teeth))} * 1 rad`;
+      const text = plain ? `${fmt((num * 180) / Math.PI)} deg` : `${fmt((free * 180) / Math.PI)} deg ${side * less === 1 ? '-' : '+'} ${paren(play)} / ${paren(times(2 * teeth))} * 1 rad`;
       const angle = { text, num, constant: plain };
       return [plus(at[0], polar(times(r), 'cos', angle)), plus(at[1], polar(times(r), 'sin', angle))];
     };

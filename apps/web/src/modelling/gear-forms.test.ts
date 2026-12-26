@@ -23,6 +23,14 @@ describe('gears from a window', () => {
     expect(plan({ teeth1: '2', teeth2: 'x', module: '-1 mm', at: ['a', '0 mm'] }).errors).toMatchObject({ teeth1: expect.any(String), teeth2: expect.any(String), module: expect.any(String), at0: expect.any(String) });
     expect(plan({ bore1: '', bore2: '' }).next).not.toContain('bore');
   });
+  it('draws a planetary set, and says which numbers of teeth fit', () => {
+    const set = { kind: 'planets' as const, ...usualFor('planets') };
+    expect(plan(set)).toMatchObject({ errors: {}, facts: ['The ring has 45 teeth. One turn of the carrier takes 4 turns of the sun.'] });
+    expect(plan(set).refusal).toBeUndefined();
+    expect(plan({ ...set, teeth2: '16' }).errors.teeth2).toMatch(/15 or 18 fits/);
+    expect(plan({ ...set, teeth1: '6', teeth2: '60' }).errors.teeth2).toMatch(/run into each other/);
+    expect(plan({ ...set, bore2: '' }).errors.bore2).toMatch(/pin/);
+  });
   it('adds a gear to one that is there', () => {
     const one = plan().next!;
     const wheel = wheelsFor(one, 'gears')[1]!;

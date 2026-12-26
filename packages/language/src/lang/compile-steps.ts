@@ -21,7 +21,7 @@ export abstract class Steps extends Places {
   protected restsOn(body: Id): Id[] {
     const j = this.joints.find((x) => x.body === body && holds(x));
     const g = this.joints.find((x) => x.body === body && x.kind === 'gears');
-    return [...(j && 'on' in j && j.on !== undefined ? [j.on] : []), ...(g?.kind === 'gears' && !g.rack?.rolls ? [g.by] : [])];
+    return [...(j && 'on' in j && j.on !== undefined ? [j.on] : []), ...(g?.kind === 'gears' && !g.rack?.rolls && !g.ring ? [g.by] : [])];
   }
 
   /**
@@ -95,7 +95,7 @@ export abstract class Steps extends Places {
     /** One body has one joint that holds it, and nothing may hold itself in a circle. */
     const free = (v: Value, on: readonly Id[], gear = false): Id => {
       const body = this.body(v);
-      const other = this.joints.find((j) => j.body === body && (gear ? j.kind === 'gears' : holds(j)));
+      const other = this.joints.find((j) => j.body === body && (gear ? j.kind === 'gears' && !j.ring : holds(j)));
       if (other && !gear && (op === 'hinge' || other.kind === 'hinge')) second = other;
       else if (other) this.fail('TWO_JOINTS', `'${body}' already moves by the joint '${other.id}'`, v.span, 'One body has one joint. Put a part between them for a second movement.');
       if (on.includes(body)) this.fail('SAME_BODY', `'${body}' cannot be joined to itself`, v.span, 'These two names are one body. A joint needs two bodies: make the second one without join:.');
@@ -138,9 +138,13 @@ export abstract class Steps extends Places {
       }
       if (small || large) this.fail('NOT_A_GEAR', `'${this.body(b.need(small ? 'second' : 'first'))}' was not made from a sketch with one pulley, and the other one is a pulley`, b.need(small ? 'second' : 'first').span, 'A belt runs on two pulleys: draw both with pulley(teeth: ...).');
       const [first, second] = [this.gearOf(b.need('first')), this.gearOf(b.need('second'))];
-      const body = free(b.need('second'), [by], true);
+      // A ring often is the housing that holds all the rest, and more than one planet runs in it. Whether it turns is seen when all joints are known.
+      const ring = first.gear.inside === second.gear.inside ? undefined : first.gear.inside ? ('by' as const) : ('body' as const);
+      if (first.gear.inside && second.gear.inside) this.fail('NOT_A_GEAR', 'both gears have their teeth inside, and these can never meet', base.span, 'Only the ring gets inside: true. The gear that runs in it is an ordinary gear.');
+      if (ring && by === this.body(b.need('second'))) this.fail('SAME_BODY', `'${by}' cannot be joined to itself`, b.need('second').span, 'These two names are one body. A joint needs two bodies: make the second one without join:.');
+      const body = ring ? this.body(b.need('second')) : free(b.need('second'), [by], true);
       if (Math.abs(first.gear.module.num - second.gear.module.num) > 1e-9) this.fail('BAD_SIZE', 'these gears cannot run together: their modules differ', base.span, 'Draw the second one with meets: and it gets the module of the first.');
-      return { ...base, kind: 'gears', body, by, ratio: first.gear.teeth / second.gear.teeth, axis: second.axis, byAxis: first.axis };
+      return { ...base, kind: 'gears', body, by, ratio: ((ring ? -1 : 1) * first.gear.teeth) / second.gear.teeth, axis: second.axis, byAxis: first.axis, teeth: [first.gear.teeth, second.gear.teeth], ...(ring ? { ring } : {}) };
     }
     if (op === 'rests') {
       const [body, on] = [this.body(b.need('body')), this.body(b.need('on'))];

@@ -9,6 +9,7 @@ export const GEAR_KINDS: readonly { readonly id: GearKind; readonly label: strin
   { id: 'gears', label: 'Two gears', says: 'The teeth run in each other. The second one turns the other way, and slower when it has more teeth.', one: 'First gear', two: 'Second gear' },
   { id: 'rack', label: 'Gear and rack', says: 'The gear pushes a straight bar with teeth: a turn becomes a slide.', one: 'Gear', two: 'Rack' },
   { id: 'belt', label: 'Pulleys and a belt', says: 'A GT2 belt turns two shafts that are further apart, the same way round. The length of the belt says how far.', one: 'First pulley', two: 'Second pulley' },
+  { id: 'planets', label: 'Planetary gears', says: 'The sun in the middle turns three planets. They roll round inside a ring that stands still, and take a carrier along, slowly and the same way round.', one: 'Sun', two: 'Planets' },
   { id: 'worm', label: 'Worm and wheel', says: 'Very slow and strong: one turn of the worm moves the wheel by one tooth, and the wheel cannot turn it back.', one: 'Worm', two: 'Wheel' },
 ];
 
@@ -41,7 +42,7 @@ export const NEW_GEARS: GearDraft = {
 
 /** The usual sizes of a kind that is chosen. */
 export const usualFor = (kind: GearKind): Partial<GearDraft> =>
-  kind === 'belt' ? { teeth1: '20', teeth2: '60' } : kind === 'worm' ? { teeth2: '30' } : kind === 'rack' ? { teeth1: '18', teeth2: '20', toward: '-90 deg' } : { teeth1: '20', teeth2: '40', toward: '0 deg' };
+  kind === 'belt' ? { teeth1: '20', teeth2: '60' } : kind === 'worm' ? { teeth2: '30' } : kind === 'planets' ? { teeth1: '15', teeth2: '15' } : kind === 'rack' ? { teeth1: '18', teeth2: '20', toward: '-90 deg' } : { teeth1: '20', teeth2: '40', toward: '0 deg' };
 
 const LETTERS = ['X', 'Y', 'Z'] as const;
 const ACROSS = { X: ['Y', 'Z'], Y: ['X', 'Z'], Z: ['X', 'Y'] } as const;
@@ -89,7 +90,7 @@ export interface GearPlan {
 
 /** The wheels that a new one of this kind can run with. */
 export function wheelsFor(source: string, kind: GearKind): DrawnWheel[] {
-  return kind === 'worm' ? [] : drawnWheels(source).filter((w) => w.shape === (kind === 'belt' ? 'pulley' : 'gear'));
+  return kind === 'worm' || kind === 'planets' ? [] : drawnWheels(source).filter((w) => w.shape === (kind === 'belt' ? 'pulley' : 'gear'));
 }
 
 const count = (text: string, least: number): number | string => {
@@ -128,8 +129,15 @@ export function planGears(d: GearDraft, source: string, env: Env): GearPlan {
       if (t.ok && t.value < 6) errors.thick = 'The belt is 6 mm wide: make the pulleys 6 mm or more.';
     }
   }
+  if (d.kind === 'planets') {
+    if (d.bore2.trim() === '') errors.bore2 = 'Each planet turns on a pin: give it a bore.';
+    // Only then the teeth of all three fit between sun and ring.
+    const sum = (z1 ?? 0) + z2;
+    if (Number.isInteger(sum) && sum % 3 !== 0) errors.teeth2 = `Sun and planet together need a number that can be divided by 3, for three planets: ${z2 - (sum % 3) >= least ? `${z2 - (sum % 3)} or ` : ''}${z2 + 3 - (sum % 3)} fits.`;
+    else if (sum * Math.sin(Math.PI / 3) <= z2 + 2.2) errors.teeth2 = 'The planets would run into each other: give them fewer teeth, or the sun more.';
+  }
   const angle = checkScalar(d.toward, ANGLE, env);
-  if (!angle.ok && d.kind !== 'worm') errors.toward = angle.message;
+  if (!angle.ok && d.kind !== 'worm' && d.kind !== 'planets') errors.toward = angle.message;
   const usual = d.kind !== 'belt' ? undefined : mm(shortBelt(z1 ?? toothCount(source, old), z2));
   const belt = d.kind !== 'belt' ? undefined : d.belt.trim() === '' ? usual : long(d.belt, 'belt');
   if (Object.keys(errors).length > 0) return { errors, facts: [], ...(usual ? { belt: usual } : {}) };
@@ -156,6 +164,11 @@ function toothCount(source: string, wheel: DrawnWheel | undefined): number {
 function factsOf(said: ReturnType<typeof compileProgram>, kind: GearKind): string[] {
   const j = said.joints.at(-1);
   if (j?.kind !== 'gears') return [];
+  if (kind === 'planets') {
+    const [sun, ring] = [said.joints.findLast((x) => x.kind === 'gears' && x.body === j.by && x.teeth), j.teeth![1]];
+    const z = sun?.kind === 'gears' ? sun.teeth![0] : NaN;
+    return [`The ring has ${ring} teeth. One turn of the carrier takes ${Number(((z + ring) / z).toFixed(2))} turns of the sun.`];
+  }
   if (kind === 'rack') return [`One turn moves the rack by ${Number((2 * Math.PI * Math.abs(j.ratio)).toFixed(1))} mm.`];
   const point = (a: typeof j.axis): { readonly x: number; readonly y: number } | undefined => {
     if (a.kind !== 'gear') return undefined;

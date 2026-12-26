@@ -50,7 +50,7 @@ The first extrude makes a body with the step's name. Add to it with \`join: body
 
 A part with the same outline all along its length (a channel, a rail, a hook) is one \`path\` on XZ or YZ, extruded by that length. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0.
 
-A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with \`axis = line((0, 0), (0, 10), construction: true)\` beside the outline, then \`wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)\`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
+A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with \`axis = line((0, 0), (0, 10), construction: true)\` beside the outline, then \`wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)\`. Grooves, rims and hubs are corners of that outline, not later cuts.
 
 ## Shape
 
@@ -69,7 +69,7 @@ Where parts go into each other, add a fit to the size of the hole: \`diameter: r
 \`\`\`
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)  # or gear and rack, two pulleys, worm and gear
+drive = gears(pinion, wheel)  # or a rack, pulleys, a worm, planets in a ring
 lift = rests(fish, on: cam)  # a cam pushes it
 knob_fit = attach(knob, to: shaft)
 \`\`\`
@@ -114,10 +114,10 @@ corner = fillet(edge(channel.side(outline_5), channel.side(outline_6)), radius: 
 ## Choosing edges and faces
 
 \`\`\`
-edges(plate, parallel: Z)  # all its upright edges
+edges(plate, parallel: Z)  # its upright edges
 edges(plate.top)  # all edges of one face
 edges(boss)  # what the step boss made
-edges(plate, parallel: X, near: (0, width / 2, t))  # the edge nearest to a place
+edges(plate, parallel: X, near: (0, width / 2, t))  # the nearest edge
 edge(plate.top, plate.side(outline_right))  # where two faces meet
 faces(plate, normal: +Z, furthest: +Z)  # the highest flat face
 rim = edge(post.top, post.side(outline))  # later: fillet(rim, radius: 1 mm)

@@ -81,3 +81,22 @@ test('a belt drive lists the belt to buy, and a belt that is too short is refuse
   await expect(page.getByText(/GT2 belt, closed, 250 mm/)).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('planetary gears are drawn as one set, and the sun takes the carrier round', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = await open(page);
+  await pressTool(page, 'new-gears');
+  await page.getByTestId('field-gear-kind').selectOption('planets');
+  await expect(page.getByTestId('field-gear-toward')).toHaveCount(0);
+  await expect(page.getByTestId('gear-facts')).toHaveText('The ring has 45 teeth. One turn of the carrier takes 4 turns of the sun.');
+  await done(page);
+  // Sun, three planets, ring and carrier.
+  await bodies(page, 6);
+  await page.getByTestId('motion-sun_turn').fill(String(Math.PI));
+  const turned = (): Promise<number> => page.evaluate(() => {
+    const m = (window as unknown as { __sketchStudio: { poses(): Record<string, readonly number[]> } }).__sketchStudio.poses().carrier;
+    return m ? (Math.atan2(m[4]!, m[0]!) * 180) / Math.PI : 0;
+  });
+  await expect.poll(turned).toBeCloseTo(45, 0);
+  expect(errors).toEqual([]);
+});

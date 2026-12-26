@@ -733,6 +733,7 @@ function teethHint(compiled: Compiled, o: { readonly a: string; readonly b: stri
     return st && g?.name && g.value.t === 'call' ? [{ from: st.span.start, ref: `${id}.${g.name.name}`, name: g.name.name, fitted: g.value.args.some((x) => x.name?.name === 'meets') }] : [];
   }).sort((x, y) => x.from - y.from);
   const [first, second] = gears;
+  if (j.ring) return 'A ring fits when it has the teeth of the sun and twice those of a planet, and the teeth of sun and ring together can be divided by the number of planets. Draw each planet with meets: and the sun, and the ring with inside: true, meets: and one planet, and toward: the angle from that planet back to the sun.';
   if (!first || !second || first.fitted || second.fitted) return undefined;
   return `The teeth lie on each other. Teeth that run together do not touch in the model. Draw ${second.name} with meets: ${first.ref} in place of its center: and module:, and with toward: the angle at which it lies from ${first.name}. That gives it its place, and turns its teeth into the gaps.`;
 }

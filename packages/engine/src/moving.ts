@@ -5,6 +5,7 @@ import { localToModel, resolveRef, type AxisRef, type BodyState, type Compiled, 
 import { cableWays, type CableWay } from './bending';
 import { together } from './stays-on';
 import { settled, withLoops, type Closing, type Loops } from './loops';
+import { withPlanets } from './planets';
 import { restingAt, type Contact, type Resting } from './resting';
 import { Solid, type V3 } from './solid';
 
@@ -30,9 +31,9 @@ export interface Drive {
   readonly ends?: true;
 }
 
-type Placed =
+export type Placed =
   | { readonly id: string; readonly kind: 'hinge' | 'slider'; readonly body: string; readonly on?: string; readonly line: Line }
-  | { readonly id: string; readonly kind: 'gears'; /** What is driven: the gear, or the axle that it is fixed to. */ readonly body: string; /** The gear itself, when that is another body. */ readonly gear?: string; readonly by: string; readonly ratio: number; readonly line: Line; readonly byLine: Line; /** A rack: how far it can slide along its line before its teeth end (mm). */ readonly slides?: { readonly from: number; readonly to: number }; /** The gear rolls along the rack of this body, which stands still: `by` is its carriage, which may slide this far, and the teeth are this deep (mm). */ readonly rolls?: { readonly on: string; readonly from: number; readonly to: number; readonly deep: number } }
+  | { readonly id: string; readonly kind: 'gears'; /** What is driven: the gear, or the axle that it is fixed to. */ readonly body: string; /** The gear itself, when that is another body. */ readonly gear?: string; readonly by: string; readonly ratio: number; readonly line: Line; readonly byLine: Line; /** A rack: how far it can slide along its line before its teeth end (mm). */ readonly slides?: { readonly from: number; readonly to: number }; /** The gear rolls along the rack of this body, which stands still: `by` is its carriage, which may slide this far, and the teeth are this deep (mm). */ readonly rolls?: { readonly on: string; readonly from: number; readonly to: number; readonly deep: number }; /** How many teeth `by` and `body` have, for two gears, and which of them is a ring with its teeth inside. */ readonly teeth?: readonly [number, number]; readonly ring?: 'by' | 'body'; /** One of the two sits on this carrier, and turns this much further for each turn of it. See planets.ts. */ readonly carry?: { readonly by: string; readonly ratio: number }; /** The two gears whose teeth make this so, when they are others. */ readonly meshes?: readonly [string, string] }
   | { readonly id: string; readonly kind: 'fixed'; readonly body: string; readonly on: string };
 
 export interface Mechanism {
@@ -188,7 +189,7 @@ function placedJoints(joints: readonly Joint[], result: Pick<RegenResult, 'bodie
         const { line: way, slides } = bar;
         placed.push({ id: j.id, kind: 'gears', body: turns, ...(turns === j.by ? {} : { gear: j.by }), by: carriage, ratio: 1 / j.ratio, line: byLine, byLine: way, rolls: { on: j.body, from: -slides.to, to: -slides.from, deep: (j.rack.spare / Math.PI) * 4.5 } });
       } else placed.push({ id: j.id, kind: 'gears', body: j.body, by: j.by, ratio: j.ratio, byLine, ...bar });
-    } else if (j.kind === 'gears') placed.push({ id: j.id, kind: 'gears', body: j.body, by: j.by, ratio: j.ratio, line, byLine });
+    } else if (j.kind === 'gears') placed.push({ id: j.id, kind: 'gears', body: j.body, by: j.by, ratio: j.ratio, line, byLine, ...(j.teeth ? { teeth: j.teeth } : {}), ...(j.ring ? { ring: j.ring } : {}) });
     else {
       placed.push({ id: j.id, kind: j.kind, body: j.body, ...(j.on !== undefined ? { on: j.on } : {}), line });
       limits.set(j.body, { id: j.id, body: j.body, unit: j.kind === 'hinge' ? 'angle' : 'length', from: j.from, to: j.to });
@@ -239,8 +240,10 @@ export function mechanismOf(...given: Parameters<typeof placedJoints>): Mechanis
 }
 
 /** The mechanism without the hinges that close a loop. */
-function open({ placed: drawn, lost, limits }: ReturnType<typeof placedJoints>, joints: readonly Joint[]): Mechanism {
-  const placed = onAxles(drawn);
+function open({ placed: drawn, lost: gone, limits }: ReturnType<typeof placedJoints>, joints: readonly Joint[]): Mechanism {
+  const round = withPlanets(drawn, sameLine);
+  const placed = onAxles(round.placed);
+  const lost = [...gone, ...round.lost.map((l) => ({ ...l, span: joints.find((j) => j.id === l.id)!.span }))];
   const driven = new Set(placed.flatMap((j) => (j.kind === 'gears' ? [j.body] : [])));
   const drives = [...limits.values()].filter((d) => !driven.has(d.body));
   // The first gear of a train needs no hinge of its own: it turns about its middle.
@@ -330,8 +333,9 @@ function amounts(m: Mechanism, values: ReadonlyMap<string, number>): (body: stri
     const g = drivenBy.get(body);
     if (g) {
       const push = g.ratio * amount(g.by) * same(g.by, g.byLine) * same(body, g.line);
+      const carried = g.carry ? g.carry.ratio * amount(g.carry.by) * same(g.carry.by, g.line) * same(body, g.line) : 0;
       // A worm and its wheel lie across each other: the ratio says which way.
-      return g.slides ? push : -push * (dot(g.line.dir, g.byLine.dir) < -0.5 ? -1 : 1);
+      return g.slides ? push : carried - push * (dot(g.line.dir, g.byLine.dir) < -0.5 ? -1 : 1);
     }
     const h = holds.get(body);
     if (h?.kind === 'fixed') return amount(h.on);

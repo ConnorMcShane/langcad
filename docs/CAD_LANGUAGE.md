@@ -44,7 +44,7 @@ The first extrude makes a body with the step's name. Add to it with `join: body`
 
 A part with the same outline all along its length (a channel, a rail, a hook) is one `path` on XZ or YZ, extruded by that length. On YZ the extrude runs along X, on XZ it runs towards you, so the body lies at y from minus the length to 0.
 
-A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with `axis = line((0, 0), (0, 10), construction: true)` beside the outline, then `wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)`. Grooves, rims and hubs are corners of that outline, not cuts made afterwards.
+A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on XZ, x is the distance from the middle and y the height, with `axis = line((0, 0), (0, 10), construction: true)` beside the outline, then `wheel = revolve(wheel_sketch, axis: wheel_sketch.axis)`. Grooves, rims and hubs are corners of that outline, not later cuts.
 
 ## Shape
 
@@ -63,7 +63,7 @@ Where parts go into each other, add a fit to the size of the hole: `diameter: ro
 ```
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)  # or gear and rack, two pulleys, worm and gear
+drive = gears(pinion, wheel)  # or a rack, pulleys, a worm, planets in a ring
 lift = rests(fish, on: cam)  # a cam pushes it
 knob_fit = attach(knob, to: shaft)
 ```
@@ -108,10 +108,10 @@ corner = fillet(edge(channel.side(outline_5), channel.side(outline_6)), radius: 
 ## Choosing edges and faces
 
 ```
-edges(plate, parallel: Z)  # all its upright edges
+edges(plate, parallel: Z)  # its upright edges
 edges(plate.top)  # all edges of one face
 edges(boss)  # what the step boss made
-edges(plate, parallel: X, near: (0, width / 2, t))  # the edge nearest to a place
+edges(plate, parallel: X, near: (0, width / 2, t))  # the nearest edge
 edge(plate.top, plate.side(outline_right))  # where two faces meet
 faces(plate, normal: +Z, furthest: +Z)  # the highest flat face
 rim = edge(post.top, post.side(outline))  # later: fillet(rim, radius: 1 mm)
@@ -196,7 +196,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - center: (x, y), required. its middle
   - size: (w, h), required. overall width and height, round ends included
   - construction: true. a helper curve: it never bounds a profile
-**gear** A gear wheel with real (involute) teeth, as one outline. Two gears run together when they have the same module. With meets, the second gear gets its place and the turn of its teeth from the first; draw both on planes that look the same way. With meets and the name of a worm it is the wheel of that worm: draw it on a plane at a right angle to the sketch of the worm, half its thickness below the axis of the worm, and below the extrude of the worm.
+**gear** A gear wheel with real (involute) teeth, as one outline. Two gears run together when they have the same module. With meets, the second gear gets its place and the turn of its teeth from the first; draw both on planes that look the same way. With meets and the name of a worm it is the wheel of that worm: draw it on a plane at a right angle to the sketch of the worm, half its thickness below the axis of the worm, and below the extrude of the worm. With inside it is the hole of a ring gear: put a larger circle round it in the same sketch. A ring round a sun and its planets has the teeth of the sun and twice those of a planet, and the teeth of sun and ring together can be divided by the number of planets.
   - teeth: number, required. how many
   - module: length. the size of the teeth: the gear measures module * teeth across, halfway up the teeth. With meets it is taken from the other gear
   - center: (x, y). its middle; give this or meets
@@ -206,6 +206,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - pressure: angle. the slope of the teeth (default 20 deg)
   - helix: angle. with center: slanted teeth, which run quieter (default 0 deg); the gear that meets it slants the other way
   - start: angle. with center: where the first tooth points
+  - inside: true | false. the teeth of a ring, pointing in (default false)
   - Example: `pinion = gear(center: (0, 0), teeth: 20, module: 2 mm) wheel = gear(teeth: 40, meets: small_sketch.pinion)`
 **worm** A worm: a screw that turns a wheel slowly, its axis at a right angle to that of the wheel. Its extrude makes the thread, and is as long as the worm. One turn moves the wheel by one tooth, and the wheel cannot turn it back.
   - center: (x, y), required. its axis
@@ -670,7 +671,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - body (no name needed) body, required. the part that is pushed; it has a slider or a hinge
   - on: body, required. the part that pushes it: the cam, or its shaft
   - Example: `lift = rests(fish, on: cam)`
-**gears** Two gears that drive each other, each about its own middle, two pulleys on one belt, a worm and its wheel, or a gear and the rack it slides. A gear with a hinge on a carriage, rolls along a rack that stands still where the carriage slides: gears(pinion, bar). Both are extrudes of a sketch with a gear, a pulley or a rack, and the ratio follows from the teeth.
+**gears** Two gears that drive each other, each about its own middle, two pulleys on one belt, a worm and its wheel, or a gear and the rack it slides. A gear with a hinge on a carriage, rolls along a rack that stands still where the carriage slides: gears(pinion, bar). Planets have a hinge on a carrier, and the carrier one about the middle: gears(sun, planet) for each planet, and gears(planet, ring) for one. A ring without a hinge stands still, and the carrier follows the sun. Both are extrudes of a sketch with a gear, a pulley or a rack, and the ratio follows from the teeth.
   - first (no name needed) body, required. the gear that is turned
   - second (no name needed) body, required. the gear, the pulley or the rack it drives
   - Example: `drive = gears(pinion, wheel)`

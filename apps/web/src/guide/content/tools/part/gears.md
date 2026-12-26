@@ -8,6 +8,7 @@ Draws parts that drive each other. They fit at once, and the bar at the foot of 
 - **Two gears:** the second one turns the other way. With twice the teeth it turns half as fast.
 - **Gear and rack:** a turn becomes a slide.
 - **Pulleys and a belt:** for shafts that are further apart. The belt is a closed GT2 belt, 6 mm wide, and goes on the list of things to buy. Its length says how far apart the pulleys are.
+- **Planetary gears:** a sun in the middle, three planets round it, and a ring with its teeth inside. The ring stands still, and the carrier that holds the planets turns slowly. The ring gets its teeth from the other two. The teeth of sun and planet together must be a number that can be divided by 3.
 - **Worm and wheel:** very slow and strong. The wheel cannot turn the worm back.
 
 Say where the first one goes: click the shaft or the hole it turns on, and a flat face for the height. Or type the place. The bore follows from the shaft that you click, 0.1 mm wider so that it holds. Leave *Bore* empty for none. A shaft that should turn freely in it needs about 0.3 mm.

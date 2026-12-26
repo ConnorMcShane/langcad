@@ -4,6 +4,7 @@ The last number goes up for an addition, the first for a change that gives an ex
 
 | Version | Date | What it brought |
 |---|---|---|
+| 1.31 | 2026-12-26 | `inside` on `gear`: a ring with its teeth inside, and planets that go round in it on a carrier |
 | 1.30 | 2026-12-26 | `rests`: a part that lies on a cam and is pushed by it |
 | 1.29 | 2026-12-26 | A second `hinge` on a part closes a loop: a crank, its rod and what the rod pushes go together |
 | 1.28 | 2026-12-26 | `gears` with a gear on a carriage: it rolls along a rack that stands still |

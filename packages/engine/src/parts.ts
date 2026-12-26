@@ -82,7 +82,7 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
   const named = m.joints.flatMap((j) => ('on' in j && j.on !== undefined && !moves.has(j.on) ? [j.on] : []));
   // When something moves and only a motor holds the rest, the first part is one of those that the motor stands in: what no joint moves.
   const holds = (named.some((id) => !bought.has(id)) || m.joints.every((j) => j.kind === 'fixed') ? named : standing(doc, m).filter((id) => !bought.has(id))).map((id) => [id, { still: true }] as const);
-  const pairs = m.joints.flatMap((j) => (j.kind === 'gears' ? (j.rolls ? [] : [[j.gear ?? j.body, j.by], [j.by, j.gear ?? j.body]] as const) : []));
+  const pairs = m.joints.flatMap((j) => (j.kind === 'gears' ? (j.rolls ? [] : j.meshes ? [j.meshes, [j.meshes[1], j.meshes[0]]] as const : [[j.gear ?? j.body, j.by], [j.by, j.gear ?? j.body]] as const) : []));
   const out = new Map<string, PartHint>([...holds, ...doc.features.flatMap((f): (readonly [string, PartHint])[] => {
     if (f.kind === 'cable') {
       const ends = [f.route[0]!, f.route.at(-1)!].map((p) => p.map((x) => value(x.expr)));

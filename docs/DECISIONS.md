@@ -768,3 +768,15 @@ Where the two touch is measured on the built shapes (`packages/engine/src/restin
 **Why.** Haiku was asked for three fish on three cams, and wrote that the language has no such joint. It used rods in their place, which ran into the shaft. A formula for each kind of cam would have been shorter, but then the drawn outline and the motion could differ. Here the outline is the only source.
 
 **Limits.** One part rests on one other part, and what pushes it is moved by one joint. Gravity, springs and speed are not known: a real follower can bounce or stick. A side that is too steep to lift the part is reported (`CAM_JAMS`), for sliders only.
+
+## ADR-054: ring gears, and planets that go round
+
+**Date:** 2026-12-26. **Status:** accepted.
+
+**Decision.** `gear(..., inside: true)` draws the outline of a ring gear: a hole with teeth that point in. It gets its place and the turn of its teeth from a gear that runs in it, with `meets:`, as every gear does. `gears(planet, ring)` joins the two.
+
+A planet has a `hinge` on a carrier, and the carrier one about the middle. Teeth only say how two gears turn as seen from the carrier, so the turn of the carrier is added (`packages/engine/src/planets.ts`). When the ring has no hinge it stands still. Then the carrier is not free: it follows the sun, and has no setting of its own. When the ring has a hinge too, sun and carrier are both free, as in a differential.
+
+**Why.** Haiku was asked for a planetary gearbox. It cut the ring from an ordinary gear, and wrote that nothing ties the carrier to the ring. A special `planetary(...)` step would be shorter, but it would be one machine more in the language. This way it is still gears and hinges.
+
+**Limits.** The axes of planets are parallel to the middle: bevel gears, as in the differential of a car, are not known. A planet with two sets of teeth has to be two gears, attached to each other.
