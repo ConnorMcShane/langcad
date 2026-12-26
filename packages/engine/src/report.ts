@@ -2,6 +2,7 @@
 // all from the compiler, the solver and the kernel: every error at its place in the text, then sizes, volumes, holes and printing
 // checks. No model decides here whether a part is valid.
 
+import { laidOn, laidOnLine, type LaidOn } from './laid-on';
 import { withoutPlay } from './no-play';
 import { floating } from './floating';
 import { openEnds, type OpenEnd } from './slide-ends';
@@ -76,6 +77,8 @@ export interface BuildReport {
   readonly shafts: readonly OnShaft[];
   /** What hangs lower than the wheels, when it has wheels and does not stand on them. */
   readonly below?: BelowWheels;
+  /** Parts that are fixed to another one by the program and by nothing else. */
+  readonly laid?: readonly LaidOn[];
   /** Parts that are flat shapes with sharp edges, when there are several. */
   readonly bare?: readonly string[];
   /** Moving arms that are plates with their motor on the outside. */
@@ -865,6 +868,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   const shafts = ok ? onShafts(compiled, bodies) : [];
   const below = ok ? belowWheels(compiled, bodies) : undefined;
+  const laid = ok && bodies.every((b) => b.visible) ? laidOn(compiled, mechanism, solids, hints) : [];
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
   for (const c of ok ? (mechanism.contacts ?? []) : []) if (c.jams) missed.push({
     severity: 'warning', code: 'CAM_JAMS', span: compiled.joints.find((j) => j.kind === 'rests' && j.body === c.body)?.span ?? { start: 0, end: 0 },
@@ -880,7 +884,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const parts = result ? withWeights(partsList(doc, bodies, result.paramValues, looks), weight ? weights : new Map()) : [];
   const bare = result ? bareParts(doc, result, parts) : [];
   const outside = ok ? outsideMotors(compiled, bodies) : [];
-  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare.length > 0 ? { bare } : {}), ...(outside.length > 0 ? { outside } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}), ...(open.length > 0 ? { openEnds: open } : {}) };
+  return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(laid.length > 0 ? { laid } : {}), ...(bare.length > 0 ? { bare } : {}), ...(outside.length > 0 ? { outside } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}), ...(open.length > 0 ? { openEnds: open } : {}) };
 }
 
 /** One finding with its line of the program, as a compiler shows it. */
@@ -960,6 +964,7 @@ export function formatReport(source: string, r: BuildReport): string {
     out.push('', 'PUTTING IT TOGETHER (in this order)');
     r.fit.forEach((s, i) => out.push(`${i + 1}. ${s.body}${s.carries ? ` with ${s.carries.join(', ')} on it` : ''}${i === 0 ? '' : s.bends ? `: laid in from place to place${s.before ? `, just before ${s.before} goes in` : ''}` : s.stuck ? `: CHECK: it cannot slide into its place, see NO_WAY_IN` : `: goes in towards ${s.dir ? towards(s.dir.map((x) => -x)) : s.out!.startsWith('-') ? s.out!.slice(1) : `-${s.out}`}${s.last ? `, then ${n(Math.hypot(...s.last), 1)} mm towards ${towards(s.last)} into its place` : ''}, at ${s.on}${s.group ? `, while ${s.group} is still apart from the rest` : ''}`}`));
   }
+  if (r.laid) out.push(...(r.fit.length > 1 ? [] : ['', 'PUTTING IT TOGETHER']), laidOnLine(r.laid));
   if (r.shafts.length > 0) out.push('', 'ON THE MOTOR', ...r.shafts.map(shaftLine));
   if (r.below) out.push('', 'STANDING', belowWheelsLine(r.below));
   if (r.motion && r.motion.travels.length > 0) {

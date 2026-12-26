@@ -301,6 +301,16 @@ drive = gears(pinion, gear_b)
     expect(codes(carried)).not.toContain('OFF_SHAFT');
   });
 
+  it('a part that is attached and only lies there is noted, and one with a peg, a pocket or a screw is not', async () => {
+    const on = (top: string, more = ''): Promise<Built> => buildProgram(engine, `model("A")\n${box('base', 0, 0, 0, [60, 60, 10])}${more}top = plane(XY, offset: 10 mm)\npad_s = sketch(on: top) { r = rect(center: (0, 0), size: (20, 20)) }\npad = extrude(pad_s, distance: 5 mm)\n${top}fix = attach(pad, to: base)\n`);
+    const noted = (b: Built): boolean => { expect(b.report.ok).toBe(true); return /CHECK: pad only lies against base: no screw, pin or pocket holds it/.test(formatReport('', b.report)); };
+    const HOLE = 'hole_s = sketch(on: XY) { c = circle(center: (0, 0), diameter: 6 mm + tight) }\nhole_cut = extrude(hole_s, distance: 10 mm, cut: base)\n';
+    const PEG = 'low = plane(XY, offset: 2 mm)\npeg_s = sketch(on: low) { c = circle(center: (0, 0), diameter: 6 mm) }\npeg = extrude(peg_s, distance: 9 mm, join: pad)\n';
+    expect(noted(await on(''))).toBe(true);
+    expect(noted(await on(PEG, HOLE))).toBe(false);
+    expect(noted(await on('bolt = screw("M3", length: 12 mm, at: (5, 5, 15))\nway_s = sketch(on: XY) { c = circle(center: (5, 5), diameter: 3.4 mm) }\nway = extrude(way_s, distance: 20 mm, cut: pad)\n'))).toBe(false);
+  });
+
   it('a motor that nothing holds is named, until it has screws, or is attached, or is shut in', async () => {
     const program = (more = '', walls = ''): string => `model("A")\n${box('base', 0, 0, 0, [80, 80, 4])}servo = motor("SG90", at: (0, 0, 40), facing: +Z)\ndisc_plane = plane(XY, offset: 47 mm)\ndisc_s = sketch(on: disc_plane) {\n o = circle(center: (0, 0), diameter: 30 mm)\n h = circle(center: (0, 0), diameter: 4.8 mm + tight)\n}\ndisc = extrude(disc_s, distance: 4 mm)\nturn = hinge(disc, on: servo)\n${more}${walls}`;
     const loose = await buildProgram(engine, program());
@@ -312,6 +322,9 @@ drive = gears(pinion, gear_b)
       expect(b.report.ok, more).toBe(true);
       expect(codes(b), more).not.toContain('MOTOR_LOOSE');
     }
+    // A plate above it that goes along with what it turns does not hold it, and one that stands does.
+    const over = (joint: string): string => program('', `floor_plane = plane(XY, offset: 4 mm)\nwell_s = sketch(on: floor_plane) {\n r = rect(center: (5.5, 0), size: (60, 40))\n i = rect(center: (5.5, 0), size: (40, 13))\n}\nwell = extrude(well_s, distance: 36 mm)\ntop_plane = plane(XY, offset: 51.5 mm)\ntop_s = sketch(on: top_plane) { r = rect(center: (0, 0), size: (60, 40)) }\nlid = extrude(top_s, distance: 3 mm)\n${joint}`);
+    expect(codes(await buildProgram(engine, over('go = attach(lid, to: disc)\n')))).toContain('MOTOR_LOOSE');
     // A closed box round it, with a hole for the shaft.
     const shut = await buildProgram(engine, program('', 'floor_plane = plane(XY, offset: 4 mm)\ncase_s = sketch(on: floor_plane) { r = rect(center: (5.5, 0), size: (60, 40)) }\ncase = extrude(case_s, distance: 42.5 mm)\nroom_plane = plane(XY, offset: 8 mm)\nroom_s = sketch(on: room_plane) { r = rect(center: (5.5, 0), size: (50, 30)) }\nroom = extrude(room_s, distance: 36 mm, cut: case)\nway_plane = plane(XY, offset: 43 mm)\nway_s = sketch(on: way_plane) { c = circle(center: (0, 0), diameter: 13 mm) }\nway = extrude(way_s, distance: 5 mm, cut: case)\n'));
     expect(shut.report.ok).toBe(true);
