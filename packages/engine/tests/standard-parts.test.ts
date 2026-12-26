@@ -98,6 +98,10 @@ ${more}`;
     const loose = await buildProgram(engine, 'model("A")\nm = motor("NEMA17", at: (0, 0, 0), facing: -Y)\np = plane(XZ, offset: 5 mm)\ns = sketch(on: p) {\n  rim = circle(center: (0, 0), diameter: 60 mm)\n  bore = circle(center: (0, 0), diameter: 5 mm + loose)\n}\ndisc = extrude(s, distance: 12 mm)\nturn = hinge(disc, on: m, axis: Y, at: (0, -10, 0))\n');
     expect(loose.report.diagnostics).toMatchObject([{ code: 'LOOSE_ON_SHAFT', hint: expect.stringContaining('+ tight') }]);
     expect(formatReport('', loose.report)).toContain('STANDS 7 mm OUT');
+    // A way in for a screwdriver, past the end of the shaft, is not the hole of the shaft. One that the tip still reaches is.
+    const driver = async (from: number): Promise<string[]> => codes(await buildProgram(engine, `model("A")\nm = motor("NEMA17", at: (0, 0, 0), facing: -Y)\np = plane(XZ, offset: 5 mm)\ns = sketch(on: p) {\n  rim = circle(center: (0, 0), diameter: 60 mm)\n  room = circle(center: (0, 0), diameter: 9 mm)\n}\ndisc = extrude(s, distance: ${from - 5} mm)\nq = plane(XZ, offset: ${from} mm)\nt = sketch(on: q) {\n  rim = circle(center: (0, 0), diameter: 60 mm)\n  way = circle(center: (0, 0), diameter: 6 mm)\n}\ncap = extrude(t, distance: 10 mm, join: disc)\nturn = hinge(disc, on: m, axis: Y, at: (0, -10, 0))\n`));
+    expect(await driver(26)).toEqual([]);
+    expect(await driver(22)).toEqual(['LOOSE_ON_SHAFT']);
     const long = await buildProgram(engine, good.replace('plate_t + 4 mm,', 'plate_t + 10 mm,'));
     expect(long.report.diagnostics).toMatchObject([{ code: 'PARTS_OVERLAP', hint: expect.stringContaining('4.5 mm deep') }]);
     const shut = await buildProgram(engine, good.replace('22 mm + sliding', '8 mm'));

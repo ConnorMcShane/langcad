@@ -34,7 +34,10 @@ export function onShafts(compiled: Compiled, bodies: readonly BodyFacts3D[]): On
     const k = dir.findIndex((x) => x !== 0);
     const shaft = motor.round.find((r) => r.along === 'XYZ'[k] && Math.abs(r.diameter - across) < 0.01)?.at[0];
     if (!shaft) return [];
-    const holes = part.round.filter((r) => r.along === 'XYZ'[k] && r.diameter > across - 0.01 && r.diameter < across + NEAR && r.at.some((p) => p.every((x, c) => c === k || Math.abs(x - shaft[c]!) < 0.05)));
+    // A hole that starts past the end of the shaft is for something else, such as the way in for a screwdriver.
+    const tip = dir[k]! > 0 ? motor.max[k]! : motor.min[k]!;
+    const reached = (at: readonly number[], long = 0): boolean => long === 0 || (tip - at[k]!) * dir[k]! + long / 2 > 0.05;
+    const holes = part.round.filter((r) => r.along === 'XYZ'[k] && r.diameter > across - 0.01 && r.diameter < across + NEAR && r.at.some((p, i) => p.every((x, c) => c === k || Math.abs(x - shaft[c]!) < 0.05) && reached(p, r.long?.[i])));
     if (holes.length === 0) return [];
     const out = dir[k]! > 0 ? motor.max[k]! - part.max[k]! : part.min[k]! - motor.min[k]!;
     return [{ body: part.id, motor: motor.id, play: Math.min(...holes.map((r) => r.diameter)) - across, out: out > 0.05 ? out : 0 }];

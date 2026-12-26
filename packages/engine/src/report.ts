@@ -37,7 +37,7 @@ export interface BodyFacts3D {
   /** The largest flat faces that lean, with where a sketch on them has its middle and how far they reach in its numbers. */
   readonly leaning?: readonly { readonly name: string; readonly looks: readonly number[]; readonly origin: readonly number[]; readonly xDir: readonly number[]; readonly x: readonly [number, number]; readonly y: readonly [number, number] }[];
   /** Round faces, grouped by axis and size: holes, bosses and rounded corners. */
-  readonly round: readonly { readonly diameter: number; readonly along: string; readonly at: readonly (readonly [number, number, number])[] }[];
+  readonly round: readonly { readonly diameter: number; readonly along: string; readonly at: readonly (readonly [number, number, number])[]; /** For each place, how far the face reaches along its axis (mm), where its area tells. */ readonly long?: readonly number[] }[];
 }
 
 export interface PrintCheck {
@@ -252,7 +252,7 @@ export function stepDiag(doc: ModelDocument, compiled: Pick<Compiled, 'steps'>, 
 }
 
 function roundFaces(shape: TrackedShape): BodyFacts3D['round'] {
-  const groups = new Map<string, { diameter: number; along: string; at: Map<string, readonly [number, number, number]> }>();
+  const groups = new Map<string, { diameter: number; along: string; at: Map<string, readonly [number, number, number]>; long: Map<string, number> }>();
   for (const i of shape.items) {
     const p = i.fingerprint;
     if (i.kind !== 'face' || p.geom !== 'cylinder' || p.radius === undefined || !p.axis || isTextPiece(i.key)) continue;
@@ -261,11 +261,14 @@ function roundFaces(shape: TrackedShape): BodyFacts3D['round'] {
     const at = [...(p.location ?? p.centroid)] as [number, number, number];
     if (axis) at[axis[1]] = p.centroid[axis[1]];
     const key = `${n(p.radius, 3)}|${along}`;
-    const g = groups.get(key) ?? { diameter: p.radius * 2, along, at: new Map() };
-    g.at.set(at.map((x) => n(x)).join(), at);
+    const g = groups.get(key) ?? { diameter: p.radius * 2, along, at: new Map(), long: new Map() };
+    const place = at.map((x) => n(x)).join();
+    g.at.set(place, at);
+    // A round wall may be in two halves: together they have the area of the whole.
+    g.long.set(place, (g.long.get(place) ?? 0) + (p.area ?? 0) / (2 * Math.PI * p.radius));
     groups.set(key, g);
   }
-  return [...groups.values()].map((g) => ({ diameter: g.diameter, along: g.along, at: [...g.at.values()] }));
+  return [...groups.values()].map((g) => ({ diameter: g.diameter, along: g.along, at: [...g.at.values()], long: [...g.long.values()] }));
 }
 
 /** A leaning face smaller than this share of the largest one is not worth a line. */
