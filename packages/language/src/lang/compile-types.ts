@@ -38,6 +38,8 @@ export interface Compiled {
   readonly sheet: readonly SheetMark[];
   /** Statements that make no step: they only name a face, an edge or a body for later use. */
   readonly names: readonly Statement[];
+  /** The body each `show` line is about. The lines are in `names` too. */
+  readonly shows: ReadonlyMap<Statement, Id>;
   /** Per sketch, the points and circles whose place is a guess, with where it stands in the text. A `raw` sketch is not listed. */
   readonly guesses: ReadonlyMap<Id, ReadonlyMap<Id, SourceSpan>>;
 }

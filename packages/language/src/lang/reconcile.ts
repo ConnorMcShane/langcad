@@ -291,19 +291,34 @@ function assemble(base: string | null, old: Compiled | null, doc: ModelDocument,
   const model = find('model');
   put(model, model && old!.document.name === doc.name && old!.document.displayLengthUnit === doc.displayLengthUnit ? null : printModel(doc), false);
   doc.parameters.forEach((p, i) => put(old?.params.get(p.name), rawParams.has(p.name) ? rawParam(p) : printedParams.has(p.name) ? printParam(p) : null, i === 0));
-  const waiting = (old?.names ?? []).filter((s) => !dropped.has(s));
+  const shown = new Map(visibleBodies(doc).map((b) => [b.id, b]));
+  const show = (b: { readonly id: string; readonly name: string; readonly visible: boolean }): string | undefined => {
+    const own = b.name !== doc.features.find((x) => x.id === b.id)!.name;
+    return own || !b.visible ? `show(${quoteName(b.id)}${own ? `, name: ${JSON.stringify(b.name)}` : ''}${b.visible ? '' : ', visible: false'})` : undefined;
+  };
+  // A line that names or hides a body stays as it was written while it still says what is so. Else its last line is written anew.
+  const lastShow = new Map([...(old?.shows ?? [])].filter(([s]) => !dropped.has(s)).map(([s, id]) => [id, s]));
+  const anew = new Map<Statement, string>();
+  const waiting = (old?.names ?? []).filter((s) => {
+    if (dropped.has(s)) return false;
+    const id = old!.shows.get(s);
+    if (id === undefined) return true;
+    const b = shown.get(id);
+    const was = old!.document.bodies.find((x) => x.id === id);
+    if (b && was && was.name === b.name && was.visible === b.visible) return true;
+    const line = b && lastShow.get(id) === s ? show(b) : undefined;
+    if (line !== undefined) anew.set(s, line);
+    return line !== undefined;
+  });
   for (const f of doc.features) {
     const own = old?.steps.get(f.id);
-    while (own && waiting[0] && waiting[0].span.start < own.span.start) put(waiting.shift(), null, false);
+    while (own && waiting[0] && waiting[0].span.start < own.span.start) put(waiting[0], anew.get(waiting.shift()!) ?? null, false);
     put(own, raw.has(f.id) ? rawStep(f) : printed.has(f.id) || !old?.steps.has(f.id) ? (reworded?.get(f.id) ?? printFeature(doc, f)) : null, true);
     if (rollbackOf(doc) === f.id) out += '\nrollback()\n';
   }
-  for (const st of waiting) put(st, null, false);
-  const shows = visibleBodies(doc)
-    .map((b) => ({ b, f: doc.features.find((x) => x.id === b.id)! }))
-    .filter(({ b, f }) => b.name !== f.name || !b.visible)
-    .map(({ b, f }) => `show(${quoteName(b.id)}${b.name !== f.name ? `, name: ${JSON.stringify(b.name)}` : ''}${b.visible ? '' : ', visible: false'})\n`);
-  if (shows.length > 0) out += `\n${shows.join('')}`;
+  for (const st of waiting) put(st, anew.get(st) ?? null, false);
+  const shows = [...shown.values()].flatMap((b) => (lastShow.has(b.id) ? [] : (show(b) ?? [])));
+  if (shows.length > 0) out += `\n${shows.join('\n')}\n`;
   for (const c of statedVariants(doc)) {
     const st = old?.program.statements.find((s) => s.name?.name === c.id && s.value.t === 'call' && s.value.path[0]!.name === 'variant');
     const before = old?.document.configurations.find((x) => x.id === c.id);

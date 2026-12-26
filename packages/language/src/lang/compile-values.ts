@@ -31,6 +31,8 @@ export abstract class Values {
   protected local: ReadonlySet<string> = new Set();
   /** The statements that only give a name. */
   readonly names: Statement[] = [];
+  /** The body each `show` line is about. */
+  readonly shows = new Map<Statement, Id>();
   readonly expected: Expected[] = [];
   readonly joints: Joint[] = [];
   readonly exploded = new Map<Id, { readonly by: readonly [number, number, number]; readonly span: SourceSpan }>();

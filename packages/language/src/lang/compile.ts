@@ -302,6 +302,8 @@ export class Compiler extends Steps {
         const name = b.get('name');
         const visible = b.get('visible');
         this.shown.set(id, { ...(name ? { name: this.string(name) } : {}), ...(visible ? { visible: this.bool(visible) } : {}) });
+        this.shows.set(st, id);
+        this.names.push(st);
         return;
       }
       case 'expect': {
@@ -426,5 +428,5 @@ export function compileProgram(source: string, options: CompileOptions = {}): Co
   const c = new Compiler();
   c.run(source, program);
   const diagnostics = [...c.diags].sort((x, y) => x.span.start - y.span.start);
-  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, expected: c.expected, joints: c.joints, exploded: c.exploded, looks: c.looks, sheet: c.sheet, guesses: c.guesses };
+  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, shows: c.shows, expected: c.expected, joints: c.joints, exploded: c.exploded, looks: c.looks, sheet: c.sheet, guesses: c.guesses };
 }

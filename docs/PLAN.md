@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-25 23:22
+Updated: 2026-12-25 23:32
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-25 23:32 | A change in the app leaves the lines that name a part as you wrote them: in their place, with their comments. They were moved to the end each time |
 | 2026-12-25 23:22 | The rims of a loft between different outlines, such as a square and a circle, can be rounded. A line that is no corner (where a round face closes on itself, or where a fillet meets its wall) is called that, instead of advice to try a smaller radius |
 | 2026-12-25 23:15 | The video tour is on YouTube, and the README links to it there. The copy in the project is gone |
 | 2026-12-25 23:01 | A STEP file with several parts comes in right: each part once (it was twice, one on top of the other), and parts of an assembly inside another assembly stand where they belong |

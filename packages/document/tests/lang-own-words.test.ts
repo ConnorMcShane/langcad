@@ -65,3 +65,37 @@ describe('a changed sketch', () => {
     expect(edit(LINE, add)).toMatch(/^s2 = sketch\(on: XY\) \{\n  r = rect\([^\n]*\n  extra = point\([^\n]*\n\}$/);
   });
 });
+
+describe('a line that names or hides a body', () => {
+  const NAMED = `model("Names")
+s = sketch(on: XY) { r = rect(center: (0, 0), size: (60, 40)) }
+plate = extrude(s, distance: 10)
+# What the maker calls it
+show(plate, name: "Floor")  # as on the drawing
+copy = move(plate, by: (80, 0, 0), copy: true)
+turned = rotate(copy, about: Z, angle: 90 deg)
+show(turned, name: "Wall")
+`;
+  const change = (f: (d: ModelDocument) => ModelDocument): string => {
+    const c = compileProgram(NAMED, { id: 'd' });
+    expect(c.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    const next = f(c.document);
+    const text = reconcile(NAMED, next);
+    expect(compileProgram(text, { id: 'd' }).document.bodies).toEqual(next.bodies);
+    return text;
+  };
+  const body = (id: string, to: object) => (d: ModelDocument): ModelDocument => ({ ...d, bodies: d.bodies.map((b) => (b.id === id ? { ...b, ...to } : b)) });
+
+  it('stays as it is, where it is, when something else changes', () => {
+    expect(change((d) => ({ ...d, features: d.features.map((f) => (f.kind === 'extrude' ? { ...f, extent: { kind: 'blind', distance: { expr: '12 mm' } } } : f)) as Feature[] }))).toBe(NAMED.replace('distance: 10', 'distance: 12 mm'));
+  });
+  it('is written anew in its place, with its comments, when the name changes', () => {
+    expect(change(body('plate', { name: 'Ground' }))).toBe(NAMED.replace('show(plate, name: "Floor")', 'show(plate, name: "Ground")'));
+    expect(change(body('copy', { visible: false }))).toBe(NAMED.replace('show(turned, name: "Wall")', 'show(copy, name: "Wall", visible: false)'));
+  });
+  it('goes when there is nothing left to say, and comes at the end for a body without one', () => {
+    const plain = change(body('plate', { name: 'Plate' }));
+    expect(plain).not.toContain('Floor');
+    expect(plain).toContain('show(turned, name: "Wall")');
+  });
+});
