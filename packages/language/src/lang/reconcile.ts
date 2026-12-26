@@ -39,8 +39,10 @@ function meaning(f: Feature, guesses: ReadonlyMap<string, SourceSpan> | undefine
     const o = v as Record<string, unknown>;
     if ('fingerprint' in o && 'featureId' in o) {
       const { fingerprint: _f, key: text, ...rest } = o;
-      const rule = (o.query as { kind?: string } | undefined)?.kind === 'select';
-      return rule ? { ...rest, query: walk(o.query) } : { ...rest, key: text };
+      const query = o.query as { kind?: string; near?: unknown; nearBy?: unknown } | undefined;
+      if (query?.kind !== 'select') return { ...rest, key: text };
+      // The nearest is one, whether the step takes one or a list.
+      return { ...rest, ...(query.near || query.nearBy ? { cardinality: 'one' } : {}), query: walk(query) };
     }
     const out: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(o)) {

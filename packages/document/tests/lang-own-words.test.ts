@@ -1,5 +1,5 @@
 // A step changed in the app keeps the words of the program for everything that was not changed.
-import { compileProgram, type Feature, type ModelDocument, type MoveFeature, reconcile } from '@cad/language';
+import { compileProgram, type Feature, type ModelDocument, type MoveFeature, reconcile, type SketchFeature } from '@cad/language';
 import { describe, expect, it } from 'vitest';
 
 const START = `model("Own words")
@@ -28,6 +28,16 @@ describe('a changed step', () => {
   });
   it('keeps the layout over several lines', () => {
     expect(edit('h = hole(\n  marks,\n  diameter: 3,  # M3\n  depth: 2 * wall,\n)', (f) => ({ ...f, diameter: { expr: '4 mm' } }) as Feature)).toBe('h = hole(\n  marks,\n  diameter: 4 mm,  # M3\n  depth: 2 * wall,\n)');
+  });
+  it('names the nearest face the same way, whether the app holds it as one or as a list', () => {
+    for (const cardinality of ['one', 'many'] as const) {
+      const text = edit('top = sketch(on: plate.top) { c = circle(center: (0, 0), diameter: 5) }', (f) => {
+        const { plane } = f as SketchFeature;
+        if (plane.kind !== 'face') throw new Error('not on a face');
+        return { ...f, plane: { ...plane, face: { ...plane.face, cardinality, query: { kind: 'select', on: ['plate/cap:top'], near: [20, 0, 10] } } } } as Feature;
+      });
+      expect(text).toContain('sketch(on: faces(plate.top, near: (20, 0, 10)))');
+    }
   });
   it('changes one number of a place', () => {
     expect(edit('b = move(plate, by: (40, 0, wall))', (f) => ({ ...f, offset: { ...(f as MoveFeature).offset, x: { expr: '41 mm' } } }) as Feature)).toBe('b = move(plate, by: (41 mm, 0, wall))');

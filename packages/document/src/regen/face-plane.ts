@@ -171,9 +171,6 @@ export type FaceSketchOffer =
 export function sketchOnFace(body: { readonly bodyId: Id; readonly tracked: TrackedShape }, faceIndex: number): FaceSketchOffer {
   const item = body.tracked.items.find((i) => i.kind === 'face' && i.index === faceIndex);
   if (!item) return { ok: false, code: 'NOT_IN_BODY', reason: FACE_MESSAGES.notInBody };
-  if (body.tracked.items.filter((i) => i.kind === 'face' && i.key === item.key).length > 1) {
-    return { ok: false, code: 'SHARED_NAME', reason: FACE_MESSAGES.sharedName };
-  }
   if (item.fingerprint.geom !== 'plane') return { ok: false, code: 'FACE_NOT_FLAT', reason: FACE_MESSAGES.notFlat(item.fingerprint.geom) };
   const normal = item.fingerprint.axis;
   if (!normal || !(Math.hypot(normal[0], normal[1], normal[2]) > 0)) return { ok: false, code: 'FACE_NOT_FLAT', reason: FACE_MESSAGES.noDirection };
@@ -182,6 +179,8 @@ export function sketchOnFace(body: { readonly bodyId: Id; readonly tracked: Trac
   const xAxis = chooseXAxis(normal);
   const check = resolveFaceForSketch(ref, body.tracked, xAxis);
   if (!check.ok) return { ok: false, code: check.code, reason: check.message };
+  // Faces of one name are told apart by their place. Two in the very same place cannot be.
+  if (check.face.index !== faceIndex) return { ok: false, code: 'SHARED_NAME', reason: FACE_MESSAGES.sharedName };
   const plane: FacePlaneRef = { kind: 'face', target: body.bodyId, face: ref, xAxis };
   return { ok: true, plane, frame: check.frame, faceKey: item.key };
 }

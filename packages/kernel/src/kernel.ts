@@ -445,7 +445,7 @@ export class Kernel {
     const unified = this.unify(solid, s);
     const picks = this.#mergedPicks(unified.history, facePositions);
     if (this.#occt.subShapeCount(unified.body, 'solid') > 1) {
-      const each = this.#shellPieces(unified.body, picks, t, s);
+      const each = this.#eachPiece(unified.body, picks, s, (solid, open) => this.shell(solid, open, t, s));
       s.drop(unified.body);
       const kept = each.history.filter((m) => m.relation !== 'generated');
       return { body: each.body, history: [...composeHistory(unified.history, kept), ...this.#shellGenerated(unified.history, each.history)] };
@@ -477,25 +477,25 @@ export class Kernel {
     return { body: shelled.body, history };
   }
 
-  /** A body of several loose pieces: OCCT hollows one solid at a time. The pieces with an open face are hollowed, the others stay as they are. */
-  #shellPieces(body: Handle, picks: readonly number[], t: number, s: Scope): BodyResult {
+  /** A body of several loose pieces: OCCT hollows, or moves the faces of, one solid at a time. `work` is done on the pieces with a picked face; the others stay as they are. */
+  #eachPiece(body: Handle, picks: readonly number[], s: Scope, work: (solid: Handle, picks: readonly number[]) => BodyResult): BodyResult {
     const pieces = this.#occt.subShapes(body, 'solid').map((h) => {
       const solid = s.own(h);
       const own = this.#occt.indexedIn(body, solid, 'face');
       const open = picks.map((p) => own.indexOf(p)).filter((p) => p >= 0);
-      return { solid, hollow: open.length > 0 ? this.shell(solid, open, t, s) : null };
+      return { solid, done: open.length > 0 ? work(solid, open) : null };
     });
-    const result = s.keep(this.#occt.compound(pieces.map((p) => p.hollow?.body ?? p.solid)));
+    const result = s.keep(this.#occt.compound(pieces.map((p) => p.done?.body ?? p.solid)));
     const history: HistoryMapping[] = [];
-    for (const { solid, hollow } of pieces) {
+    for (const { solid, done } of pieces) {
       const from = { face: this.#occt.indexedIn(body, solid, 'face'), edge: this.#occt.indexedIn(body, solid, 'edge'), vertex: this.#occt.indexedIn(body, solid, 'vertex') };
-      const end = hollow?.body ?? solid;
+      const end = done?.body ?? solid;
       const to = { face: this.#occt.indexedIn(result, end, 'face'), edge: this.#occt.indexedIn(result, end, 'edge'), vertex: this.#occt.indexedIn(result, end, 'vertex') };
-      if (hollow) {
-        for (const m of hollow.history) {
+      if (done) {
+        for (const m of done.history) {
           history.push({ ...m, from: { ...m.from, index: from[m.from.kind][m.from.index]! }, to: m.to.map((o) => (o.kind === 'solid' ? o : { kind: o.kind, index: to[o.kind][o.index]! })) });
         }
-        s.drop(hollow.body);
+        s.drop(done.body);
       } else {
         for (const kind of ['face', 'edge'] as const) from[kind].forEach((index, i) => history.push({ relation: 'same', from: { input: 0, kind, index }, to: [{ kind, index: to[kind][i]! }] }));
       }
@@ -640,6 +640,7 @@ export class Kernel {
    */
   offsetFaces(solid: Handle, facePositions: readonly number[], distance: number, s: Scope): BodyResult {
     const d = nonZeroDistance('offsetFaces', 'distance', distance);
+    if (facePositions.length > 0 && this.#occt.subShapeCount(solid, 'solid') > 1) return this.#eachPiece(solid, facePositions, s, (piece, own) => this.offsetFaces(piece, own, d, s));
     const faces = this.#pick(solid, 'face', facePositions, 'offsetFaces', s);
     const raw = this.#occt.offsetFacesWithHistory(solid, faces, d, SHELL_TOLERANCE);
     const body = this.#finishBody(raw, [solid], 'offset', s, 'offsetFaces');

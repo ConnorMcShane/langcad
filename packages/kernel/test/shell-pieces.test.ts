@@ -16,7 +16,7 @@ afterAll(() => s.disposeSync());
 const top = (r: KernelResult, x: number) => r.faces.find((f) => Math.abs(f.fingerprint.centroid[2]! - 10) < 1e-6 && Math.abs(f.fingerprint.centroid[0]! - x) < 1e-6)!.index;
 const shell = (faces: number[]) => s.run({ op: 'shell', thickness: 1, faces: faces.map((index) => ({ input: 0, kind: 'face' as const, index })) }, [two.shape]);
 
-describe('hollowing a body of several pieces', () => {
+describe('hollowing and thickening a body of several pieces', () => {
   it('hollows the piece whose face is open and leaves the other', async () => {
     expect(two.solids).toBe(2);
     for (const x of [5, 35]) {
@@ -46,5 +46,15 @@ describe('hollowing a body of several pieces', () => {
     const before = s.stats().liveHandles;
     for (let i = 0; i < 5; i++) await s.release((await shell([top(two, 5), top(two, 35)])).shape);
     expect(s.stats().liveHandles).toBe(before);
+  });
+
+  it('moves a face of one piece out or in, and leaves the other', async () => {
+    for (const distance of [2, -2]) {
+      const r = await s.run({ op: 'offsetFaces', distance, faces: [{ input: 0, kind: 'face', index: top(two, 35) }] }, [two.shape]);
+      expect(r.solids).toBe(2);
+      expect(r.volume).toBeCloseTo(2000 + distance * 100, 3);
+      const moved = r.faces.filter((f) => Math.abs(f.fingerprint.centroid[2]! - (10 + distance)) < 1e-6);
+      expect(moved.map((f) => Math.round(f.fingerprint.centroid[0]!))).toEqual([35]);
+    }
   });
 });
