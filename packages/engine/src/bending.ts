@@ -1,7 +1,8 @@
 // Cables on parts that move (ADR-050). Each end of a cable goes with the part it is joined to, and the cable gives way in between. It is
 // how a wire could lie, for the picture and for its length; it is no simulation of one.
 
-import { cableRoute, EASY_BEND, type CableFeature, type ModelDocument, type RegenResult } from '@cad/document';
+import type { CableFeature, ModelDocument, RegenResult } from '@cad/document';
+import { placesAlong } from './cable-way';
 import { valueIn } from './parts';
 import type { V3 } from './solid';
 
@@ -22,35 +23,12 @@ export interface CableWay {
 const CLOSE = 1.5;
 /** At least this much of a cable gives way. Less looks like a break. */
 const SOFT = 0.3;
-/** Straight pieces are cut this fine, to bend (mm). */
-const STEP = 2;
 
 interface Box { readonly min: V3; readonly max: V3 }
 const inside = (p: V3, b: Box, room = 0): boolean => p.every((x, k) => x > b.min[k]! - room && x < b.max[k]! + room);
 const less = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-
-function placesAlong(f: CableFeature, value: (expr: string) => number | undefined): { readonly way: V3[]; readonly across: number; readonly long: number } | undefined {
-  const across = value(f.diameter.expr);
-  const bend = f.bend ? value(f.bend.expr) : across === undefined ? undefined : across * EASY_BEND;
-  const places = f.route.map((p) => p.map((x) => value(x.expr)));
-  if (across === undefined || bend === undefined || places.flat().some((x) => x === undefined)) return undefined;
-  const route = cableRoute(places as unknown as V3[], bend);
-  if ('kind' in route) return undefined;
-  const way: V3[] = [route.start];
-  for (const [i, seg] of route.segments.entries()) {
-    const { from, dir, end } = route.legs[i]!;
-    const turn = Math.acos(Math.min(1, Math.max(-1, dot(dir, end))));
-    const steps = Math.max(1, seg.kind === 'line' ? Math.ceil(Math.hypot(...less(seg.to, from)) / STEP) : Math.ceil(turn / 0.2));
-    for (let k = 1; k <= steps; k++) {
-      const t = k / steps;
-      const inward = (a: number): number => (end[a]! - dir[a]! * Math.cos(turn)) / Math.sin(turn);
-      way.push([0, 1, 2].map((a) => (seg.kind === 'line' ? from[a]! + (seg.to[a]! - from[a]!) * t : from[a]! + bend * (Math.sin(turn * t) * dir[a]! + (1 - Math.cos(turn * t)) * inward(a)))) as unknown as V3);
-    }
-  }
-  return { way, across, long: route.length };
-}
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /** The cables of a design and what they are joined to. `carrier` names the part that a part is fixed to in the end: they move as one. */
 export function cableWays(doc: ModelDocument, result: Pick<RegenResult, 'bodies' | 'paramValues'>, carrier: (body: string) => string): CableWay[] {

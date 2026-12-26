@@ -51,6 +51,36 @@ describe('a cable', () => {
   });
 });
 
+describe('a clamp over a cable', () => {
+  // The clamp is larger than the boxes, so without the cable it goes on first.
+  const CLAMP = (saddle: string) => `wire = cable(from: (-35, 0, 8), to: (35, 0, 8), via: [(-25, 0, 8), (-15, 0, 4.5), (15, 0, 4.5), (25, 0, 8)], diameter: 3 mm, bend: 6 mm)
+clamp_s = sketch(on: base.top) { o = rect(center: (0, 0), size: (28, 50)) }
+clamp = extrude(clamp_s, distance: 6 mm)
+groove_s = sketch(on: YZ) { ${saddle} }
+groove = extrude(groove_s, distance: 40 mm, symmetric: true, cut: clamp)
+hole_s = sketch(on: clamp.top) { a = point((0, 8)) }
+hole = hole(hole_s, diameter: 3.4 mm, through: true, body: clamp)
+hole_low = hole(hole_s, diameter: 2.5 mm, through: true, body: base)
+bolt = screw("M3", length: 8 mm, at: (0, 8, 9))
+`;
+  const order = async (saddle: string): Promise<string[]> => {
+    const b = await build(CLAMP(saddle));
+    expect(b.report.ok, JSON.stringify(b.report.diagnostics)).toBe(true);
+    expect(b.report.fit.some((s) => s.stuck)).toBe(false);
+    return b.report.fit.map((s) => s.body);
+  };
+  it('goes on when the cable lies under it, and its screw after it', async () => {
+    const fit = await order('o = rect(center: (0, 4.7), size: (3.6, 3.6))');
+    expect(fit.indexOf('wire')).toBeLessThan(fit.indexOf('clamp'));
+    expect(fit.indexOf('clamp')).toBeLessThan(fit.indexOf('bolt'));
+    expect(fit.indexOf('wire')).toBeGreaterThan(Math.max(fit.indexOf('left'), fit.indexOf('right')));
+  });
+  it('stays where it is when the cable can still be laid in from the side', async () => {
+    const fit = await order('o = rect(center: (0, 8), size: (3.6, 10))');
+    expect(fit.indexOf('wire')).toBeGreaterThan(fit.indexOf('clamp'));
+  });
+});
+
 describe('room for a cable', () => {
   const WIRE = 'power = cable(from: (-60, -20, 2), to: (0, 30, 9), via: [(-10, -20, 2), (0, 0, 2), (0, 14, 2), (0, 20, 9)], diameter: 2 mm, bend: 5 mm)\n';
   const base = async (more: string) => {

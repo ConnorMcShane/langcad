@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 14:03
+Updated: 2026-12-26 14:12
 
 ## Decisions
 
@@ -90,6 +90,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 14:12 | The assembly guide lays a cable before the clamp that closes over it, and puts in the screws of that clamp after it. The warning about a part that slips on a shaft no longer comes for a screwdriver hole past the end of that shaft |
 | 2026-12-26 14:03 | A **Text** button on the part bar. Click a flat face and type: the words stand out of it or are cut in, in its middle and as large as fits. It took a sketch, a hidden tool and an extrude before |
 | 2026-12-26 13:51 | A part that is drawn and not made, such as the phone in a stand, can say so: tick **Bought, or I have it already** in Properties, or write `look(phone, bought: "Phone")` (language 1.27). It is on the list to buy, and out of the print files and drawings. Remarks of a build begin with parts in each other, and no kind hides the others |
 | 2026-12-26 13:28 | Cables bend along when a joint moves: each end stays on its part. The check warns when a cable is too short for the movement. Tests that ran out of time on the large robot have the time they need, and GitHub's test run passes again |

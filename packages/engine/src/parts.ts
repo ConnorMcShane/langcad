@@ -1,6 +1,7 @@
 // What an assembly is made of: the parts to make and the parts to buy, and what is known of each before its shape is looked at.
 
 import { beltsOf, cableRoute, EASY_BEND, evaluateSource, gramsOf, isoMetricHole, METRIC_SETS, MOTORS, seatsOn, shopName, THREADED_INSERTS, writesBody, type CableFeature, type ModelDocument, type RegenResult } from '@cad/document';
+import { placesAlong } from './cable-way';
 import { dirOf, nearestWay, type PartHint } from './exploded';
 import { FASTENERS, type SeenAs } from './looks';
 import type { Mechanism } from './moving';
@@ -72,7 +73,8 @@ export function partHints(doc: ModelDocument, m: Pick<Mechanism, 'joints'>, para
   const out = new Map<string, PartHint>([...holds, ...doc.features.flatMap((f): (readonly [string, PartHint])[] => {
     if (f.kind === 'cable') {
       const ends = [f.route[0]!, f.route.at(-1)!].map((p) => p.map((x) => value(x.expr)));
-      return [[f.id, { bends: true, ...(ends.flat().some((x) => x === undefined) ? {} : { ends: ends as unknown as V3[] }) }] as const];
+      const run = placesAlong(f, value);
+      return [[f.id, { bends: true, ...(ends.flat().some((x) => x === undefined) ? {} : { ends: ends as unknown as V3[] }), ...(run ? { run: { way: run.way, across: run.across } } : {}) }] as const];
     }
     if (f.kind !== 'standardPart') return [];
     // A motor goes in where there is a way in. A part on its shaft may have a flat, and the shaft is drawn round.

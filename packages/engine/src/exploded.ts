@@ -35,6 +35,8 @@ export interface PartHint {
   readonly bends?: true;
   /** Where a cable starts and ends. It goes in as soon as the parts there are in. */
   readonly ends?: readonly V3[];
+  /** Places along the middle of a cable, and how thick it is (mm). */
+  readonly run?: { readonly way: readonly V3[]; readonly across: number };
 }
 
 export interface Box {
@@ -200,6 +202,7 @@ export function acrossOf(d: V3): readonly [V3, V3] {
   return [[a, b, c], [sign * (d[1] * c - d[2] * b), sign * (d[2] * a - d[0] * c), sign * (d[0] * b - d[1] * a)]];
 }
 
+const unit = (d: V3): V3 => { const l = Math.hypot(...d) || 1; return [d[0] / l, d[1] / l, d[2] / l]; };
 const isAxis = (d: V3): boolean => d.some((x) => Math.abs(x) > 1 - 1e-6);
 
 /** Whether `b` is the part that an insert `a` is melted into: there is plastic round its middle. */
@@ -267,7 +270,7 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
   const bends = [...solids].filter(([id]) => hints.get(id)?.bends);
   if (bends.length === 0) return takeApartStiff(solids, hints);
   const stiff = new Map([...solids].filter(([id]) => !hints.get(id)?.bends));
-  const steps = takeApartStiff(stiff, hints);
+  const steps = bends.reduce((all, [id]) => closedLater(all, hints.get(id)!, stiff, hints), takeApartStiff(stiff, hints));
   // The cables hang over the highest part of the exploded view, as they lie to each other.
   const top = Math.max(...steps.map((s) => stiff.get(s.body)!.max[2]! + s.offset[2]), ...(steps.length === 0 ? [0] : []));
   const low = Math.min(...bends.map(([, s]) => s.min[2]!));
@@ -298,6 +301,54 @@ export function takeApart(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap
   });
   const cables = (step: number): FitStep[] => laid.flatMap((l) => (l.after === step ? [l.cable] : []));
   return steps.flatMap((s, i) => [s.carries ? { ...s, carries: [...s.carries, ...laid.flatMap((l) => (l.cable.group === s.body ? [l.cable.body] : []))] } : s, ...cables(i)]);
+}
+
+/** Room to lift a cable out of where it lies, looked for this far (mm) and in this many ways round it. */
+const LIFT = 6;
+const ROUND = 12;
+
+/** Whether no way sideways lets a cable out at one place along it. `d` is the way it runs there. */
+function shutIn(p: V3, d: V3, across: number, parts: readonly Solid[]): boolean {
+  const [u, v] = acrossOf(d);
+  return Array.from({ length: ROUND }, (_, i) => ((i + 0.37) * 2 * Math.PI) / ROUND).every((w) => {
+    const out = [0, 1, 2].map((c) => u[c]! * Math.cos(w) + v[c]! * Math.sin(w));
+    return Array.from({ length: LIFT * 2 }, (_, i) => across / 2 + 0.3 + i / 2).some((r) => {
+      const at = p.map((x, c) => x + r * out[c]!) as unknown as V3;
+      return parts.some((s) => at.every((x, c) => x > s.min[c]! && x < s.max[c]!) && s.has(at));
+    });
+  });
+}
+
+/**
+ * The steps, with a part that closes over a cable moved to after that cable. A cable goes in when the parts at both its ends are in, so
+ * a clamp that came before the last of them would be shut on an empty groove. Its screws go along. A part that has a hole for the cable
+ * stays where it is: the cable is put through.
+ */
+function closedLater(steps: readonly FitStep[], cable: PartHint, solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint>): FitStep[] {
+  const { run, ends = [] } = cable;
+  const whole = (id: string): string => { const g = steps.find((s) => s.body === id)?.group; return g === undefined ? id : whole(g); };
+  const joined = new Set(ends.flatMap((p) => partAt(p, solids) ?? []).map(whole));
+  const last = Math.max(-1, ...[...joined].map((id) => steps.findIndex((s) => s.body === id)));
+  if (!run || last < 2) return [...steps];
+  const before = steps.slice(0, last + 1);
+  const solid = (s: FitStep): Solid => solids.get(s.body)!;
+  const places = run.way.slice(1, -1).map((p, i) => ({ p, d: unit(run.way[i + 2]!.map((x, k) => x - run.way[i]![k]!) as unknown as V3) }));
+  const closes = (s: FitStep): boolean => {
+    const own = solid(s);
+    const others = before.filter((x) => x !== s).map(solid);
+    return places.some(({ p, d }) => p.every((x, k) => x > own.min[k]! - LIFT && x < own.max[k]! + LIFT) && shutIn(p, d, run.across, [...others, own]) && !shutIn(p, d, run.across, others) && !shutIn(p, d, run.across, [own]));
+  };
+  const clamp = before.slice(1).find((s) => s.out && !s.dir && !s.last && !s.group && !s.carries && !joined.has(s.body) && !hints.get(s.body)?.thick && closes(s));
+  if (!clamp) return [...steps];
+  // What is in the way of the clamp when it comes out again is put on after it, so it waits too.
+  const wait: FitStep[] = [clamp];
+  const meant = meantOverlaps(solids, hints);
+  for (const s of before.slice(before.indexOf(clamp) + 1)) {
+    if (s.group !== undefined || !wait.some((w) => !w.out || w.dir || !canLeave(solid(w), solid(s), w.out, meant.bite(w.body, s.body)))) continue;
+    if (joined.has(s.body) || s.carries) return [...steps];
+    wait.push(s);
+  }
+  return [...before.filter((s) => !wait.includes(s)), ...wait, ...steps.slice(last + 1)];
 }
 
 /** The part a cable is joined to at `p`: of those whose box is there, the smallest, for a case has all the others in its box. */
