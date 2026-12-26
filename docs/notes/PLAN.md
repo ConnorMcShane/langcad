@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 14:20
+Updated: 2026-12-26 14:45
 
 ## Decisions
 
@@ -90,6 +90,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 14:45 | The checks after a build are faster on large designs: about 7 seconds in place of 9 for the robot. The reports of all examples are the same to the last letter |
 | 2026-12-26 14:20 | When two bought parts are in each other, such as a Raspberry Pi and a screen, the check says how far to move one, and which way is shortest. It said to cut room for it, which nobody can do in a bought part |
 | 2026-12-26 14:12 | The assembly guide lays a cable before the clamp that closes over it, and puts in the screws of that clamp after it. The warning about a part that slips on a shaft no longer comes for a screwdriver hole past the end of that shaft |
 | 2026-12-26 14:03 | A **Text** button on the part bar. Click a flat face and type: the words stand out of it or are cut in, in its middle and as large as fits. It took a sketch, a hidden tool and an extrude before |

@@ -124,11 +124,17 @@ export class Solid {
       if (u < 0 || w < 0 || u + w > 1) continue;
       out.push(v[t + 2]! + u * (v[t + 5]! - v[t + 2]!) + w * (v[t + 8]! - v[t + 2]!));
     }
-    return out.sort((a, b) => a - b);
+    // Most lines cross once or twice.
+    if (out.length === 2) return out[0]! > out[1]! ? [out[1]!, out[0]!] : out;
+    return out.length < 2 ? out : out.sort((a, b) => a - b);
   }
 
   has(p: V3): boolean {
-    return this.crossings(p[0], p[1]).filter((z) => z > p[2]).length % 2 === 1;
+    // Asked very often, and mostly for places outside.
+    if (p[2] < this.min[2] || p[2] > this.max[2]) return false;
+    let above = 0;
+    for (const z of this.crossings(p[0], p[1])) if (z > p[2]) above++;
+    return above % 2 === 1;
   }
 
   /** Material on a grid that starts at the lowest corner of the shape and is `box` large. */

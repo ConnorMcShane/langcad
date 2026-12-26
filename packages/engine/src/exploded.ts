@@ -245,7 +245,9 @@ function screwed(a: PartHint | undefined, id: string, solids: ReadonlyMap<string
   const [u, v] = acrossOf(d);
   // Wide enough for the free hole round a screw.
   const r = a.thick / 2 + 0.6;
-  return a.places.some((o) => Array.from({ length: 12 }, (_, i) => ((i + 0.5) * long) / 12).some((deep) =>
+  /** Whether the thread comes near the box of the part at all. */
+  const near = (o: V3): boolean => [0, 1, 2].every((c) => Math.max(o[c]!, o[c]! - d[c]! * long) + r > b.min[c]! && Math.min(o[c]!, o[c]! - d[c]! * long) - r < b.max[c]!);
+  return a.places.some((o) => near(o) && Array.from({ length: 12 }, (_, i) => ((i + 0.5) * long) / 12).some((deep) =>
     Array.from({ length: 8 }, (_, i) => ((i + 0.37) * Math.PI) / 4).filter((w) => b.has([0, 1, 2].map((c) => o[c]! - d[c]! * deep + r * (u[c]! * Math.cos(w) + v[c]! * Math.sin(w))) as unknown as V3)).length >= 5));
 }
 
@@ -480,7 +482,7 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
       if (p === q) return;
       for (const x of q) sets.set(x, p.add(x));
     };
-    for (const a of left) for (const b of left) if (a !== b && (meant.melted(a, b) || screwed(hints.get(a), b, solids, hints))) join(a, b);
+    for (const a of left) for (const b of left) if (a !== b && (meant.melted(a, b) || screwedTo(a, b))) join(a, b);
     for (const set of new Set(sets.values())) {
       if (set.size < 2 || set.has(left.at(-1)!) || ![...set].some((x) => hints.get(x)?.thick) || [...set].filter((x) => !hints.get(x)?.facing).length === 0) continue;
       const others = left.filter((x) => !set.has(x));
@@ -491,6 +493,13 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
       return { id: inside[0]!.body, way, inside };
     }
     return undefined;
+  };
+
+  const bitten = new Map<string, boolean>();
+  const screwedTo = (a: string, b: string): boolean => {
+    const key = `${a} ${b}`;
+    if (!bitten.has(key)) bitten.set(key, screwed(hints.get(a), b, solids, hints));
+    return bitten.get(key)!;
   };
 
   const outOrder: { readonly id: string; readonly inside?: readonly FitStep[]; readonly way?: Go; readonly leg?: V3; readonly stuck?: true; readonly inWay?: readonly InWay[] }[] = [];
