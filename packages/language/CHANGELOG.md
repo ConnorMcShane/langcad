@@ -4,6 +4,7 @@ The last number goes up for an addition, the first for a change that gives an ex
 
 | Version | Date | What it brought |
 |---|---|---|
+| 1.27 | 2026-12-26 | `bought` on `look`: a part that is drawn and not made, such as the phone in a stand |
 | 1.26 | 2026-12-26 | `suppressed` and `note` on parts to buy and on cables, as on every other step |
 | 1.25 | 2026-12-25 | `near` on `edge(A, B)`: which one, when two faces meet along several edges |
 | 1.24 | 2026-12-25 | `pins` on a cable: which pin each end goes to |

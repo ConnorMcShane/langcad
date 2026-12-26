@@ -125,7 +125,7 @@ export function cableLength(f: CableFeature, value: (expr: string) => number | u
 }
 
 /** What the assembly is made of. The same bought part on two lines of the program is one line here. */
-export function partsList(doc: ModelDocument, bodies: readonly { readonly id: string; readonly name: string; readonly visible: boolean }[], params: RegenResult['paramValues']): PartLine[] {
+export function partsList(doc: ModelDocument, bodies: readonly { readonly id: string; readonly name: string; readonly visible: boolean }[], params: RegenResult['paramValues'], looks: ReadonlyMap<string, { readonly bought?: string }> = new Map()): PartLine[] {
   const value = valueIn(doc, params);
   const buy = new Map<string, PartLine>();
   const make = new Map<string, PartLine>();
@@ -149,6 +149,12 @@ export function partsList(doc: ModelDocument, bodies: readonly { readonly id: st
     }
     if (f?.kind !== 'standardPart') {
       if (!b.visible) continue;
+      const shop = looks.get(b.id)?.bought;
+      if (shop !== undefined) {
+        const known = buy.get(shop);
+        buy.set(shop, { id: known?.id ?? b.id, count: (known?.count ?? 0) + 1, name: shop, get: 'buy', bodies: [...(known?.bodies ?? []), { id: b.id, count: 1 }] });
+        continue;
+      }
       const first = same(b.id);
       const known = make.get(first);
       make.set(first, { id: known?.id ?? b.id, count: (known?.count ?? 0) + 1, name: known?.name ?? b.name, get: 'make', bodies: [...(known?.bodies ?? []), { id: b.id, count: 1 }] });

@@ -86,7 +86,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
   // The model as the dialog shows it. It is read from the controller on every store change, so it follows a rebuild.
   const model: BuiltModel = modelling.builtModel();
   const busy = state.busy;
-  const made = useMemo(() => partsList(state.document, state.document.bodies, state.paramValues).filter((p) => p.get === 'make').flatMap((p) => p.bodies.map((b) => b.id)), [state.document, state.paramValues]);
+  const made = useMemo(() => partsList(state.document, state.document.bodies, state.paramValues, state.looks).filter((p) => p.get === 'make').flatMap((p) => p.bodies.map((b) => b.id)), [state.document, state.paramValues, state.looks]);
   const someBought = model.bodies.some((b) => !made.includes(b.bodyId)) && made.length > 0;
   const forPrinter = format === 'stl' || format === '3mf';
   // One part stays as it is drawn unless asked; several are of no use to a printer until they lie side by side.

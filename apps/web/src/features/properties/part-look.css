@@ -35,3 +35,9 @@
   outline: 2px solid var(--accent, currentColor);
   outline-offset: 2px;
 }
+
+.part-look-bought {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

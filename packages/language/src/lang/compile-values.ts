@@ -39,7 +39,7 @@ export abstract class Values {
   readonly exploded = new Map<Id, { readonly by: readonly [number, number, number]; readonly span: SourceSpan }>();
   /** Names whose step has an error. A step that uses one is left out silently: one mistake gives one error. */
   protected readonly broken = new Set<string>();
-  readonly looks = new Map<Id, { readonly material?: string; readonly color?: string; readonly span: SourceSpan }>();
+  readonly looks = new Map<Id, { readonly material?: string; readonly color?: string; readonly bought?: string; readonly span: SourceSpan }>();
   readonly sheet: SheetMark[] = [];
   protected readonly shown = new Map<Id, { name?: string; visible?: boolean }>();
   protected readonly configurations: Configuration[] = [{ id: 'default', name: 'Default', parameterOverrides: {}, suppressionOverrides: {} }];

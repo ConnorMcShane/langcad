@@ -692,10 +692,11 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - body (no name needed) body, required. the part
   - by: (x, y, z), required. how far from its assembled place
   - Example: `explode(lid, by: (0, 0, 40 mm))`
-**look** The material and the colour of a part, for the view, the files and the weight. Copies look the same. Materials: pla, petg, abs, asa, tpu, nylon, pc, acrylic, plywood, aluminium, steel, brass. Colours: white, silver, grey, black, red, orange, yellow, green, blue, purple, pink, brown.
+**look** The material and the colour of a part, for the view, files and weight. Copies look the same. Materials: pla, petg, abs, asa, tpu, nylon, pc, acrylic, plywood, aluminium, steel, brass. Colours: white, silver, grey, black, red, orange, yellow, green, blue, purple, pink, brown.
   - body (no name needed) body, required. the part
-  - material: petg | steel | .... what it is made of
-  - color: red | "#ea7f2e". a name, or red, green and blue as "#rrggbb"
+  - material: petg | .... what it is made of
+  - color: red | "#ea7f2e". a name, or "#rrggbb"
+  - bought: "text". not made: what to buy, such as the phone in a stand
   - Example: `look(lid, material: petg, color: orange)`
 **drawing_size** A size added to the drawing of a part. Places are in the view, from its lower left corner. The text above or below the two points measures across, beside them it measures up, and else straight from one to the other. The build does not use it.
   - body (no name needed) body, required. the part

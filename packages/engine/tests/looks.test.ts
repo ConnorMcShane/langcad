@@ -42,6 +42,16 @@ describe('the look of parts', () => {
     expect(painted.rgb).not.toEqual(plain.rgb);
   });
 
+  it('a part that is bought is on the list to buy with its words, with its copies, and not among the parts to make', async () => {
+    const source = `${PROGRAM}look(lid, color: orange, bought: "Lid of the old box")\n`;
+    const built = await buildProgram(engine, source);
+    expect(built.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    const lids = built.report.parts.find((p) => p.name === 'Lid of the old box');
+    expect(lids).toMatchObject({ get: 'buy', count: 2 });
+    expect(lids!.bodies.map((b) => b.id)).toEqual(['lid', 'foot']);
+    expect(built.report.parts.filter((p) => p.get === 'make').map((p) => p.id)).toEqual(['base']);
+  });
+
   it('says how many bodies are not counted, and nothing without a material', async () => {
     const some = await buildProgram(engine, `${PROGRAM}look(base, material: steel)\n`);
     expect(some.report.weight).toMatchObject({ without: 2 });
@@ -49,4 +59,13 @@ describe('the look of parts', () => {
     expect(none.report.weight).toBeUndefined();
     expect(none.report.parts.every((p) => p.grams === undefined)).toBe(true);
   });
+});
+
+it('a long list of remarks starts with parts in each other, and shows every kind before the fifth of one', async () => {
+  const built = await buildProgram(engine, PROGRAM);
+  const remark = (code: string, i: number) => ({ severity: 'warning' as const, code, message: `${code} number ${i}`, span: { start: 0, end: 5 } });
+  const diagnostics = [...Array.from({ length: 9 }, (_, i) => remark('NO_WAY_IN', i)), ...Array.from({ length: 6 }, (_, i) => remark('LOOSE_SKETCH', i)), ...Array.from({ length: 2 }, (_, i) => remark('PARTS_OVERLAP', i))];
+  const said = [...formatReport(PROGRAM, { ...built.report, diagnostics }).matchAll(/warning ([A-Z_]+) at/g)].map((m) => m[1]);
+  expect(said.slice(0, 10)).toEqual([...Array(2).fill('PARTS_OVERLAP'), ...Array(4).fill('LOOSE_SKETCH'), ...Array(4).fill('NO_WAY_IN')]);
+  expect(formatReport(PROGRAM, { ...built.report, diagnostics })).toContain('... and 5 more (5 x NO_WAY_IN). Fix these first.');
 });

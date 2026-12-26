@@ -331,7 +331,7 @@ horn_bore_sketch = sketch(on: horn_bore_plane) { bore = circle(center: (0, 0), d
 horn_bore = extrude(horn_bore_sketch, distance: 4.1 mm, cut: pan_horn)
 horn_hole_sketch = sketch(on: horn_bore_plane) { hole = circle(center: (0, 0), diameter: 2.2 mm) }
 horn_hole = extrude(horn_hole_sketch, distance: 8 mm, cut: pan_horn)
-look(pan_horn, material: nylon, color: white)
+look(pan_horn, material: nylon, color: white, bought: "Servo horn with one arm, in the bag of each SG90")
 pan_horn_fit = attach(pan_horn, to: neck)
 pan_horn_screw = screw("M2", length: 6 mm, at: (0, 0, 134.8))
 pan_horn_screw_fit = attach(pan_horn_screw, to: neck)

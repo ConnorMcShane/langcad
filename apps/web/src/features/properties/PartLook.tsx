@@ -8,18 +8,18 @@ import './part-look.css';
 
 async function change(bodyId: string, to: Look): Promise<void> {
   const source = modelling.programSource();
-  const { material, color } = { ...compileProgram(source).looks.get(bodyId), ...to };
-  const r = await modelling.applyProgram(withLook(source, bodyId, { ...(material ? { material } : {}), ...(color ? { color } : {}) }), 'Change the look of a part', 'user');
+  const { material, color, bought } = { ...compileProgram(source).looks.get(bodyId), ...to };
+  const r = await modelling.applyProgram(withLook(source, bodyId, { ...(material ? { material } : {}), ...(color ? { color } : {}), ...(bought ? { bought } : {}) }), 'Change the look of a part', 'user');
   if (!r.ok) workspaceStore.getState().showNotice('The look could not be changed. Fix the errors in the program first.');
 }
 
 export function PartLook({ bodyId, name }: { bodyId: string; name: string }) {
   const look = useStore(modelling.store, (s) => s.looks.get(bodyId));
-  const bought = useStore(modelling.store, (s) => s.document.features.some((f) => f.id === bodyId && f.kind === 'standardPart'));
+  const standard = useStore(modelling.store, (s) => s.document.features.some((f) => f.id === bodyId && f.kind === 'standardPart'));
   const color = look?.color;
   return (
     <section className="part-look" aria-label={`Look of ${name}`}>
-      {bought ? null : (
+      {standard ? null : (
         <label className="part-look-material">
           <span>Material</span>
           <select className="dialog-input" data-testid="part-material" value={look?.material ?? ''} onChange={(e) => void change(bodyId, { material: e.target.value })}>
@@ -38,6 +38,12 @@ export function PartLook({ bodyId, name }: { bodyId: string; name: string }) {
           <button key={id} type="button" className="part-swatch" style={{ background: hex }} aria-label={id} title={id} aria-pressed={color === hex} data-testid={`part-colour-${id}`} onClick={() => void change(bodyId, { color: hex })} />
         ))}
       </div>
+      {standard ? null : (
+        <label className="part-look-bought" title="It goes on the list to buy, and is left out of the print files and the drawings">
+          <input type="checkbox" checked={look?.bought !== undefined} data-testid="part-bought" onChange={(e) => void change(bodyId, { bought: e.target.checked ? name : '' })} />
+          Bought, or I have it already
+        </label>
+      )}
     </section>
   );
 }

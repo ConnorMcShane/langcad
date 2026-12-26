@@ -341,11 +341,11 @@ export class Compiler extends Steps {
       }
       case 'look': {
         const body = this.body(b.need('body'));
-        const [material, color] = [b.get('material'), b.get('color')];
-        if (!material && !color) this.fail('MISSING_SETTING', 'look needs material: or color:', st.span, 'Such as look(lid, material: petg, color: orange).');
+        const [material, color, bought] = [b.get('material'), b.get('color'), b.get('bought')];
+        if (!material && !color && !bought) this.fail('MISSING_SETTING', 'look needs material:, color: or bought:', st.span, 'Such as look(lid, material: petg, color: orange).');
         if (this.looks.has(body)) this.fail('DUPLICATE_NAME', `the look of '${body}' is given twice`, st.span, 'Keep one of the two lines.');
         const hex = color?.t === 'str' && /^#[0-9a-f]{6}$/i.test(color.value) ? color.value.toLowerCase() : undefined;
-        this.looks.set(body, { ...(material ? { material: this.word(material, Object.keys(MATERIALS)) } : {}), ...(color ? { color: hex ?? COLOURS[this.word(color, [...Object.keys(COLOURS), '"#rrggbb"'])]! } : {}), span: st.span });
+        this.looks.set(body, { ...(material ? { material: this.word(material, Object.keys(MATERIALS)) } : {}), ...(color ? { color: hex ?? COLOURS[this.word(color, [...Object.keys(COLOURS), '"#rrggbb"'])]! } : {}), ...(bought ? { bought: this.string(bought) } : {}), span: st.span });
         this.names.push(st);
         return;
       }

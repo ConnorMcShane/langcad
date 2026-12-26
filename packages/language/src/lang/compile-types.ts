@@ -32,8 +32,8 @@ export interface Compiled {
   readonly joints: readonly Joint[];
   /** Where the exploded view draws a body, from its own place (mm), when the program says it (explode). */
   readonly exploded: ReadonlyMap<Id, { readonly by: readonly [number, number, number]; readonly span: SourceSpan }>;
-  /** The material and the colour of a body, when the program says it (look). The colour is '#rrggbb'. */
-  readonly looks: ReadonlyMap<Id, { readonly material?: string; readonly color?: string; readonly span: SourceSpan }>;
+  /** The material and the colour of a body, when the program says it (look). The colour is '#rrggbb'. `bought` says in words what it is, for a part that is drawn and not made. */
+  readonly looks: ReadonlyMap<Id, { readonly material?: string; readonly color?: string; readonly bought?: string; readonly span: SourceSpan }>;
   /** Sizes and notes that were added to the drawings, in the order of the text. */
   readonly sheet: readonly SheetMark[];
   /** Statements that make no step: they only name a face, an edge or a body for later use. */

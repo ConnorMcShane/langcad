@@ -808,7 +808,8 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const missed = ok ? unmet(compiled, bodies) : [];
   const bought = new Map(doc.features.flatMap((f) => (f.kind === 'standardPart' ? [[f.id, f] as const] : [])));
   const cables = new Set(doc.features.flatMap((f) => (f.kind === 'cable' ? [f.id] : [])));
-  const made = bodies.filter((b) => !bought.has(b.id) && !cables.has(b.id));
+  const looks = looksOf(compiled);
+  const made = bodies.filter((b) => !bought.has(b.id) && !cables.has(b.id) && looks.get(b.id)?.bought === undefined);
   const hints = partHints(doc, mechanism, result?.paramValues, result?.sketches);
   const all = new Map(ok ? bodies.flatMap((b) => {
     const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null;
@@ -830,9 +831,9 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   if (ok) missed.push(...withoutPlay(compiled, made, solids), ...pinWays(compiled, mechanism, bodies, solids), ...thinHoleWalls(compiled, made, all));
   if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }));
   const visible = bodies.filter((b) => b.visible);
-  const weights = weigh(doc, looksOf(compiled), visible);
+  const weights = weigh(doc, looks, visible);
   const weight = ok && made.some((b) => weights.has(b.id)) ? { grams: [...weights.values()].reduce((k, w) => k + w.grams, 0), without: visible.length - weights.size } : undefined;
-  const parts = result ? withWeights(partsList(doc, bodies, result.paramValues), weight ? weights : new Map()) : [];
+  const parts = result ? withWeights(partsList(doc, bodies, result.paramValues, looks), weight ? weights : new Map()) : [];
   const bare = result ? bareParts(doc, result, parts) : [];
   const outside = ok ? outsideMotors(compiled, bodies) : [];
   return { ok, diagnostics: [...diagnostics, ...missed], steps, bodies, ...(below ? { below } : {}), ...(bare.length > 0 ? { bare } : {}), ...(outside.length > 0 ? { outside } : {}), print: [...printChecks(made, meshes).filter((c) => c.name === 'solid' || (compiled.joints.length === 0 && bought.size === 0)), ...(ok ? layParts(made, meshes) : [])], ...(weight ? { weight } : {}), parts, fit, shafts, places: result ? placesOf(doc, result, meshes) : [], expected: { met: ok ? met : 0, of: compiled.expected.length }, ...(motion ? { motion } : {}) };
@@ -856,6 +857,21 @@ function fill(b: BodyFacts3D): string {
 const MAX_SHOWN = 12;
 const MAX_FACES = 16;
 
+/** Remarks of one kind that are shown before those of another kind have had their turn. */
+const OF_A_KIND = 4;
+
+/** What may be the cause of other remarks first, what may only follow from them last, and no kind that hides all others. */
+function inOrder(warnings: readonly Diag[]): Diag[] {
+  const rank = (d: Diag): number => (d.code === 'PARTS_OVERLAP' ? 0 : d.code === 'NO_WAY_IN' ? 2 : 1);
+  const seen = new Map<string, number>();
+  const placed = [...warnings].sort((a, b) => rank(a) - rank(b)).map((d) => {
+    const k = seen.get(d.code) ?? 0;
+    seen.set(d.code, k + 1);
+    return { d, late: k >= OF_A_KIND ? 1 : 0 };
+  });
+  return placed.sort((a, b) => a.late - b.late).map((p) => p.d);
+}
+
 /** The whole report as text. */
 export function formatReport(source: string, r: BuildReport): string {
   const out: string[] = [];
@@ -863,8 +879,13 @@ export function formatReport(source: string, r: BuildReport): string {
   const warnings = r.diagnostics.filter((d) => d.severity === 'warning');
   const failed = r.steps.filter((s) => s.state !== 'ok' && s.state !== 'suppressed' && s.state !== 'rolledBack');
   out.push(r.ok ? `BUILT: every step built (${r.steps.length} steps).` : `NOT BUILT: ${errors.length} error${errors.length === 1 ? '' : 's'}.`);
-  for (const d of [...errors, ...warnings].slice(0, MAX_SHOWN)) out.push('', formatDiag(source, d));
-  if (errors.length + warnings.length > MAX_SHOWN) out.push('', `... and ${errors.length + warnings.length - MAX_SHOWN} more. Fix these first.`);
+  const shown = [...errors, ...inOrder(warnings)];
+  for (const d of shown.slice(0, MAX_SHOWN)) out.push('', formatDiag(source, d));
+  if (shown.length > MAX_SHOWN) {
+    const rest = new Map<string, number>();
+    for (const d of shown.slice(MAX_SHOWN)) rest.set(d.code, (rest.get(d.code) ?? 0) + 1);
+    out.push('', `... and ${shown.length - MAX_SHOWN} more (${[...rest].map(([code, k]) => `${k} x ${code}`).join(', ')}). Fix these first.`);
+  }
   const waiting = failed.filter((s) => s.state === 'blocked' || s.state === 'notCompiled').map((s) => s.id);
   if (waiting.length > 0) out.push('', `Not built because of the errors: ${waiting.join(', ')}.`);
   // Near the top: in a long report nobody reads on when there are no warnings.

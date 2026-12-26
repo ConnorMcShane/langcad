@@ -6,6 +6,8 @@ export interface SeenAs {
   readonly material?: string;
   /** As '#rrggbb': the colour that was given, or the one the material has by itself. */
   readonly color?: string;
+  /** What it is, for a part that is drawn and not made. */
+  readonly bought?: string;
 }
 
 /** What the small bought parts are made of. In a program that gives looks, they have the colour of their metal. */
@@ -23,7 +25,8 @@ export function looksOf(compiled: Pick<Compiled, 'document' | 'looks'>): Readonl
     const from = 'target' in f && typeof f.target === 'string' ? out.get(f.target) : out.get(f.id);
     const material = own?.material ?? from?.material;
     const color = own?.color ?? (own?.material ? MATERIALS[own.material]?.color : undefined) ?? from?.color;
-    if (material !== undefined || color !== undefined) out.set(f.id, { ...(material ? { material } : {}), ...(color ? { color } : {}) });
+    const bought = own?.bought ?? from?.bought;
+    if (material !== undefined || color !== undefined || bought !== undefined) out.set(f.id, { ...(bought ? { bought } : {}), ...(material ? { material } : {}), ...(color ? { color } : {}) });
   }
   return out;
 }

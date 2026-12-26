@@ -89,7 +89,7 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
 
   const allParts = (): PartLine[] => {
     const on = new Set(meshes.map((m) => m.bodyId));
-    return partsList(doc, doc.bodies.filter((b) => on.has(b.id)), paramValues);
+    return partsList(doc, doc.bodies.filter((b) => on.has(b.id)), paramValues, looks);
   };
   // The weights are shown once a part to make has a material.
   const weights = listed && several && [...looks.keys()].length > 0 ? weigh(doc, looks, meshes.map((m) => ({ id: m.bodyId, volume: volumeOf(m) }))) : new Map<string, { grams: number; material: string }>();

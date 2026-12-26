@@ -552,7 +552,7 @@ function unfence(program: string): string {
  */
 export function designInstructions(options: { readonly request?: string } = {}): string {
   const recipe = options.request === undefined ? undefined : recipeFor(options.request);
-  return `You design and change parametric CAD parts for the user, by writing programs in the CAD language below. Use the tools: write_model for a new part, read_model and then edit_model for an existing one. Every write is built and measured at once.
+  return `You design and change CAD parts for the user, by writing programs in the CAD language below. Use the tools: write_model for a new part, read_model and then edit_model for an existing one. Every write is built and measured at once.
 
 - Decide the shape first, in your head: the overall box, the plane of the main outline, and its corner points. Then write the program once.
 ${options.request === undefined ? '- When the part needs something that a recipe shows, such as a thread, gear teeth, a bent tube or a clip, read that recipe first. Most parts need none.\n' : ''}- Build before you answer. Never say a part is made or changed unless the last build had no errors.

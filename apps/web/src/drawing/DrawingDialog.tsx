@@ -34,6 +34,7 @@ export function DrawingDialog({ bodies, hidden }: { bodies: Readonly<Record<stri
   const open = useStore(drawingStore, (s) => s.open);
   const doc = useStore(modelling.store, (s) => s.document);
   const params = useStore(modelling.store, (s) => s.paramValues);
+  const looks = useStore(modelling.store, (s) => s.looks);
   const sheet = useStore(modelling.store, (s) => s.sheet);
   const [kind, setKind] = useState<Kind | null>(null);
   const [started, setStarted] = useState<Started | null>(null);
@@ -164,8 +165,8 @@ export function DrawingDialog({ bodies, hidden }: { bodies: Readonly<Record<stri
   }, [remove, stop]);
 
   const page = useMemo(
-    () => (open ? { ...drawingPage(drawingInput(doc, Object.values(bodies).filter((m) => !hidden.includes(m.bodyId)), params, sheet)), onShown } : null),
-    [open, doc, bodies, hidden, params, sheet, onShown],
+    () => (open ? { ...drawingPage(drawingInput(doc, Object.values(bodies).filter((m) => !hidden.includes(m.bodyId)), params, sheet, looks)), onShown } : null),
+    [open, doc, bodies, hidden, params, sheet, looks, onShown],
   );
   if (!page) return null;
 
