@@ -2,6 +2,7 @@
 // history, so a window that makes one changes the text itself (ADR-022). Everything else in the text stays as it was written.
 import type { Id } from '../schema/types';
 import { compileProgram } from './compile';
+import { mergeStep } from './merge-step';
 import { parseProgram, quoteName, type SourceSpan } from './syntax';
 
 export type JointKind = 'hinge' | 'slider' | 'attach' | 'gears';
@@ -52,11 +53,23 @@ export function printJoint(j: JointLine): string {
   return `${quoteName(j.id)} = ${j.kind}(${args.filter(Boolean).join(', ')})`;
 }
 
-/** The program with a joint added at its end, or in the place of the joint `instead`. */
-export function withJoint(source: string, j: JointLine, instead?: Id): string {
+/**
+ * The program with a joint added at its end, or in the place of the joint `instead`. With `was`, what a window makes of that joint when
+ * nothing is changed in it, the line keeps the words it was written in and only the settings that differ are replaced. So a hinge on
+ * a motor still takes its axis from the shaft.
+ */
+export function withJoint(source: string, j: JointLine, instead?: Id, was?: JointLine): string {
   const old = instead === undefined ? undefined : jointLines(source).find((x) => x.id === instead);
-  if (old) return source.slice(0, old.span.start) + printJoint(j) + source.slice(old.span.end);
+  if (old) return source.slice(0, old.span.start) + ((was && inOwnWords(source.slice(old.span.start, old.span.end).trimEnd(), was, j)) ?? printJoint(j)) + source.slice(old.span.end);
   return `${source.trimEnd()}\n${printJoint(j)}\n`;
+}
+
+function inOwnWords(own: string, was: JointLine, now: JointLine): string | undefined {
+  if (printJoint(was) === printJoint(now)) return own;
+  // An axis that was left out comes from a motor. Another axis or place is then written in full.
+  const said = /\b(axis|along)\s*:/.test(own);
+  if (was.kind !== now.kind || (!said && (was.axis !== now.axis || was.at !== now.at || was.other !== now.other))) return undefined;
+  return mergeStep(own, printJoint(was), printJoint(now));
 }
 
 export function withoutJoint(source: string, id: Id): string {

@@ -82,7 +82,11 @@ export function JointDialog({ state }: { state: JointDialogState }) {
   const ok = async (): Promise<void> => {
     setAttempted(true);
     if (!result.ok || !ready) return;
-    if (!(await save(withJoint(source, result.line, state.id ?? undefined), state.id === null ? 'Add a joint' : 'Change a joint'))) return;
+    // What this window makes of the joint as it is, so that only what was changed here is changed in its line.
+    const old = lines.find((l) => l.id === state.id);
+    const oldDraft = old && draftFromJoint(old);
+    const was = oldDraft && buildJoint(oldDraft, readClicks(oldDraft, [], () => undefined), doc, env, taken);
+    if (!(await save(withJoint(source, result.line, state.id ?? undefined, was?.ok ? was.line : undefined), state.id === null ? 'Add a joint' : 'Change a joint'))) return;
     keepViewOfDialog();
     closeJointDialog();
     const lost = modelling.getState().mechanism.lost.find((l) => l.id === result.line.id);
