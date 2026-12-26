@@ -118,3 +118,74 @@ function tripleOf(dv: DataView, o: number): number {
   return ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
 }
 
+
+/** More pieces than this are loose triangles, not parts. */
+const MAX_PIECES = 500;
+
+/** The triangles of an STL as nine numbers each. */
+function trianglesOfStl(bytes: Uint8Array): Float64Array {
+  const info = inspectStl(bytes);
+  if (info.format === 'binary') {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const out = new Float64Array(info.triangles * 9);
+    for (let i = 0; i < out.length; i++) out[i] = dv.getFloat32(84 + 50 * Math.floor(i / 9) + 12 + 4 * (i % 9), true);
+    return out;
+  }
+  return Float64Array.from((decodeText(bytes).match(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/gi) ?? []).flatMap((v) => v.trim().split(/\s+/).slice(1).map(Number)));
+}
+
+/**
+ * The separate pieces of a mesh, each as an STL of its own: triangles that share an edge are in one piece. Undefined when the
+ * mesh is one piece, and when a piece with the other winding lies inside another: that is a hollow space, not a part.
+ */
+export function piecesOfStl(bytes: Uint8Array): Uint8Array[] | undefined {
+  const t = trianglesOfStl(bytes);
+  const count = Math.floor(t.length / 9);
+  const root = Int32Array.from({ length: count }, (_, i) => i);
+  const find = (i: number): number => {
+    let r = i;
+    while (root[r] !== r) r = root[r] = root[root[r]!]!;
+    return r;
+  };
+  const corners = new Map<string, number>();
+  const corner = (o: number): number => {
+    // Adding 0 turns -0 into 0.
+    const k = `${t[o]! + 0},${t[o + 1]! + 0},${t[o + 2]! + 0}`;
+    let n = corners.get(k);
+    if (n === undefined) corners.set(k, (n = corners.size));
+    return n;
+  };
+  const edges = new Map<number, number>();
+  for (let i = 0; i < count; i++) {
+    const c = [corner(9 * i), corner(9 * i + 3), corner(9 * i + 6)];
+    for (let e = 0; e < 3; e++) {
+      const a = c[e]!, b = c[(e + 1) % 3]!;
+      const key = Math.min(a, b) * 2 ** 26 + Math.max(a, b);
+      const other = edges.get(key);
+      if (other === undefined) edges.set(key, i);
+      else root[find(i)] = find(other);
+    }
+  }
+  const pieces = new Map<number, number[]>();
+  for (let i = 0; i < count; i++) {
+    const r = find(i);
+    const list = pieces.get(r);
+    if (list) list.push(i);
+    else pieces.set(r, [i]);
+  }
+  if (pieces.size < 2 || pieces.size > MAX_PIECES) return undefined;
+  const made = [...pieces.values()].map((list) => {
+    const own = new Float64Array(list.length * 9);
+    list.forEach((i, k) => own.set(t.subarray(9 * i, 9 * i + 9), 9 * k));
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    own.forEach((v, k) => {
+      min[k % 3] = Math.min(min[k % 3]!, v);
+      max[k % 3] = Math.max(max[k % 3]!, v);
+    });
+    const stl = binaryStl(own);
+    return { stl, min, max, out: signedVolumeOfStl(stl) > 0 };
+  });
+  const inside = (a: (typeof made)[number], b: (typeof made)[number]): boolean => a.min.every((v, k) => v >= b.min[k]! && a.max[k]! <= b.max[k]!);
+  if (made.some((a) => made.some((b) => a !== b && a.out !== b.out && inside(a, b)))) return undefined;
+  return made.map((m) => m.stl);
+}

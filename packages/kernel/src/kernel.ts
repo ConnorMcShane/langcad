@@ -7,7 +7,7 @@ import { asLoft, hollowLoft } from './hollow-loft.js';
 import { hollowTight } from './tight-corners.js';
 import { composeHistory } from './history-compose.js';
 import { OcctAdapter, type Handle, type RawEvolution } from './occt/adapter.js';
-import { signedVolumeOfStl } from './import/stl.js';
+import { piecesOfStl, signedVolumeOfStl } from './import/stl.js';
 import { KernelError, likelyCauseFor, type KernelReason } from './errors.js';
 import { decodeHistory, type DecodedHistory } from './history.js';
 import { assembleTessellation } from './tessellation.js';
@@ -909,6 +909,18 @@ export class Kernel {
    * triangles and reported unsewn: it must not be cut or combined. The handle is kept by the scope.
    */
   importMeshPart(bytes: Uint8Array, units: ImportUnits, name: string, s: Scope): ImportPart {
+    // Triangles are sewn into one shell, and a solid has one: separate pieces, as an STL of several parts holds, are made one by one.
+    const pieces = piecesOfStl(bytes);
+    if (pieces) {
+      const made: ImportPart[] = [];
+      for (const piece of pieces) {
+        made.push(this.importMeshPart(piece, units, name, s));
+        if (!made.at(-1)!.sewn) break;
+      }
+      const handle = made.at(-1)!.sewn ? s.keep(this.#occt.compound(made.map((m) => m.handle))) : undefined;
+      for (const m of made) s.drop(m.handle);
+      if (handle !== undefined) return { name, solids: made.reduce((n, m) => n + m.solids, 0), sewn: true, handle };
+    }
     let shape = s.own(this.#occt.importStl(bytes));
     const factor = UNIT_TO_MM[units];
     if (factor !== 1) shape = s.own(this.#occt.scaleShape(shape, factor));

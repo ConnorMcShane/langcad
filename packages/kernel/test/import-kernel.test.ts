@@ -7,6 +7,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { KernelSession, type ImportPhase } from '../src/session.js';
 import { KernelError } from '../src/errors.js';
 import { MAX_IMPORT_BYTES } from '../src/import/limits.js';
+import { piecesOfStl } from '../src/import/stl.js';
 import { close } from './helpers.js';
 import { binaryStl, cubeTriangles, makeZip, modelXml, stepInchesWithNames, stepNestedAssembly, stepWithLooseSheets, threeMf, torusTriangles } from './support/files.js';
 
@@ -119,6 +120,34 @@ describe('STL meshes', () => {
     close(r.bounds.max[0], 10, 1e-6, 1e-6);
     expect(r.parts).toEqual([{ name: 'Mesh', solids: 1, sewn: true }]);
     await s.release(r.shape);
+  });
+
+  it('an STL of several parts is that many solids, whichever way each is wound, and can be cut', async () => {
+    const before = s.stats().liveHandles;
+    const second = cubeTriangles(5, [30, 0, 0]);
+    // Wound the other way: two corners of each triangle change places.
+    const turned = second.slice();
+    for (let t = 0; t < turned.length; t += 9) for (let k = 0; k < 3; k++) [turned[t + 3 + k], turned[t + 6 + k]] = [turned[t + 6 + k]!, turned[t + 3 + k]!];
+    for (const other of [second, turned]) {
+      const r = await s.importFile({ format: 'stl', units: 'mm', bytes: binaryStl(Float64Array.from([...cubeTriangles(10), ...other])) });
+      expect(r).toMatchObject({ sewn: true, solids: 2 });
+      close(r.volume, 1125, 1e-6);
+      const box = await s.run({ op: 'box', x: 5, y: 5, z: 5 }, []);
+      const cut = await s.run({ op: 'cut' }, [r.shape, box.shape]);
+      close(cut.volume, 1000, 1e-6);
+      for (const t of [cut.shape, box.shape, r.shape]) await s.release(t);
+    }
+    expect(s.stats().liveHandles).toBe(before);
+  });
+
+  it('a hollow space is not taken for a part, and loose triangles are kept as they are', () => {
+    const inner = cubeTriangles(4, [3, 3, 3]).slice();
+    for (let t = 0; t < inner.length; t += 9) for (let k = 0; k < 3; k++) [inner[t + 3 + k], inner[t + 6 + k]] = [inner[t + 6 + k]!, inner[t + 3 + k]!];
+    expect(piecesOfStl(binaryStl(Float64Array.from([...cubeTriangles(10), ...inner])))).toBeUndefined();
+    const loose = new Float64Array(9 * 2000);
+    for (let i = 0; i < 2000; i++) loose.set([3 * i, 0, 0, 3 * i + 1, 0, 0, 3 * i, 1, 0], 9 * i);
+    expect(piecesOfStl(binaryStl(loose))).toBeUndefined();
+    expect(piecesOfStl(binaryStl(cubeTriangles(10)))).toBeUndefined();
   });
 
   it('an STL in inches is scaled to millimetres: a 1 in cube is 25.4 mm on a side', async () => {
