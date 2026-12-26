@@ -509,7 +509,7 @@ export interface Travel {
   /** What it turns through teeth or a belt, and how far for one turn of its own. Less than 0 is the other way round. */
   readonly turns: readonly { readonly body: string; readonly ratio: number; /** About an axis across its own. */ readonly across?: true }[];
   /** What goes along in a loop, and how far to either side of how it is drawn (radians or mm). */
-  readonly follows?: readonly { readonly body: string; readonly unit: Drive['unit']; readonly from: number; readonly to: number }[];
+  readonly follows?: readonly { readonly body: string; readonly unit: Drive['unit']; readonly from: number; readonly to: number; /** It rests on `on`, but its own joint keeps it in the air for a part of the way. */ readonly hangs?: NonNullable<Contact['hangs']> & { readonly on: string } }[];
   /** A gear on a carriage that rolls along the rack of `on`, and how often it turns from one end to the other. */
   readonly rolls?: readonly { readonly body: string; readonly on: string; readonly turns: number }[];
 }
@@ -614,7 +614,10 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
       const lean = own ? dot(own.dir, (line.get(j.body) ?? j.line).dir) : 1;
       return [{ body: j.body, ratio: amount(j.body) * (lean < -0.5 ? -1 : 1), ...(Math.abs(lean) < 0.5 ? { across: true as const } : {}) }];
     });
-    const follows = goes.filter((g) => g.to - g.from > 1e-6).map(({ f, from, to }) => ({ body: f.body, unit: f.unit, from, to }));
+    const follows = goes.filter((g) => g.to - g.from > 1e-6).map(({ f, from, to }) => {
+      const c = m.contacts?.find((x) => x.drive === f);
+      return { body: f.body, unit: f.unit, from, to, ...(c?.hangs ? { hangs: { ...c.hangs, on: c.on } } : {}) };
+    });
     return { drive, hits: [...hits.values()], body: seen, ends, turns, ...(follows.length > 0 ? { follows } : {}), ...(rolls.length > 0 ? { rolls } : {}) };
   });
   return { overlaps, travels, apart };

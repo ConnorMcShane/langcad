@@ -32,8 +32,10 @@ export function belowWheels(compiled: Compiled, bodies: readonly BodyFacts3D[]):
     for (const j of compiled.joints) if (j.kind === 'fixed' && turning.has(j.on) && !turning.has(j.body)) more = turning.add(j.body).size > 0;
   }
   const geared = new Set(compiled.joints.flatMap((j) => (j.kind === 'gears' ? [j.body, j.by] : [])));
+  // A cam carries what rests on it, and is no wheel.
+  const cams = new Set(compiled.joints.flatMap((j) => (j.kind === 'rests' ? [j.on] : [])));
   const round = bodies.flatMap((b) => {
-    const axis = b.visible && turning.has(b.id) && !geared.has(b.id) ? wheelAxis(b) : undefined;
+    const axis = b.visible && turning.has(b.id) && !geared.has(b.id) && !cams.has(b.id) ? wheelAxis(b) : undefined;
     return axis ? [{ b, axis }] : [];
   });
   // Wheels stand on one floor, on two axles or more.

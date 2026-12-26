@@ -26,6 +26,8 @@ export interface Contact {
   readonly values: readonly number[];
   /** Its own joint ends before the other part lets go of it: the two run into each other. */
   readonly stopped?: true;
+  /** Its own joint ends before it is down on the other part: for which share of the way it hangs in the air, and the range that would follow all the way. */
+  readonly hangs?: { readonly share: number; readonly from: number; readonly to: number };
   /** The setting where it is lifted so fast that the other part jams, and how far it would have to jump (mm). */
   readonly jams?: { readonly at: number; readonly by: number };
 }
@@ -118,11 +120,13 @@ export function withContacts(m: Mechanism, solids: ReadonlyMap<string, Solid>): 
     const want = all.map((x) => (above ? (x.up === -Infinity ? from : x.up) : x.down === Infinity ? to : x.down));
     const play = turns ? 0.02 : 0.3;
     const stopped = want.some((x) => (above ? x > to + play : x < from - play));
+    const meets = want.filter((_, i) => all[i]!.up !== -Infinity);
+    const hanging = meets.filter((x) => (above ? x < from - play : x > to + play)).length / all.length;
     const values = want.map((x) => Math.min(to, Math.max(from, x)));
     const lifts = values.slice(1).map((x, i) => (above ? x - values[i]! : values[i]! - x));
     const most = Math.max(...lifts);
     const jams = !turns && lead.unit === 'angle' && most > (JUMP * step) / (2 * DEGREE);
-    const contact: Contact = { drive: r.drive, body: r.body, on: r.on, lead: lead.id, from: lead.from, step, values, ...(stopped ? { stopped: true as const } : {}), ...(jams ? { jams: { at: lead.from + lifts.indexOf(most) * step, by: most } } : {}) };
+    const contact: Contact = { drive: r.drive, body: r.body, on: r.on, lead: lead.id, from: lead.from, step, values, ...(stopped ? { stopped: true as const } : {}), ...(hanging > 0.02 ? { hangs: { share: hanging, from: Math.min(...meets), to: Math.max(...meets) } } : {}), ...(jams ? { jams: { at: lead.from + lifts.indexOf(most) * step, by: most } } : {}) };
     out = { ...out, contacts: [...(out.contacts ?? []), contact] };
   }
   return out;

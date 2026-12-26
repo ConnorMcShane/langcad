@@ -36,6 +36,9 @@ describe('a part that rests on a cam', () => {
     const b = await buildProgram(engine, toy(CAM, FOOT, 'from: 0 mm, to: 5 mm'));
     expect(codes(b)).toEqual([]);
     expect(at(b, { turn: 270 * deg }, 'foot', [0, 0, 10])[2]).toBe(10);
+    // That can be meant, so it is no warning, but the range that follows all the way is told.
+    expect(formatReport('', b.report)).toMatch(/CHECK: foot hangs above cam for 4\d% of the way, because its own joint ends at 0 mm.*from: -5 mm, to: 5 mm/);
+    expect(formatReport('', (await buildProgram(engine, toy(CAM, FOOT))).report)).not.toContain('hangs above');
     expect(codes(await buildProgram(engine, toy(CAM, FOOT, 'from: -5 mm, to: 2 mm')))).toEqual(['PARTS_COLLIDE']);
   });
 
