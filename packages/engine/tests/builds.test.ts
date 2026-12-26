@@ -40,8 +40,30 @@ it('the program of the console uses the pins of the design', () => {
   expect(code).toContain('I2C_BUS, CONVERTER = 1, 0x48');
 });
 
+it('the program of the robot uses the pins of the design', () => {
+  const code = readFileSync(at('builds/rusty-robot/code.py'), 'utf8');
+  const { document } = compileProgram(readFileSync(at('packages/engine/examples/rusty-robot.cad'), 'utf8'));
+  const pins = document!.features.flatMap((f) => (f.kind === 'cable' && f.pins ? [[f.pins[0], f.pins[1]] as const] : []));
+  const from = (start: string): number[] => gpios(pins.find(([, to]) => to.startsWith(start))![0]);
+  expect([...used(code, 'RIGHT_PWM'), ...used(code, 'LEFT_PWM')]).toEqual(from('motor driver PWMA, AIN1, AIN2, PWMB, BIN1, BIN2'));
+  expect(used(code, 'BUS_SDA')).toEqual(from('servo board SDA, SCL'));
+  expect(used(code, 'SOUND_BCLK')).toEqual(from('amplifier BCLK, LRC, DIN'));
+  expect(used(code, 'LIGHTS')).toEqual(from('right ring of lights DIN'));
+  // The places on the servo board, by the servo at the other end.
+  const place = (name: string): number => Number(new RegExp(`"${name}": \\((\\d)`).exec(code)![1]);
+  const wired = new Map(pins.flatMap(([a, b]) => {
+    const [board, servo] = a.startsWith('servo board') ? [a, b] : [b, a];
+    const places = /^servo board ([\d, ]+)$/.exec(board)?.[1]?.split(', ') ?? [];
+    return places.map((n, i) => [servo.split(', ')[i]!, Number(n)] as const);
+  }));
+  expect(Object.fromEntries(wired)).toEqual({
+    'neck servo': place('look'), 'nod servo': place('nod'), 'right eye servo': place('right_eye'), 'left eye servo': place('left_eye'),
+    'right arm servo': place('right_arm'), 'left arm servo': place('left_arm'),
+  });
+});
+
 const python = spawnSync('python3', ['--version']).status === 0;
-it.skipIf(!python).each(['small-synth/test_code.py', 'hue-console/test_console.py'])('%s passes, against stand-ins for the hardware', (test) => {
+it.skipIf(!python).each(['small-synth/test_code.py', 'hue-console/test_console.py', 'rusty-robot/test_code.py'])('%s passes, against stand-ins for the hardware', (test) => {
   const run = spawnSync('python3', ['-B', at(`builds/${test}`).pathname], { encoding: 'utf8' });
   expect(run.stderr).toBe('');
   expect(run.status).toBe(0);

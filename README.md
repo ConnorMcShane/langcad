@@ -35,7 +35,7 @@ npm run dev        # the app, on http://localhost:5173
 npm run dev:ai     # in a second terminal, only for the AI assistant
 ```
 
-Open http://localhost:5173. To see something at once, choose **Program**, then **Open...**, and take a file from `packages/engine/examples`: `hinged-box.cad` is a small one, `small-synth.cad` the largest. The app has a user guide behind the **?** at the top right.
+Open http://localhost:5173. To see something at once, choose **Program**, then **Open...**, and take a file from `packages/engine/examples`: `hinged-box.cad` is a small one, `rusty-robot.cad` the largest. The app has a user guide behind the **?** at the top right.
 
 **Private by default:** projects stay in your browser. Nothing is sent out, unless you choose a cloud model or Claude Code.
 
@@ -70,9 +70,13 @@ Open http://localhost:5173. To see something at once, choose **Program**, then *
 | ![A robot arm with rounded, hollow arms](docs/images/robot-arm.png) | ![A desk console with a touch screen, sliders and a dial](docs/images/console.png) |
 | A robot arm with four motors inside, and a slider for each joint. Claude Opus 5.6 wrote it from one request. | A console for smart lamps: Raspberry Pi 5, touch screen, sliders and a dial. |
 
+![Rusty, a small robot on tracks with big round eyes](docs/images/rusty.jpg)
+
+Rusty: 38 printed parts, two motors, six servos, a voice, and eyes that light up. Claude Opus 5.6 wrote him, and the program that lets you steer him by phone.
+
 ![The inside of the synth, with its boards and cables](docs/images/synth-inside.png)
 
-The inside of the synth above: every cable knows which pins it joins. These are designs. None of them has been printed or wired yet. The programs that run on the boards of the synth and the console are in [`builds`](builds/README.md).
+The inside of the synth above: every cable knows which pins it joins. These are designs. None of them has been printed or wired yet. The programs that run on the boards of the synth, the console and the robot are in [`builds`](builds/README.md).
 
 ## The model is a program
 

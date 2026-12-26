@@ -1,0 +1,819 @@
+model("Rusty, a small tracked robot")
+
+# x: left and right, y: front is -Y, z: up from the ground.
+# --- body ---
+param body_w = 92 mm
+param body_d = 88 mm
+param body_low = 13 mm
+param body_high = 118 mm
+param wall = 2.5 mm
+param inner_x = body_w / 2 - wall
+param inner_y = body_d / 2 - wall
+# --- tracks: 30 links of 10 mm on a drive wheel with 12 slots ---
+param idler_y = 36 mm
+param idler_z = 22.3 mm
+param drive_y = 13 mm
+param drive_z = 61.365 mm       # so that a whole number of links fits
+param wheel_in = 48.8 mm        # where the wheels begin
+param wheel_out = 74.8 mm       # where they end
+param track_mid = 61.8 mm
+param cover_in = 75.6 mm
+param cover_t = 4 mm
+# --- shoulder, neck, eyes ---
+param shoulder_y = -16 mm
+param shoulder_z = 102 mm
+param lid_top = 121 mm
+param tilt_z = 160 mm
+param eye_x = 29 mm
+param eye_pivot = 13 mm
+param eye_z = 183.5 mm
+param servo_front = -10 mm      # the plate that carries the eye servos
+
+# ================= BODY =================
+body_low_plane = plane(XY, offset: body_low)
+body_sketch = sketch(on: body_low_plane) { outline = rect(center: (0, 0), size: (body_w, body_d), corner_radius: 8 mm) }
+body = extrude(body_sketch, distance: body_high - body_low)
+floor_plane = plane(XY, offset: body_low + wall)
+room_sketch = sketch(on: floor_plane) { outline = rect(center: (0, 0), size: (2 * inner_x, 2 * inner_y), corner_radius: 5.5 mm) }
+room = extrude(room_sketch, distance: 110 mm, cut: body)
+hatch_opening_sketch = sketch(on: body_low_plane) { outline = rect(center: (0, 0), size: (65 mm, 60 mm), corner_radius: 2 mm) }
+hatch_opening = extrude(hatch_opening_sketch, distance: wall, cut: body)
+
+# posts for the tray, and lugs for the hatch
+post_sketch = sketch(on: floor_plane) { posts = grid(circle(diameter: 9 mm), center: (0, 37 mm), count: (2, 1), spacing: (38 mm, 0)) }
+posts = extrude(post_sketch, distance: 77 mm - body_low - wall, join: body)
+ledge_plane = plane(XY, offset: 72 mm)
+ledge_sketch = sketch(on: ledge_plane) { a = circle(center: (0, -37 mm), diameter: 9 mm) }
+ledge = extrude(ledge_sketch, distance: 5 mm, join: body)
+ledge_top_sketch = sketch(on: ledge_plane) { a = circle(center: (0, -37 mm), diameter: 9 mm) }
+ledge_tip_plane = plane(XY, offset: 64.5 mm)
+ledge_tip_sketch = sketch(on: ledge_tip_plane) { a = circle(center: (0, -42 mm), diameter: 1 mm) }
+ledge_cone = loft(ledge_top_sketch, ledge_tip_sketch, join: body)
+post_hole_plane = plane(XY, offset: 77 mm)
+post_hole_sketch = sketch(on: post_hole_plane) {
+  back = grid(circle(diameter: 4 mm), center: (0, 37 mm), count: (2, 1), spacing: (38 mm, 0))
+  front = circle(center: (0, -37 mm), diameter: 4 mm)
+}
+post_holes = extrude(post_hole_sketch, distance: 6.7 mm, flip: true, cut: body)
+lug_sketch = sketch(on: floor_plane) { lugs = grid(circle(diameter: 8.6 mm), center: (0, 0), count: (2, 2), spacing: (56 mm, 70 mm)) }
+lugs = extrude(lug_sketch, distance: 5.5 mm, join: body)
+lug_hole_sketch = sketch(on: body_low_plane) { holes = grid(circle(diameter: 4 mm), center: (0, 0), count: (2, 2), spacing: (56 mm, 70 mm)) }
+lug_holes = extrude(lug_hole_sketch, distance: 6.7 mm, cut: body)
+
+# bosses for the lid, with a cone below so that they print without support
+corner_plane = plane(XY, offset: 100 mm)
+corner_sketch = sketch(on: corner_plane) { a = rect(center: (38 mm, 36 mm), size: (12 mm, 12 mm), corner_radius: 4 mm) }
+corner = extrude(corner_sketch, distance: body_high - 100 mm, join: body)
+corner_tip_sketch = sketch(on: corner_plane) { a = rect(center: (38 mm, 36 mm), size: (12 mm, 12 mm), corner_radius: 4 mm) }
+tip_plane = plane(XY, offset: 91 mm)
+corner_low_sketch = sketch(on: tip_plane) { a = rect(center: (43 mm, 41 mm), size: (1.6 mm, 1.6 mm), corner_radius: 0.5 mm) }
+corner_cone = loft(corner_tip_sketch, corner_low_sketch, join: body)
+corners_left = mirror([corner, corner_cone], plane: YZ, body: body)
+corners_front = mirror([corner, corner_cone], plane: XZ, body: body)
+corners_across = circular_pattern([corner, corner_cone], about: Z, count: 2, body: body)
+corner_hole_sketch = sketch(on: corner.top) { holes = grid(point(), center: (0, 0), count: (2, 2), spacing: (77 mm, 73 mm)) }
+corner_holes = hole(corner_hole_sketch, diameter: 4 mm, depth: 6.7 mm, body: body)
+
+# side walls: bosses for the wheels, room for the strap of the motor, the shaft and the shoulder
+boss_plane = plane(YZ, offset: 37.5 mm)
+boss_sketch = sketch(on: boss_plane) {
+  front = circle(center: (-idler_y, idler_z), diameter: 12 mm)
+  back = circle(center: (idler_y, idler_z), diameter: 12 mm)
+  middle = circle(center: (2 mm, 40 mm), diameter: 12 mm)
+}
+boss = extrude(boss_sketch, distance: 10.5 mm, join: body)
+pad_plane = plane(YZ, offset: body_w / 2 - 1 mm)
+pad_sketch = sketch(on: pad_plane) { pad = rect(center: (-27.5 mm, drive_z), size: (26 mm, 28 mm), corner_radius: 3 mm) }
+pad = extrude(pad_sketch, distance: 3 mm, join: body)
+pad_room_plane = plane(YZ, offset: 40 mm)
+pad_room_sketch = sketch(on: pad_room_plane) { hollow = rect(center: (-27.5 mm, drive_z), size: (21 mm, 23.5 mm), corner_radius: 1 mm) }
+pad_room = extrude(pad_room_sketch, distance: 5.6 mm, cut: body)
+boss_top_plane = plane(YZ, offset: 48 mm)
+boss_hole_sketch = sketch(on: boss_top_plane) {
+  front = circle(center: (-idler_y, idler_z), diameter: 5.7 mm)
+  back = circle(center: (idler_y, idler_z), diameter: 5.7 mm)
+  middle = circle(center: (2 mm, 40 mm), diameter: 5.7 mm)
+}
+boss_holes = extrude(boss_hole_sketch, distance: 9.1 mm, flip: true, cut: body)
+side_hole_sketch = sketch(on: pad_room_plane) {
+  shaft = circle(center: (drive_y, drive_z), diameter: 8 mm)
+  servo_top = rect(center: (shoulder_y + 5.5 mm, shoulder_z), size: (23.4 mm, 12.8 mm))
+  t1 = circle(center: (shoulder_y + 19.5 mm, shoulder_z), diameter: 2.4 mm)
+  t2 = circle(center: (shoulder_y - 8.5 mm, shoulder_z), diameter: 2.4 mm)
+}
+side_holes = extrude(side_hole_sketch, distance: 12 mm, cut: body)
+side_face = plane(YZ, offset: body_w / 2)
+motor_hole_sketch = sketch(on: side_face) { holes = grid(point(), center: (drive_y - 19.85 mm, drive_z), count: (1, 2), spacing: (0, 17.6 mm)) }
+motor_holes = hole(motor_hole_sketch, diameter: 3.4 mm, depth: 5 mm, countersink: (6.72 mm, 90 deg), body: body)
+sides = mirror([boss, pad, pad_room, boss_holes, side_holes, motor_holes], plane: YZ, body: body)
+
+# front wall: speaker, distance sensor, inserts for the chest
+front_plane = plane(XZ, offset: body_d / 2)
+chest_boss_plane = plane(XZ, offset: 36 mm)
+chest_boss_sketch = sketch(on: chest_boss_plane) { bosses = grid(circle(diameter: 8 mm), center: (0, 34 mm), count: (2, 1), spacing: (54 mm, 0)) }
+chest_bosses = extrude(chest_boss_sketch, distance: 7 mm, join: body)
+sensor_post_plane = plane(XZ, offset: 37.6 mm)
+sensor_post_sketch = sketch(on: sensor_post_plane) { posts = grid(circle(diameter: 5.8 mm), center: (0, 104 mm), count: (2, 2), spacing: (20.32 mm, 12.7 mm)) }
+sensor_posts = extrude(sensor_post_sketch, distance: 5 mm, join: body)
+sensor_hole_sketch = sketch(on: front_plane) { holes = grid(circle(diameter: 2.9 mm), center: (0, 104 mm), count: (2, 2), spacing: (20.32 mm, 12.7 mm)) }
+sensor_holes = extrude(sensor_hole_sketch, distance: 7 mm, flip: true, cut: body)
+sensor_head_sketch = sketch(on: front_plane) { rooms = grid(circle(diameter: 5.4 mm), center: (0, 104 mm), count: (2, 2), spacing: (20.32 mm, 12.7 mm)) }
+sensor_heads = extrude(sensor_head_sketch, distance: 3 mm, flip: true, cut: body)
+front_cut_sketch = sketch(on: front_plane) {
+  speaker = circle(center: (0, 50 mm), diameter: 24 mm)
+  eye = circle(center: (0, 104 mm), diameter: 9 mm)
+}
+front_cuts = extrude(front_cut_sketch, distance: 4 mm, flip: true, cut: body)
+chest_hole_sketch = sketch(on: front_plane) {
+  door = grid(circle(diameter: 4 mm), center: (0, 34 mm), count: (2, 1), spacing: (54 mm, 0))
+  band = grid(circle(diameter: 4 mm), center: (0, 104 mm), count: (2, 1), spacing: (75 mm, 0))
+}
+chest_holes = extrude(chest_hole_sketch, distance: 6.7 mm, flip: true, cut: body)
+
+# back wall: the switch
+back_plane = plane(XZ, offset: -body_d / 2)
+switch_sketch = sketch(on: back_plane) { opening = rect(center: (0, drive_z), size: (13 mm, 18.8 mm)) }
+switch_opening = extrude(switch_sketch, distance: 4 mm, cut: body)
+look(body, material: pla, color: "#f0a51f")
+
+# ================= WHAT IS IN THE BODY =================
+hatch_plane = plane(XY, offset: body_low - 3 mm)
+hatch_sketch = sketch(on: hatch_plane) { outline = rect(center: (0, 0), size: (72 mm, 80 mm), corner_radius: 5 mm) }
+hatch = extrude(hatch_sketch, distance: 3 mm)
+hatch_hole_sketch = sketch(on: hatch.bottom) { holes = grid(point(), center: (0, 0), count: (2, 2), spacing: (56 mm, 70 mm)) }
+hatch_holes = hole(hatch_hole_sketch, diameter: 3.4 mm, through: true, countersink: (6.72 mm, 90 deg), body: hatch)
+hatch_edge = chamfer(edges(hatch.bottom, kind: line, parallel: Y), distance: 0.6 mm)
+look(hatch, material: pla, color: "#4a4a4a")
+hatch_fit = attach(hatch, to: body)
+hatch_inserts = insert("M3", at: [(28, 35, body_low), (-28, 35, body_low), (-28, -35, body_low), (28, -35, body_low)], facing: -Z)
+hatch_inserts_fit = attach(hatch_inserts, to: body)
+hatch_screws = screw("M3", length: 8 mm, head: countersunk, at: [(28, 35, body_low - 3 mm), (-28, 35, body_low - 3 mm), (-28, -35, body_low - 3 mm), (28, -35, body_low - 3 mm)], facing: -Z)
+hatch_screws_fit = attach(hatch_screws, to: hatch)
+batteries_low = part("battery-holder-4xaa", at: (0, 0, body_low))
+batteries_high = part("battery-holder-4xaa", at: (0, 0, body_low + 16 mm))
+batteries_low_fit = attach(batteries_low, to: hatch)
+batteries_high_fit = attach(batteries_high, to: batteries_low)
+
+right_motor = motor("TT", at: (inner_x, drive_y, drive_z), facing: X, turn: 0 deg)
+left_motor = motor("TT", at: (-inner_x, drive_y, drive_z), facing: -X, turn: 0 deg)
+right_motor_fit = attach(right_motor, to: body)
+left_motor_fit = attach(left_motor, to: body)
+
+tray_plane = plane(XY, offset: 77 mm)
+tray_sketch = sketch(on: tray_plane) {
+  outline = path((-41, -29.5), (-32, -29.5), (-32, -35.4), (-5.5, -35.4), (-5.5, -41), (5.5, -41), (5.5, -35.4), (32, -35.4), (32, -29.5), (41, -29.5), (41, 29.5), (31, 29.5), (31, 41), (-31, 41), (-31, 29.5), (-41, 29.5))
+  back = grid(circle(diameter: 3.4 mm), center: (0, 37 mm), count: (2, 1), spacing: (38 mm, 0))
+  front = circle(center: (0, -37 mm), diameter: 3.4 mm)
+  wires_right = slot(center: (36.5 mm, 0), size: (5 mm, 24 mm))
+  wires_left = slot(center: (-36.5 mm, 0), size: (5 mm, 24 mm))
+}
+tray = extrude(tray_sketch, distance: 2.5 mm)
+standoff_sketch = sketch(on: tray.top) {
+  servo_board = grid(circle(diameter: 5 mm), center: (0, 21 mm), count: (2, 2), spacing: (55.88 mm, 19.04 mm))
+  pico = grid(circle(diameter: 4 mm), center: (0, -3 mm), count: (2, 2), spacing: (47 mm, 11.4 mm))
+  driver = grid(circle(diameter: 5 mm), center: (0, -31.5 mm), count: (2, 1), spacing: (21.58 mm, 0))
+  power_a = circle(center: (30 - 6.7, -25 - 7.95), diameter: 4 mm)
+  power_b = circle(center: (30 + 6.8, -25 + 8.05), diameter: 4 mm)
+  sound = grid(circle(diameter: 5 mm), center: (-30 mm, -18 mm), count: (2, 1), spacing: (12.7 mm, 0))
+}
+standoffs = extrude(standoff_sketch, distance: 4 mm, join: tray)
+pilot_sketch = sketch(on: standoffs.top) {
+  servo_board = grid(circle(diameter: 2.1 mm), center: (0, 21 mm), count: (2, 2), spacing: (55.88 mm, 19.04 mm))
+  pico = grid(circle(diameter: 1.7 mm), center: (0, -3 mm), count: (2, 2), spacing: (47 mm, 11.4 mm))
+  driver = grid(circle(diameter: 2.1 mm), center: (0, -31.5 mm), count: (2, 1), spacing: (21.58 mm, 0))
+  power_a = circle(center: (30 - 6.7, -25 - 7.95), diameter: 1.7 mm)
+  power_b = circle(center: (30 + 6.8, -25 + 8.05), diameter: 1.7 mm)
+  sound = grid(circle(diameter: 2.1 mm), center: (-30 mm, -18 mm), count: (2, 1), spacing: (12.7 mm, 0))
+}
+pilots = extrude(pilot_sketch, distance: 5.5 mm, cut: tray)
+look(tray, material: pla, color: "#4a4a4a")
+tray_fit = attach(tray, to: body)
+tray_inserts = insert("M3", at: [(19, 37, 77), (-19, 37, 77), (0, -37, 77)])
+tray_inserts_fit = attach(tray_inserts, to: body)
+tray_screws = screw("M3", length: 8 mm, at: [(19, 37, 79.5), (-19, 37, 79.5), (0, -37, 79.5)])
+tray_screws_fit = attach(tray_screws, to: tray)
+
+servo_board = part("adafruit-pca9685", at: (0, 21, 83.5))
+pico = part("raspberry-pi-pico-2", at: (0, -3, 83.5), turn: -90 deg)
+motor_board = part("adafruit-tb6612", at: (0, -24.5, 83.5), turn: -90 deg)
+power_board = part("pololu-d24v50", at: (30, -25, 83.5))
+sound_board = part("adafruit-max98357", at: (-30, -25, 83.5))
+servo_board_fit = attach(servo_board, to: tray)
+pico_fit = attach(pico, to: tray)
+motor_board_fit = attach(motor_board, to: tray)
+power_board_fit = attach(power_board, to: tray)
+sound_board_fit = attach(sound_board, to: tray)
+
+speaker = part("speaker-28mm", at: (0, -inner_y, 50), facing: -Y)
+speaker_fit = attach(speaker, to: body)
+distance_sensor = part("adafruit-vl53l0x", at: (0, -36, 104), facing: -Y)
+distance_sensor_fit = attach(distance_sensor, to: body)
+power_switch = part("rocker-switch-19x13", at: (0, body_d / 2, drive_z), facing: Y, turn: 90 deg)
+power_switch_fit = attach(power_switch, to: body)
+
+# ================= CHEST =================
+chest_sketch = sketch(on: front_plane) {
+  outline = rect(center: (0, 68.5 mm), size: (88 mm, 91 mm), corner_radius: 14 mm)
+  low_screws = grid(circle(diameter: 3.4 mm), center: (0, 34 mm), count: (2, 1), spacing: (54 mm, 0))
+  high_screws = grid(circle(diameter: 3.4 mm), center: (0, 104 mm), count: (2, 1), spacing: (75 mm, 0))
+  window = circle(center: (0, 104 mm), diameter: 9 mm)
+  g1 = slot(center: (0, 41 mm), size: (12 mm, 2.6 mm))
+  g2 = slot(center: (0, 45.5 mm), size: (20 mm, 2.6 mm))
+  g3 = slot(center: (0, 50 mm), size: (23 mm, 2.6 mm))
+  g4 = slot(center: (0, 54.5 mm), size: (20 mm, 2.6 mm))
+  g5 = slot(center: (0, 59 mm), size: (12 mm, 2.6 mm))
+  gauge = grid(slot(size: (15 mm, 2.2 mm)), center: (-24 mm, 85 mm), count: (1, 4), spacing: (0, 4 mm))
+  heart = path((24 mm, 77.5 mm), (31.2 mm, 84.6 mm), arc(to: (24 mm, 89.2 mm), through: (29.6 mm, 91.4 mm)), arc(to: (16.8 mm, 84.6 mm), through: (18.4 mm, 91.4 mm)))
+}
+chest = extrude(chest_sketch, distance: 4 mm)
+chest_back_sketch = sketch(on: front_plane) {
+  gauge = rect(center: (-24 mm, 85 mm), size: (20.4 mm, 19.4 mm), corner_radius: 2 mm)
+  heart = circle(center: (24 mm, 85 mm), diameter: 20.4 mm)
+}
+chest_back = extrude(chest_back_sketch, distance: 1.7 mm, cut: chest)
+chest_front = plane(XZ, offset: body_d / 2 + 4 mm)
+badge_sketch = sketch(on: chest_front) { name = text("RUSTY", at: (0, 67 mm), height: 7 mm, align: center) }
+badge = extrude(badge_sketch, distance: 0.8 mm)
+look(badge, material: pla, color: "#59626c")
+look(chest, material: pla, color: "#ffcb52")
+badge_fit = attach(badge, to: chest)
+chest_fit = attach(chest, to: body)
+gauge_sketch = sketch(on: front_plane) { plate = rect(center: (-24 mm, 85 mm), size: (20 mm, 19 mm), corner_radius: 2 mm) }
+gauge = extrude(gauge_sketch, distance: 1.6 mm)
+look(gauge, material: pla, color: "#5ad1c8")
+gauge_fit = attach(gauge, to: chest)
+heart_sketch = sketch(on: front_plane) { flange = circle(center: (24 mm, 85 mm), diameter: 20 mm) }
+heart = extrude(heart_sketch, distance: 1.6 mm)
+heart_top_sketch = sketch(on: heart.top) { shape = path((24 mm, 77.8 mm), (30.9 mm, 84.6 mm), arc(to: (24 mm, 88.9 mm), through: (29.4 mm, 91.1 mm)), arc(to: (17.1 mm, 84.6 mm), through: (18.6 mm, 91.1 mm))) }
+heart_top = extrude(heart_top_sketch, distance: 3.6 mm, join: heart)
+look(heart, material: pla, color: "#e8372c")
+heart_fit = attach(heart, to: chest)
+chest_inserts = insert("M3", at: [(27, -44, 34), (-27, -44, 34), (37.5, -44, 104), (-37.5, -44, 104)], facing: -Y)
+chest_inserts_fit = attach(chest_inserts, to: body)
+chest_screws = screw("M3", length: 8 mm, at: [(27, -48, 34), (-27, -48, 34), (37.5, -48, 104), (-37.5, -48, 104)], facing: -Y)
+chest_screws_fit = attach(chest_screws, to: chest)
+
+# ================= LID =================
+lid_plane = plane(XY, offset: body_high)
+lid_sketch = sketch(on: lid_plane) {
+  outline = rect(center: (0, 0), size: (body_w, body_d), corner_radius: 8 mm)
+  servo_body = rect(center: (0, -5.5 mm), size: (12.8 mm, 23.2 mm))
+  s1 = circle(center: (0, -19.5 mm), diameter: 1.7 mm)
+  s2 = circle(center: (0, 8.5 mm), diameter: 1.7 mm)
+  screws = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (77 mm, 73 mm))
+  wires = slot(center: (0, 34 mm), size: (16 mm, 7 mm))
+}
+lid = extrude(lid_sketch, distance: 3 mm)
+collar_sketch = sketch(on: lid.top) {
+  outer = circle(center: (0, 0), diameter: 54 mm)
+  inner = circle(center: (0, 0), diameter: 48 mm)
+}
+collar = extrude(collar_sketch, distance: 7 mm, join: lid)
+collar_foot = fillet(edge(lid.top, collar.side(outer)), radius: 2 mm)
+look(lid, material: pla, color: "#f0a51f")
+lid_fit = attach(lid, to: body)
+lid_inserts = insert("M3", at: [(38.5, 36.5, body_high), (-38.5, 36.5, body_high), (-38.5, -36.5, body_high), (38.5, -36.5, body_high)])
+lid_inserts_fit = attach(lid_inserts, to: body)
+lid_screws = screw("M3", length: 8 mm, at: [(38.5, 36.5, lid_top), (-38.5, 36.5, lid_top), (-38.5, -36.5, lid_top), (38.5, -36.5, lid_top)])
+lid_screws_fit = attach(lid_screws, to: lid)
+pan_servo = motor("SG90", at: (0, 0, lid_top), turn: -90 deg)
+pan_top = plane(XY, offset: lid_top + 11.1 mm)
+pan_servo_spline_sketch = sketch(on: pan_top) { bore = circle(center: (0, 0), diameter: 2 mm) }
+pan_servo_spline = extrude(pan_servo_spline_sketch, distance: 5 mm, flip: true, cut: pan_servo)
+pan_servo_fit = attach(pan_servo, to: lid)
+pan_servo_screws = screw("M2", length: 6 mm, at: [(0, -19.5, lid_top + 2.5 mm), (0, 8.5, lid_top + 2.5 mm)])
+pan_servo_screws_fit = attach(pan_servo_screws, to: lid)
+
+# ================= NECK =================
+param neck_low = 128.3 mm
+neck_profile = sketch(on: XZ) {
+  outline = path((0, neck_low), (25.5 mm, neck_low), (27 mm, neck_low + 1.5 mm), (27 mm, neck_low + 4 mm), arc(to: (12 mm, neck_low + 19 mm), center: (27 mm, neck_low + 19 mm), turn: cw), (12 mm, 154 mm), (0, 154 mm))
+  axis = line((0, 0), (0, 10), construction: true)
+}
+neck = revolve(neck_profile, axis: neck_profile.axis)
+neck_block_plane = plane(YZ, offset: -12 mm)
+neck_block_sketch = sketch(on: neck_block_plane) { outline = rect(center: (5.5 mm, tilt_z), size: (35 mm, 19 mm), corner_radius: 5 mm) }
+neck_block = extrude(neck_block_sketch, distance: 24 mm, join: neck)
+neck_side = plane(YZ, offset: 12 mm)
+neck_servo_sketch = sketch(on: neck_side) { opening = rect(center: (5.5 mm, tilt_z), size: (23.2 mm, 12.8 mm)) }
+neck_servo_room = extrude(neck_servo_sketch, distance: 16 mm, flip: true, cut: neck)
+neck_pilot_sketch = sketch(on: neck_side) {
+  s1 = circle(center: (19.5 mm, tilt_z), diameter: 1.7 mm)
+  s2 = circle(center: (-8.5 mm, tilt_z), diameter: 1.7 mm)
+}
+neck_pilots = extrude(neck_pilot_sketch, distance: 6 mm, flip: true, cut: neck)
+neck_wire_sketch = sketch(on: XZ) { way = circle(center: (3 mm, tilt_z), diameter: 6 mm) }
+neck_wire = extrude(neck_wire_sketch, distance: 30 mm, flip: true, cut: neck)
+neck_pin_plane = plane(YZ, offset: -12 mm)
+neck_pin_sketch = sketch(on: neck_pin_plane) { hole = circle(center: (0, tilt_z), diameter: 4 mm) }
+neck_pin_hole = extrude(neck_pin_sketch, distance: 6.7 mm, cut: neck)
+neck_low_plane = plane(XY, offset: neck_low)
+neck_horn_sketch = sketch(on: neck_low_plane) {
+  horn = hull(circle(center: (0, 0), diameter: 7.4 mm), circle(center: (0, 14 mm), diameter: 4.4 mm))
+}
+neck_horn_room = extrude(neck_horn_sketch, distance: 132.7 mm - neck_low, cut: neck)
+neck_screw_sketch = sketch(on: neck_low_plane) { hole = circle(center: (0, 0), diameter: 2.4 mm) }
+neck_screw_hole = extrude(neck_screw_sketch, distance: 10 mm, cut: neck)
+neck_seat_plane = plane(XY, offset: 134.8 mm)
+neck_seat_sketch = sketch(on: neck_seat_plane) { hole = circle(center: (0, 0), diameter: 7 mm) }
+neck_seat = extrude(neck_seat_sketch, distance: 70 mm, cut: neck)
+look(neck, material: pla, color: "#aeb8c0")
+neck_turn = hinge(neck, on: pan_servo, from: -80 deg, to: 80 deg)
+
+# one horn, drawn on the servo in the lid; the others are copies
+pan_horn_plane = plane(XY, offset: lid_top + 10 mm)
+pan_horn_sketch = sketch(on: pan_horn_plane) { arm = hull(circle(center: (0, 0), diameter: 7 mm), circle(center: (0, 14 mm), diameter: 4 mm)) }
+pan_horn = extrude(pan_horn_sketch, distance: 1.6 mm)
+horn_hub_sketch = sketch(on: pan_horn_plane) { hub = circle(center: (0, 0), diameter: 7 mm) }
+horn_hub = extrude(horn_hub_sketch, distance: 2.8 mm, flip: true, join: pan_horn)
+horn_bore_plane = plane(XY, offset: lid_top + 7 mm)
+horn_bore_sketch = sketch(on: horn_bore_plane) { bore = circle(center: (0, 0), diameter: 4.8 mm) }
+horn_bore = extrude(horn_bore_sketch, distance: 4.1 mm, cut: pan_horn)
+horn_hole_sketch = sketch(on: horn_bore_plane) { hole = circle(center: (0, 0), diameter: 2.2 mm) }
+horn_hole = extrude(horn_hole_sketch, distance: 8 mm, cut: pan_horn)
+look(pan_horn, material: nylon, color: white)
+pan_horn_fit = attach(pan_horn, to: neck)
+pan_horn_screw = screw("M2", length: 6 mm, at: (0, 0, 134.8))
+pan_horn_screw_fit = attach(pan_horn_screw, to: neck)
+tilt_servo = motor("SG90", at: (12, 0, tilt_z), facing: X, turn: 0 deg)
+tilt_top = plane(YZ, offset: 23.1 mm)
+tilt_servo_spline_sketch = sketch(on: tilt_top) { bore = circle(center: (0, tilt_z), diameter: 2 mm) }
+tilt_servo_spline = extrude(tilt_servo_spline_sketch, distance: 5 mm, flip: true, cut: tilt_servo)
+tilt_servo_fit = attach(tilt_servo, to: neck)
+tilt_servo_screws = screw("M2", length: 6 mm, at: [(14.5, 19.5, tilt_z), (14.5, -8.5, tilt_z)], facing: X)
+tilt_servo_screws_fit = attach(tilt_servo_screws, to: neck)
+neck_insert = insert("M3", at: (-12, 0, tilt_z), facing: -X)
+neck_insert_fit = attach(neck_insert, to: neck)
+
+# ================= HEAD =================
+frame_plane = plane(XZ, offset: 6 mm)
+frame_sketch = sketch(on: frame_plane) {
+  outline = path((-26.8, tilt_z), (-21.8, tilt_z), (-19.8, 174.5), (19.8, 174.5), (21.8, tilt_z), (26.8, tilt_z), (29, 174.5), (39, 174.5), (39, 192.5), (-39, 192.5), (-39, 174.5), (-29, 174.5))
+  right_servo = rect(center: (eye_pivot + 5.5 mm, eye_z), size: (23.2 mm, 12.8 mm))
+  left_servo = rect(center: (-eye_pivot - 5.5 mm, eye_z), size: (23.2 mm, 12.8 mm))
+}
+frame = extrude(frame_sketch, distance: 4 mm)
+frame_right_plane = plane(YZ, offset: 21.8 mm)
+frame_right_sketch = sketch(on: frame_right_plane) { ear = hull(circle(center: (0, tilt_z), diameter: 20 mm), circle(center: (-4 mm, 167 mm), diameter: 12 mm), circle(center: (0, 168 mm), diameter: 14 mm)) }
+frame_right = extrude(frame_right_sketch, distance: 5 mm, join: frame)
+frame_left_far = plane(YZ, offset: -21.8 mm)
+frame_left_ear_sketch = sketch(on: frame_left_far) { ear = hull(circle(center: (0, tilt_z), diameter: 20 mm), circle(center: (-4 mm, 167 mm), diameter: 12 mm), circle(center: (0, 168 mm), diameter: 14 mm)) }
+frame_left = extrude(frame_left_ear_sketch, distance: 5 mm, flip: true, join: frame)
+frame_pin_sketch = sketch(on: frame_left_far) { pin = circle(center: (0, tilt_z), diameter: 9 mm) }
+frame_pin = extrude(frame_pin_sketch, distance: 9.4 mm, join: frame)
+frame_pin_hole_sketch = sketch(on: frame_left_far) { hole = circle(center: (0, tilt_z), diameter: 3.4 mm) }
+frame_pin_hole = extrude(frame_pin_hole_sketch, distance: 40 mm, symmetric: true, cut: frame)
+frame_horn_sketch = sketch(on: frame_right_plane) {
+  horn = hull(circle(center: (0, tilt_z), diameter: 7.4 mm), circle(center: (0, tilt_z + 14 mm), diameter: 4.4 mm))
+  way_in = rect(center: (0, tilt_z - 6 mm), size: (7.4 mm, 12 mm))
+}
+frame_horn_room = extrude(frame_horn_sketch, distance: 2 mm, cut: frame)
+frame_screw_sketch = sketch(on: frame_right_plane) { hole = circle(center: (0, tilt_z), diameter: 2.4 mm) }
+frame_screw_hole = extrude(frame_screw_sketch, distance: 12 mm, cut: frame)
+frame_pilot_sketch = sketch(on: frame_plane) { holes = grid(circle(diameter: 1.7 mm), center: (0, eye_z), count: (2, 1), spacing: (65 mm, 0))
+  inner = grid(circle(diameter: 1.7 mm), center: (0, eye_z), count: (2, 1), spacing: (9 mm, 0)) }
+frame_pilots = extrude(frame_pilot_sketch, distance: 4 mm, cut: frame)
+look(frame, material: pla, color: "#aeb8c0")
+head_nod = hinge(frame, on: tilt_servo, from: -25 deg, to: 25 deg)
+tilt_horn_turned = rotate(pan_horn, about: Y, angle: 90 deg, copy: true)
+tilt_horn_up = rotate(tilt_horn_turned, about: X, angle: 90 deg)
+tilt_horn_place = move(tilt_horn_turned, by: (12 mm - lid_top, 0, tilt_z))
+tilt_horn_fit = attach(tilt_horn_turned, to: frame)
+tilt_horn_screw = screw("M2", length: 6 mm, at: (26.8, 0, tilt_z), facing: X)
+tilt_horn_screw_fit = attach(tilt_horn_screw, to: frame)
+pivot_screw = screw("M3", length: 20 mm, at: (-26.8, 0, tilt_z), facing: -X)
+pivot_screw_fit = attach(pivot_screw, to: frame)
+
+right_eye_servo = motor("SG90", at: (eye_pivot, servo_front, eye_z), facing: -Y, turn: 0 deg)
+left_eye_servo = motor("SG90", at: (-eye_pivot, servo_front, eye_z), facing: -Y, turn: 180 deg)
+eye_top = plane(XZ, offset: 21.1 mm)
+right_eye_servo_spline_sketch = sketch(on: eye_top) { bore = circle(center: (eye_pivot, eye_z), diameter: 2 mm) }
+right_eye_servo_spline = extrude(right_eye_servo_spline_sketch, distance: 5 mm, flip: true, cut: right_eye_servo)
+left_eye_servo_spline_sketch = sketch(on: eye_top) { bore = circle(center: (-eye_pivot, eye_z), diameter: 2 mm) }
+left_eye_servo_spline = extrude(left_eye_servo_spline_sketch, distance: 5 mm, flip: true, cut: left_eye_servo)
+right_eye_servo_fit = attach(right_eye_servo, to: frame)
+left_eye_servo_fit = attach(left_eye_servo, to: frame)
+
+eye_plane = plane(XZ, offset: 18.5 mm)
+eye_sketch = sketch(on: eye_plane) { outline = circle(center: (eye_x, eye_z), diameter: 54 mm) }
+right_eye = extrude(eye_sketch, distance: 33 mm)
+eye_soft = fillet(edges(right_eye.bottom), radius: 5 mm)
+eye_front_plane = plane(XZ, offset: 23.8 mm)
+eye_bore_sketch = sketch(on: eye_front_plane) { bore = circle(center: (eye_x, eye_z), diameter: 46.4 mm) }
+eye_bore = extrude(eye_bore_sketch, distance: 60 mm, cut: right_eye)
+eye_rim = fillet(edge(right_eye.top, right_eye.side(outline)), radius: 2 mm)
+eye_horn_sketch = sketch(on: eye_plane) { horn = hull(circle(center: (eye_pivot, eye_z), diameter: 7.4 mm), circle(center: (eye_pivot + 14 mm, eye_z), diameter: 4.4 mm)) }
+eye_horn_room = extrude(eye_horn_sketch, distance: 3.2 mm, cut: right_eye)
+eye_hole_sketch = sketch(on: eye_plane) {
+  screw_hole = circle(center: (eye_pivot, eye_z), diameter: 2.4 mm)
+  wires = circle(center: (eye_x + 6 mm, eye_z - 10 mm), diameter: 6 mm)
+}
+eye_holes = extrude(eye_hole_sketch, distance: 10 mm, cut: right_eye)
+left_eye = mirror(right_eye, plane: YZ, join: false)
+look(right_eye, material: pla, color: "#c3ccd3")
+look(left_eye, material: pla, color: "#c3ccd3")
+right_eye_tilt = hinge(right_eye, on: right_eye_servo, from: -15 deg, to: 15 deg)
+left_eye_tilt = hinge(left_eye, on: left_eye_servo, from: -15 deg, to: 15 deg)
+
+# the cup that carries the ring of lights, with the pupil in its middle
+iris_plane = plane(XY, offset: eye_z)
+iris_sketch = sketch(on: iris_plane) {
+  outline = path((eye_x, -38), (eye_x + 21 mm, -38), (eye_x + 21 mm, -24), (eye_x + 23 mm, -24), (eye_x + 23 mm, -46), (eye_x + 21.6 mm, -46), (eye_x + 21.6 mm, -43.4), (eye_x + 18.8 mm, -43.4), (eye_x + 18.8 mm, -40), (eye_x, -40))
+  axis = line((eye_x, 0), (eye_x, 10), construction: true)
+}
+right_iris = revolve(iris_sketch, axis: iris_sketch.axis)
+iris_hole_plane = plane(XZ, offset: 37 mm)
+iris_hole_sketch = sketch(on: iris_hole_plane) {
+  wires = circle(center: (eye_x + 11.5 mm, eye_z - 9 mm), diameter: 5 mm)
+  peg = circle(center: (eye_x, eye_z), diameter: 8.2 mm)
+}
+iris_hole = extrude(iris_hole_sketch, distance: 5 mm, cut: right_iris)
+iris_notch_plane = plane(XZ, offset: 23 mm)
+iris_notch_sketch = sketch(on: iris_notch_plane) { room = rect(center: (eye_pivot, eye_z), size: (9 mm, 26 mm)) }
+iris_notch = extrude(iris_notch_sketch, distance: 6 mm, cut: right_iris)
+left_iris = mirror(right_iris, plane: YZ, join: false)
+look(right_iris, material: pla, color: white)
+look(left_iris, material: pla, color: white)
+right_iris_fit = attach(right_iris, to: right_eye)
+left_iris_fit = attach(left_iris, to: left_eye)
+right_lights = part("neopixel-ring-12", at: (eye_x, -40, eye_z), facing: -Y)
+left_lights = part("neopixel-ring-12", at: (-eye_x, -40, eye_z), facing: -Y)
+# the pupil is a glossy ball on a peg; it stands in the middle of the ring, with a white spot of light on it
+pupil_sketch = sketch(on: iris_plane) {
+  outline = path((eye_x, -37.8), (eye_x + 4 mm, -37.8), (eye_x + 4 mm, -40), (eye_x + 11 mm, -40), (eye_x + 11 mm, -46), arc(to: (eye_x, -52), center: (eye_x, -38.9166667), turn: cw))
+  axis = line((eye_x, 0), (eye_x, 10), construction: true)
+}
+right_pupil = revolve(pupil_sketch, axis: pupil_sketch.axis)
+spark_plane = plane(XZ, offset: 47 mm)
+spark_room_sketch = sketch(on: spark_plane) { hole = circle(center: (eye_x + 4 mm, eye_z + 4.5 mm), diameter: 5.2 mm) }
+spark_room = extrude(spark_room_sketch, distance: 8 mm, cut: right_pupil)
+spark_sketch = sketch(on: spark_plane) { spot = circle(center: (eye_x + 4 mm, eye_z + 4.5 mm), diameter: 5 mm) }
+right_spark = extrude(spark_sketch, distance: 4 mm)
+left_pupil = mirror(right_pupil, plane: YZ, join: false)
+left_spark = move(right_spark, by: (-2 * eye_x - 8 mm, 0, 0), copy: true)
+look(right_pupil, material: pla, color: "#15171c")
+look(left_pupil, material: pla, color: "#15171c")
+look(right_spark, material: pla, color: white)
+look(left_spark, material: pla, color: white)
+right_pupil_fit = attach(right_pupil, to: right_iris)
+left_pupil_fit = attach(left_pupil, to: left_iris)
+right_spark_fit = attach(right_spark, to: right_pupil)
+left_spark_fit = attach(left_spark, to: left_pupil)
+right_lights_fit = attach(right_lights, to: right_iris)
+left_lights_fit = attach(left_lights, to: left_iris)
+
+right_eye_horn = rotate(pan_horn, about: X, angle: 90 deg, copy: true)
+right_eye_horn_side = rotate(right_eye_horn, about: Y, angle: 90 deg)
+right_eye_horn_place = move(right_eye_horn, by: (eye_pivot, lid_top + servo_front, eye_z))
+left_eye_horn = mirror(right_eye_horn, plane: YZ, join: false)
+right_eye_horn_fit = attach(right_eye_horn, to: right_eye)
+left_eye_horn_fit = attach(left_eye_horn, to: left_eye)
+right_eye_screw = screw("M2", length: 6 mm, at: (eye_pivot, -23.8, eye_z), facing: -Y)
+left_eye_screw = screw("M2", length: 6 mm, at: (-eye_pivot, -23.8, eye_z), facing: -Y)
+right_eye_screw_fit = attach(right_eye_screw, to: right_eye)
+left_eye_screw_fit = attach(left_eye_screw, to: left_eye)
+eye_servo_screws = screw("M2", length: 6 mm, at: [(eye_pivot + 19.5 mm, -12.5, eye_z), (eye_pivot - 8.5 mm, -12.5, eye_z), (-eye_pivot - 19.5 mm, -12.5, eye_z), (-eye_pivot + 8.5 mm, -12.5, eye_z)], facing: -Y)
+eye_servo_screws_fit = attach(eye_servo_screws, to: frame)
+
+# ================= ARMS =================
+right_arm_servo = motor("SG90", at: (41, shoulder_y, shoulder_z), facing: X, turn: 0 deg)
+left_arm_servo = motor("SG90", at: (-41, shoulder_y, shoulder_z), facing: -X, turn: 0 deg)
+arm_top = plane(YZ, offset: 52.1 mm)
+right_arm_servo_spline_sketch = sketch(on: arm_top) { bore = circle(center: (shoulder_y, shoulder_z), diameter: 2 mm) }
+right_arm_servo_spline = extrude(right_arm_servo_spline_sketch, distance: 5 mm, flip: true, cut: right_arm_servo)
+arm_top_left = plane(YZ, offset: -52.1 mm)
+left_arm_servo_spline_sketch = sketch(on: arm_top_left) { bore = circle(center: (shoulder_y, shoulder_z), diameter: 2 mm) }
+left_arm_servo_spline = extrude(left_arm_servo_spline_sketch, distance: 5 mm, cut: left_arm_servo)
+right_arm_servo_fit = attach(right_arm_servo, to: body)
+left_arm_servo_fit = attach(left_arm_servo, to: body)
+arm_plane = plane(YZ, offset: 48.6 mm)
+arm_sketch = sketch(on: arm_plane) { outline = hull(circle(center: (shoulder_y, shoulder_z), diameter: 27 mm), circle(center: (-70 mm, shoulder_z), diameter: 17 mm), waist: 14 mm) }
+right_arm = extrude(arm_sketch, distance: 11 mm)
+arm_soft = fillet(edges(right_arm.top), radius: 4 mm)
+arm_horn_sketch = sketch(on: arm_plane) { horn = hull(circle(center: (shoulder_y, shoulder_z), diameter: 7.4 mm), circle(center: (shoulder_y - 14 mm, shoulder_z), diameter: 4.4 mm)) }
+arm_horn_room = extrude(arm_horn_sketch, distance: 4.1 mm, cut: right_arm)
+arm_hole_sketch = sketch(on: arm_plane) {
+  screw_hole = circle(center: (shoulder_y, shoulder_z), diameter: 2.4 mm)
+  hand_hole = circle(center: (-70 mm, shoulder_z), diameter: 3.4 mm)
+}
+arm_holes = extrude(arm_hole_sketch, distance: 12 mm, cut: right_arm)
+arm_seat_plane = plane(YZ, offset: 54.8 mm)
+arm_seat_sketch = sketch(on: arm_seat_plane) { seat = circle(center: (shoulder_y, shoulder_z), diameter: 7 mm) }
+arm_seat = extrude(arm_seat_sketch, distance: 8 mm, cut: right_arm)
+left_arm = mirror(right_arm, plane: YZ, join: false)
+look(right_arm, material: pla, color: "#f0a51f")
+look(left_arm, material: pla, color: "#f0a51f")
+right_arm_lift = hinge(right_arm, on: right_arm_servo, from: -45 deg, to: 25 deg)
+left_arm_lift = hinge(left_arm, on: left_arm_servo, from: -25 deg, to: 45 deg)
+right_arm_horn = rotate(pan_horn, about: Y, angle: 90 deg, copy: true)
+right_arm_horn_turn = rotate(right_arm_horn, about: X, angle: 180 deg)
+right_arm_horn_place = move(right_arm_horn, by: (41 mm - lid_top, shoulder_y, shoulder_z))
+left_arm_horn = mirror(right_arm_horn, plane: YZ, join: false)
+right_arm_horn_fit = attach(right_arm_horn, to: right_arm)
+left_arm_horn_fit = attach(left_arm_horn, to: left_arm)
+right_arm_screw = screw("M2", length: 6 mm, at: (54.8, shoulder_y, shoulder_z), facing: X)
+left_arm_screw = screw("M2", length: 6 mm, at: (-54.8, shoulder_y, shoulder_z), facing: -X)
+right_arm_screw_fit = attach(right_arm_screw, to: right_arm)
+left_arm_screw_fit = attach(left_arm_screw, to: left_arm)
+arm_servo_screws = screw("M2", length: 6 mm, at: [(46, shoulder_y + 19.5 mm, shoulder_z), (46, shoulder_y - 8.5 mm, shoulder_z)], facing: X)
+arm_servo_screws_left = screw("M2", length: 6 mm, at: [(-46, shoulder_y + 19.5 mm, shoulder_z), (-46, shoulder_y - 8.5 mm, shoulder_z)], facing: -X)
+arm_servo_screws_fit = attach(arm_servo_screws, to: body)
+arm_servo_screws_left_fit = attach(arm_servo_screws_left, to: body)
+
+param hand_x = 54.1 mm
+hand_plane = plane(XY, offset: shoulder_z - 8 mm)
+hand_sketch = sketch(on: hand_plane) { palm = circle(center: (hand_x, -97 mm), diameter: 44 mm) }
+right_hand = extrude(hand_sketch, distance: 16 mm)
+hand_grip_sketch = sketch(on: hand_plane) {
+  grip = hull(circle(center: (hand_x, -99 mm), diameter: 18 mm), circle(center: (hand_x, -128 mm), diameter: 26 mm))
+}
+hand_grip = extrude(hand_grip_sketch, distance: 16 mm, cut: right_hand)
+hand_soft = fillet(edges(right_hand.side(palm)), radius: 3 mm)
+hand_fork_sketch = sketch(on: hand_plane) {
+  out = rect(center: (hand_x + 8.2 mm, -73 mm), size: (5 mm, 23 mm), corner_radius: 2 mm)
+  in = rect(center: (hand_x - 8.2 mm, -73 mm), size: (5 mm, 23 mm), corner_radius: 2 mm)
+}
+hand_fork = extrude(hand_fork_sketch, distance: 16 mm, join: right_hand)
+hand_room_sketch = sketch(on: hand_plane) { room = rect(center: (hand_x, -70 mm), size: (11.4 mm, 19 mm)) }
+hand_room = extrude(hand_room_sketch, distance: 16 mm, cut: right_hand)
+hand_hole_plane = plane(YZ, offset: hand_x)
+hand_hole_sketch = sketch(on: hand_hole_plane) { hole = circle(center: (-70 mm, shoulder_z), diameter: 3.4 mm) }
+hand_hole = extrude(hand_hole_sketch, distance: 60 mm, symmetric: true, cut: right_hand)
+left_hand = mirror(right_hand, plane: YZ, join: false)
+look(right_hand, material: pla, color: "#59626c")
+look(left_hand, material: pla, color: "#59626c")
+right_hand_fit = attach(right_hand, to: right_arm)
+left_hand_fit = attach(left_hand, to: left_arm)
+
+# ================= WHEELS AND TRACKS =================
+# Three equal wheels on each side. Their slots are open to the outside, so the track goes on from there with the cover off;
+# the closed end of the slots and the cover keep it in place.
+drive_plane = plane(YZ, offset: wheel_in)
+slot_plane = plane(YZ, offset: 57.3 mm)
+drive_sketch = sketch(on: drive_plane) { rim = circle(center: (drive_y, drive_z), diameter: 35.60 mm) }
+right_drive = extrude(drive_sketch, distance: wheel_out - wheel_in)
+drive_hub_plane = plane(YZ, offset: 46.8 mm)
+drive_hub_sketch = sketch(on: drive_hub_plane) { hub = circle(center: (drive_y, drive_z), diameter: 14 mm) }
+drive_hub = extrude(drive_hub_sketch, distance: 4 mm, join: right_drive)
+drive_shaft_sketch = sketch(on: drive_hub_plane) {
+  flats = path((drive_y - 2.02 mm, drive_z - 2.02 mm), (drive_y + 2.02 mm, drive_z - 2.02 mm), arc(to: (drive_y + 2.02 mm, drive_z + 2.02 mm), center: (drive_y, drive_z)), (drive_y - 2.02 mm, drive_z + 2.02 mm), arc(to: (drive_y - 2.02 mm, drive_z - 2.02 mm), center: (drive_y, drive_z)))
+}
+drive_shaft_hole = extrude(drive_shaft_sketch, distance: 7 mm, cut: right_drive)
+drive_dish_plane = plane(YZ, offset: wheel_out)
+drive_dish_sketch = sketch(on: drive_dish_plane) { dish = circle(center: (drive_y, drive_z), diameter: 22 mm) }
+drive_dish = extrude(drive_dish_sketch, distance: 14 mm, flip: true, cut: right_drive)
+slot_sketch = sketch(on: slot_plane) { slot_1 = path((23.967, 80.769), (20.164, 73.892), (16.548, 75.353), (18.589, 82.941)) }
+drive_slot = extrude(slot_sketch, distance: 30 mm, cut: right_drive)
+drive_slots = circular_pattern(drive_slot, about: drive_hub.side(hub), count: 12, body: right_drive)
+left_drive = mirror(right_drive, plane: YZ, join: false)
+look(right_drive, material: petg, color: "#59626c")
+look(left_drive, material: petg, color: "#59626c")
+right_drive_fit = attach(right_drive, to: right_motor)
+left_drive_fit = attach(left_drive, to: left_motor)
+front_wheel_sketch = sketch(on: drive_plane) { rim = circle(center: (-idler_y, idler_z), diameter: 35.60 mm) }
+right_front_wheel = extrude(front_wheel_sketch, distance: wheel_out - wheel_in)
+front_bore_sketch = sketch(on: drive_plane) { bore = circle(center: (-idler_y, idler_z), diameter: 10.4 mm) }
+front_bore = extrude(front_bore_sketch, distance: 30 mm, cut: right_front_wheel)
+front_seat_sketch = sketch(on: drive_plane) { seat = circle(center: (-idler_y, idler_z), diameter: 13.1 mm) }
+front_seat = extrude(front_seat_sketch, distance: 5 mm, cut: right_front_wheel)
+front_seat_plane = plane(YZ, offset: 69.8 mm)
+front_seat_sketch_2 = sketch(on: front_seat_plane) { seat = circle(center: (-idler_y, idler_z), diameter: 13.1 mm) }
+front_seat_2 = extrude(front_seat_sketch_2, distance: 6 mm, cut: right_front_wheel)
+front_slot_sketch = sketch(on: slot_plane) { slot_1 = path((-53.688, 35.861), (-47.408, 31.138), (-49.358, 27.761), (-56.588, 30.838)) }
+front_slot = extrude(front_slot_sketch, distance: 30 mm, cut: right_front_wheel)
+front_slots = circular_pattern(front_slot, about: front_bore.side(bore), count: 12, body: right_front_wheel)
+left_front_wheel = mirror(right_front_wheel, plane: YZ, join: false)
+look(right_front_wheel, material: petg, color: "#59626c")
+look(left_front_wheel, material: petg, color: "#59626c")
+back_wheel_sketch = sketch(on: drive_plane) { rim = circle(center: (idler_y, idler_z), diameter: 35.60 mm) }
+right_back_wheel = extrude(back_wheel_sketch, distance: wheel_out - wheel_in)
+back_bore_sketch = sketch(on: drive_plane) { bore = circle(center: (idler_y, idler_z), diameter: 10.4 mm) }
+back_bore = extrude(back_bore_sketch, distance: 30 mm, cut: right_back_wheel)
+back_seat_sketch = sketch(on: drive_plane) { seat = circle(center: (idler_y, idler_z), diameter: 13.1 mm) }
+back_seat = extrude(back_seat_sketch, distance: 5 mm, cut: right_back_wheel)
+back_seat_plane = plane(YZ, offset: 69.8 mm)
+back_seat_sketch_2 = sketch(on: back_seat_plane) { seat = circle(center: (idler_y, idler_z), diameter: 13.1 mm) }
+back_seat_2 = extrude(back_seat_sketch_2, distance: 6 mm, cut: right_back_wheel)
+back_slot_sketch = sketch(on: slot_plane) { slot_1 = path((52.174, 6.965), (46.422, 12.318), (48.714, 15.473), (55.583, 11.657)) }
+back_slot = extrude(back_slot_sketch, distance: 30 mm, cut: right_back_wheel)
+back_slots = circular_pattern(back_slot, about: back_bore.side(bore), count: 12, body: right_back_wheel)
+left_back_wheel = mirror(right_back_wheel, plane: YZ, join: false)
+look(right_back_wheel, material: petg, color: "#59626c")
+look(left_back_wheel, material: petg, color: "#59626c")
+spacer_plane = plane(YZ, offset: 53.8 mm)
+spacer_sketch = sketch(on: spacer_plane) {
+  outside = circle(center: (-idler_y, idler_z), diameter: 7 mm)
+  bore = circle(center: (-idler_y, idler_z), diameter: 4.4 mm)
+}
+right_front_spacer = extrude(spacer_sketch, distance: 16 mm)
+right_back_spacer = move(right_front_spacer, by: (0, 2 * idler_y, 0), copy: true)
+left_front_spacer = mirror(right_front_spacer, plane: YZ, join: false)
+left_back_spacer = mirror(right_back_spacer, plane: YZ, join: false)
+pillar_plane = plane(YZ, offset: 48 mm)
+pillar_sketch = sketch(on: pillar_plane) {
+  outside = circle(center: (2 mm, 40 mm), diameter: 11 mm)
+  bore = circle(center: (2 mm, 40 mm), diameter: 4.4 mm)
+}
+right_pillar = extrude(pillar_sketch, distance: cover_in - 48 mm)
+left_pillar = mirror(right_pillar, plane: YZ, join: false)
+look(right_pillar, material: pla, color: "#59626c")
+look(left_pillar, material: pla, color: "#59626c")
+right_pillar_fit = attach(right_pillar, to: body)
+left_pillar_fit = attach(left_pillar, to: body)
+
+cover_plane = plane(YZ, offset: cover_in)
+cover_sketch = sketch(on: cover_plane) {
+  outline = hull(circle(center: (-idler_y, idler_z), diameter: 25 mm), circle(center: (idler_y, idler_z), diameter: 25 mm), circle(center: (drive_y, drive_z), diameter: 25 mm))
+  s1 = circle(center: (-idler_y, idler_z), diameter: 4.5 mm)
+  s2 = circle(center: (idler_y, idler_z), diameter: 4.5 mm)
+  s3 = circle(center: (2 mm, 40 mm), diameter: 4.5 mm)
+  window = hull(circle(center: (-15 mm, 20 mm), diameter: 9 mm), circle(center: (15 mm, 20 mm), diameter: 9 mm), circle(center: (1 mm, 28 mm), diameter: 9 mm))
+}
+right_cover = extrude(cover_sketch, distance: cover_t)
+cover_edge = chamfer(edges(right_cover.top), distance: 1.4 mm)
+left_cover = mirror(right_cover, plane: YZ, join: false)
+look(right_cover, material: pla, color: "#f0a51f")
+look(left_cover, material: pla, color: "#f0a51f")
+right_cover_fit = attach(right_cover, to: right_pillar)
+left_cover_fit = attach(left_cover, to: left_pillar)
+
+wheel_inserts = insert("M4", at: [(48, -idler_y, idler_z), (48, idler_y, idler_z), (48, 2, 40)], facing: X)
+wheel_inserts_fit = attach(wheel_inserts, to: body)
+inner_washers = washer("M4", at: [(48, -idler_y, idler_z), (48, idler_y, idler_z)], facing: X)
+inner_bearings = bearing("624", at: [(wheel_in, -idler_y, idler_z), (wheel_in, idler_y, idler_z)], facing: X)
+outer_bearings = bearing("624", at: [(69.8, -idler_y, idler_z), (69.8, idler_y, idler_z)], facing: X)
+outer_washers = washer("M4", at: [(wheel_out, -idler_y, idler_z), (wheel_out, idler_y, idler_z)], facing: X)
+wheel_screws = screw("M4", length: 40 mm, at: [(cover_in + cover_t, -idler_y, idler_z), (cover_in + cover_t, idler_y, idler_z), (cover_in + cover_t, 2, 40)], facing: X)
+wheel_inserts_left = insert("M4", at: [(-48, -idler_y, idler_z), (-48, idler_y, idler_z), (-48, 2, 40)], facing: -X)
+wheel_inserts_left_fit = attach(wheel_inserts_left, to: body)
+inner_washers_left = washer("M4", at: [(-48, -idler_y, idler_z), (-48, idler_y, idler_z)], facing: -X)
+inner_bearings_left = bearing("624", at: [(-wheel_in, -idler_y, idler_z), (-wheel_in, idler_y, idler_z)], facing: -X)
+outer_bearings_left = bearing("624", at: [(-69.8, -idler_y, idler_z), (-69.8, idler_y, idler_z)], facing: -X)
+outer_washers_left = washer("M4", at: [(-wheel_out, -idler_y, idler_z), (-wheel_out, idler_y, idler_z)], facing: -X)
+wheel_screws_left = screw("M4", length: 40 mm, at: [(-cover_in - cover_t, -idler_y, idler_z), (-cover_in - cover_t, idler_y, idler_z), (-cover_in - cover_t, 2, 40)], facing: -X)
+motor_screws = screw("M3", length: 25 mm, head: countersunk, at: [(46, drive_y - 19.85 mm, drive_z + 8.8 mm), (46, drive_y - 19.85 mm, drive_z - 8.8 mm)], facing: X)
+motor_screws_left = screw("M3", length: 25 mm, head: countersunk, at: [(-46, drive_y - 19.85 mm, drive_z + 8.8 mm), (-46, drive_y - 19.85 mm, drive_z - 8.8 mm)], facing: -X)
+motor_nuts = nut("M3", at: [(24.9, drive_y - 19.85 mm, drive_z + 8.8 mm), (24.9, drive_y - 19.85 mm, drive_z - 8.8 mm)], facing: -X)
+motor_nuts_left = nut("M3", at: [(-24.9, drive_y - 19.85 mm, drive_z + 8.8 mm), (-24.9, drive_y - 19.85 mm, drive_z - 8.8 mm)], facing: X)
+hand_screws = screw("M3", length: 25 mm, at: (hand_x + 10.7 mm, -70, shoulder_z), facing: X)
+hand_screws_left = screw("M3", length: 25 mm, at: (-hand_x - 10.7 mm, -70, shoulder_z), facing: -X)
+hand_screws_fit = attach(hand_screws, to: right_arm)
+hand_screws_left_fit = attach(hand_screws_left, to: left_arm)
+look(right_lights, material: abs, color: "#dfeffa")
+look(left_lights, material: abs, color: "#dfeffa")
+look(tilt_servo, material: abs, color: "#3a3d42")
+look(right_eye_servo, material: abs, color: "#3a3d42")
+look(left_eye_servo, material: abs, color: "#3a3d42")
+hand_nuts = nut("M3", at: (hand_x - 10.7 mm, -70, shoulder_z), facing: -X)
+hand_nuts_left = nut("M3", at: (-hand_x + 10.7 mm, -70, shoulder_z), facing: X)
+hand_nuts_fit = attach(hand_nuts, to: right_hand)
+hand_nuts_left_fit = attach(hand_nuts_left, to: left_hand)
+look(pan_servo, material: abs, color: "#3a3d42")
+look(power_switch, material: abs, color: "#25231f")
+look(speaker, material: abs, color: "#25231f")
+
+# the track: one loop, printed flat in TPU. Its lugs run in the slots of the drive wheel and in the grooves of the other two
+track_plane = plane(YZ, offset: 49.8 mm)
+track_sketch = sketch(on: track_plane) {
+  outside = hull(circle(center: (-idler_y, idler_z), diameter: 40.597), circle(center: (idler_y, idler_z), diameter: 40.597), circle(center: (drive_y, drive_z), diameter: 40.597))
+  inside = hull(circle(center: (-idler_y, idler_z), diameter: 35.797), circle(center: (idler_y, idler_z), diameter: 35.797), circle(center: (drive_y, drive_z), diameter: 35.797))
+}
+right_track = extrude(track_sketch, distance: 24 mm)
+rib_sketch = sketch(on: track_plane) {
+  rib_1 = path((-38.7, 2.401), (-37.8, -0.399), (-34.2, -0.399), (-33.3, 2.401))
+  rib_2 = path((-28.7, 2.401), (-27.8, -0.399), (-24.2, -0.399), (-23.3, 2.401))
+  rib_3 = path((-18.7, 2.401), (-17.8, -0.399), (-14.2, -0.399), (-13.3, 2.401))
+  rib_4 = path((-8.7, 2.401), (-7.8, -0.399), (-4.2, -0.399), (-3.3, 2.401))
+  rib_5 = path((1.3, 2.401), (2.2, -0.399), (5.8, -0.399), (6.7, 2.401))
+  rib_6 = path((11.3, 2.401), (12.2, -0.399), (15.8, -0.399), (16.7, 2.401))
+  rib_7 = path((21.3, 2.401), (22.2, -0.399), (25.8, -0.399), (26.7, 2.401))
+  rib_8 = path((31.3, 2.401), (32.2, -0.399), (35.8, -0.399), (36.7, 2.401))
+  rib_9 = path((41.627, 3.024), (43.588, 0.832), (46.877, 2.296), (46.56, 5.22))
+  rib_10 = path((50.511, 8.42), (53.306, 7.502), (55.422, 10.414), (53.685, 12.788))
+  rib_11 = path((55.507, 17.535), (58.386, 18.137), (58.762, 21.717), (56.072, 22.905))
+  rib_12 = path((55.276, 27.927), (57.468, 29.888), (56.004, 33.177), (53.08, 32.86))
+  rib_13 = path((50.541, 36.823), (52.497, 39.019), (50.671, 42.121), (47.801, 41.476))
+  rib_14 = path((45.467, 45.44), (47.424, 47.636), (45.597, 50.739), (42.728, 50.094))
+  rib_15 = path((40.394, 54.058), (42.35, 56.254), (40.524, 59.356), (37.654, 58.711))
+  rib_16 = path((35.32, 62.675), (37.277, 64.871), (35.45, 67.973), (32.581, 67.328))
+  rib_17 = path((30.343, 71.489), (31.995, 73.922), (29.779, 76.759), (27.018, 75.744))
+  rib_18 = path((22.958, 78.804), (23.172, 81.737), (19.834, 83.086), (17.951, 80.827))
+  rib_19 = path((12.904, 81.446), (11.623, 84.094), (8.058, 83.593), (7.557, 80.695))
+  rib_20 = path((2.877, 78.708), (0.444, 80.36), (-2.393, 78.144), (-1.378, 75.383))
+  rib_21 = path((-4.966, 72.491), (-7.415, 74.119), (-10.23, 71.875), (-9.188, 69.125))
+  rib_22 = path((-12.785, 66.257), (-15.234, 67.885), (-18.049, 65.641), (-17.007, 62.891))
+  rib_23 = path((-20.604, 60.023), (-23.053, 61.652), (-25.868, 59.407), (-24.826, 56.657))
+  rib_24 = path((-28.423, 53.789), (-30.872, 55.418), (-33.687, 53.173), (-32.645, 50.423))
+  rib_25 = path((-36.242, 47.556), (-38.691, 49.184), (-41.506, 46.94), (-40.464, 44.189))
+  rib_26 = path((-44.061, 41.322), (-46.51, 42.95), (-49.325, 40.706), (-48.284, 37.955))
+  rib_27 = path((-51.883, 34.588), (-54.758, 35.208), (-56.558, 32.09), (-54.583, 29.911))
+  rib_28 = path((-55.899, 25), (-58.699, 24.1), (-58.699, 20.5), (-55.899, 19.6))
+  rib_29 = path((-54.583, 14.689), (-56.558, 12.51), (-54.758, 9.392), (-51.883, 10.012))
+  rib_30 = path((-48.288, 6.417), (-48.908, 3.542), (-45.79, 1.742), (-43.611, 3.717))
+}
+ribs = extrude(rib_sketch, distance: 24 mm, join: right_track)
+lug_plane = plane(YZ, offset: track_mid - 4 mm)
+track_lug_sketch = sketch(on: lug_plane) {
+  lug_1 = path((-38.1, 4.001), (-37.5, 7.301), (-34.5, 7.301), (-33.9, 4.001))
+  lug_2 = path((-28.1, 4.001), (-27.5, 7.301), (-24.5, 7.301), (-23.9, 4.001))
+  lug_3 = path((-18.1, 4.001), (-17.5, 7.301), (-14.5, 7.301), (-13.9, 4.001))
+  lug_4 = path((-8.1, 4.001), (-7.5, 7.301), (-4.5, 7.301), (-3.9, 4.001))
+  lug_5 = path((1.9, 4.001), (2.5, 7.301), (5.5, 7.301), (6.1, 4.001))
+  lug_6 = path((11.9, 4.001), (12.5, 7.301), (15.5, 7.301), (16.1, 4.001))
+  lug_7 = path((21.9, 4.001), (22.5, 7.301), (25.5, 7.301), (26.1, 4.001))
+  lug_8 = path((31.9, 4.001), (32.5, 7.301), (35.5, 7.301), (36.1, 4.001))
+  lug_9 = path((41.524, 4.729), (40.73, 7.988), (43.471, 9.208), (45.361, 6.438))
+  lug_10 = path((49.57, 9.845), (47.252, 12.271), (49.016, 14.698), (52.038, 13.243))
+  lug_11 = path((53.979, 18.299), (50.76, 19.24), (51.073, 22.224), (54.418, 22.476))
+  lug_12 = path((53.571, 27.824), (50.312, 27.03), (49.092, 29.771), (51.862, 31.661))
+  lug_13 = path((48.858, 36.528), (45.71, 35.371), (44.187, 37.956), (46.727, 40.147))
+  lug_14 = path((43.784, 45.145), (40.636, 43.988), (39.114, 46.573), (41.653, 48.765))
+  lug_15 = path((38.711, 53.763), (35.562, 52.606), (34.04, 55.191), (36.58, 57.382))
+  lug_16 = path((33.637, 62.38), (30.489, 61.223), (28.967, 63.808), (31.506, 65.999))
+  lug_17 = path((28.712, 70.976), (25.743, 69.418), (23.896, 71.782), (26.127, 74.286))
+  lug_18 = path((21.802, 77.545), (20.009, 74.71), (17.228, 75.834), (17.908, 79.118))
+  lug_19 = path((12.533, 79.778), (12.398, 76.427), (9.427, 76.009), (8.374, 79.194))
+  lug_20 = path((3.389, 77.078), (4.948, 74.108), (2.584, 72.261), (0.079, 74.492))
+  lug_21 = path((-4.437, 70.866), (-2.849, 67.911), (-5.195, 66.041), (-7.721, 68.248))
+  lug_22 = path((-12.256, 64.632), (-10.668, 61.678), (-13.014, 59.807), (-15.54, 62.014))
+  lug_23 = path((-20.076, 58.398), (-18.488, 55.444), (-20.833, 53.574), (-23.36, 55.78))
+  lug_24 = path((-27.895, 52.164), (-26.307, 49.21), (-28.652, 47.34), (-31.179, 49.546))
+  lug_25 = path((-35.714, 45.93), (-34.126, 42.976), (-36.472, 41.106), (-38.998, 43.312))
+  lug_26 = path((-43.533, 39.697), (-41.945, 36.742), (-44.291, 34.872), (-46.817, 37.078))
+  lug_27 = path((-50.797, 33.268), (-48.239, 31.098), (-49.739, 28.5), (-52.897, 29.631))
+  lug_28 = path((-54.299, 24.4), (-50.999, 23.8), (-50.999, 20.8), (-54.299, 20.2))
+  lug_29 = path((-52.897, 14.969), (-49.739, 16.1), (-48.239, 13.502), (-50.797, 11.332))
+  lug_30 = path((-46.968, 7.503), (-44.798, 10.061), (-42.2, 8.561), (-43.331, 5.403))
+}
+track_lugs = extrude(track_lug_sketch, distance: 8 mm, join: right_track)
+left_track = mirror(right_track, plane: YZ, join: false)
+look(right_track, material: tpu, color: "#2b2b2b")
+look(left_track, material: tpu, color: "#2b2b2b")
+right_track_fit = attach(right_track, to: right_drive)
+left_track_fit = attach(left_track, to: left_drive)
+
+# ================= SCREWS OF THE BOARDS =================
+board_screws = screw("M2.5", length: 6 mm, at: [(27.94, 30.52, 85.1), (-27.94, 30.52, 85.1), (-27.94, 11.48, 85.1), (27.94, 11.48, 85.1), (10.79, -31.49, 85.1), (-10.79, -31.49, 85.1), (-23.65, -18.01, 85.1), (-36.35, -18.01, 85.1)])
+small_board_screws = screw("M2", length: 6 mm, at: [(23.5, 2.7, 84.5), (-23.5, 2.7, 84.5), (-23.5, -8.7, 84.5), (23.5, -8.7, 84.5), (23.3, -32.95, 85.1), (36.8, -16.95, 85.1)])
+board_screws_fit = attach(board_screws, to: tray)
+small_board_screws_fit = attach(small_board_screws, to: tray)
+sensor_screws = screw("M2.5", length: 8 mm, at: [(10.16, -41, 110.35), (-10.16, -41, 110.35), (-10.16, -41, 97.65), (10.16, -41, 97.65)], facing: -Y)
+sensor_nuts = nut("M2.5", at: [(10.16, -36, 110.35), (-10.16, -36, 110.35), (-10.16, -36, 97.65), (10.16, -36, 97.65)], facing: Y)
+sensor_screws_fit = attach(sensor_screws, to: body)
+sensor_nuts_fit = attach(sensor_nuts, to: distance_sensor)
+
+# ================= WIRING =================
+battery_link = cable(from: (12, 29, 24), to: (12, 29, 38), via: [(12, 33, 24), (12, 33, 38)], diameter: 1.5 mm, bend: 3.80 mm, pins: ("battery holder 1 red", "battery holder 2 black"))
+look(battery_link, material: abs, color: "#25231f")
+battery_plus = cable(from: (3, 8, 45.1), to: (3, 23.6, drive_z), via: [(3, 8, drive_z)], diameter: 1.5 mm, bend: 4.50 mm, pins: ("battery holder 2 red", "power switch, one tab"))
+look(battery_plus, material: abs, color: "#d43a2f")
+switched_plus = cable(from: (-3, 23.6, drive_z), to: (33, -15.2, 86.5), via: [(-3, 15, drive_z), (-3, 15, 75), (38, 8, 75), (38, 8, 88), (38, -12, 88)], diameter: 1.5 mm, bend: 4.50 mm, pins: ("power switch, other tab", "regulator VIN"))
+look(switched_plus, material: abs, color: "#d43a2f")
+battery_minus = cable(from: (-6, 8, 45.1), to: (27, -15.2, 86.5), via: [(-6, 8, 72), (-6, 4, 75), (35.2, 4, 75), (35.2, 4, 89.5), (27.5, -10, 89.5)], diameter: 1.2 mm, bend: 2.40 mm, pins: ("battery holder 1 black", "regulator GND, input side"))
+look(battery_minus, material: abs, color: "#25231f")
+servo_power = cable(from: (29, -18, 91.1), to: (28.5, 16, 86.5), via: [(29, -18, 93.9), (28.5, 16, 93.9)], diameter: 1.3 mm, bend: 2.65 mm, pins: ("regulator VOUT and GND", "servo board V+ and GND, the terminal block"))
+look(servo_power, material: abs, color: "#d43a2f")
+driver_power = cable(from: (21.1, -25, 85.5), to: (13.4, -25, 85.5), diameter: 1.5 mm, pins: ("regulator VOUT and GND", "motor driver VM and GND"))
+look(driver_power, material: abs, color: "#d43a2f")
+sound_power = cable(from: (-13.4, -28, 85.5), to: (-21.1, -28, 85.5), diameter: 1.5 mm, pins: ("motor driver VM and GND", "amplifier VIN and GND"))
+look(sound_power, material: abs, color: "#d43a2f")
+pico_power = cable(from: (24, -20, 91.1), to: (20, -9.5, 87.3), via: [(24, -20, 94), (20, -9.5, 94)], diameter: 1.2 mm, bend: 2.75 mm, pins: ("regulator VOUT and GND", "Pico VSYS and GND"))
+look(pico_power, material: abs, color: "#d43a2f")
+driver_signals = cable(from: (2, -9, 87.3), to: (2, -19, 86.5), via: [(2, -9, 92), (2, -19, 92)], diameter: 1.8 mm, bend: 4.46 mm, pins: ("Pico GP6 to GP11, 3V3, GND", "motor driver PWMA, AIN1, AIN2, PWMB, BIN1, BIN2, VCC with STBY, GND"))
+look(driver_signals, material: abs, color: "#3a7bd5")
+sound_signals = cable(from: (-17, -9, 87.3), to: (-26, -24, 86.5), via: [(-17, -9, 92), (-26, -9, 92), (-26, -24, 92)], diameter: 1.5 mm, bend: 4.32 mm, pins: ("Pico GP16, GP17, GP18", "amplifier BCLK, LRC, DIN"))
+look(sound_signals, material: abs, color: "#3fa35b")
+servo_board_signals = cable(from: (-10, 2, 87.3), to: (-10, 14, 86.5), via: [(-10, 2, 91.5), (-10, 14, 91.5)], diameter: 1.5 mm, bend: 3.99 mm, pins: ("Pico GP4, GP5, 3V3, GND", "servo board SDA, SCL, VCC, GND"))
+look(servo_board_signals, material: abs, color: "#f2c230")
+sensor_signals = cable(from: (-12.7, -38, 104), to: (-17, 15, 86.5), via: [(-17.5, -38, 104), (-17, 15, 100)], diameter: 1.5 mm, bend: 4.50 mm, pins: ("distance sensor SDA, SCL, VIN, GND", "servo board SDA, SCL, VCC, GND"))
+look(sensor_signals, material: abs, color: "#f2c230")
+speaker_wire = cable(from: (-8, -37, 50), to: (-37, -21, 86.5), via: [(-8, -33, 50), (-8, -33, 75), (-36.5, -8, 75), (-36.5, -8, 89.5), (-37, -21, 89.5)], diameter: 1.4 mm, bend: 2.85 mm, pins: ("speaker, two tabs", "amplifier + and -"))
+look(speaker_wire, material: abs, color: "#e9e9e9")
+right_motor_wire = cable(from: (35.2, -6, 72.6), to: (11, -20, 86.5), via: [(35.2, -6, 91.3), (11, -6, 91.3), (11, -20, 91.3)], diameter: 1.5 mm, bend: 4.50 mm, pins: ("right motor, two tabs", "motor driver AO1, AO2"))
+look(right_motor_wire, material: abs, color: "#3a7bd5")
+left_motor_wire = cable(from: (-36.5, -1, 72.6), to: (-9, -20, 86.5), via: [(-36.5, -1, 90.5), (-9, -1, 90.5), (-9, -20, 90.5)], diameter: 1.5 mm, bend: 3.80 mm, pins: ("left motor, two tabs", "motor driver BO1, BO2"))
+look(left_motor_wire, material: abs, color: "#3a7bd5")
+pan_wire = cable(from: (0, 10.5, 110), to: (2, 24, 86.5), via: [(1, 24, 110)], diameter: 1.6 mm, bend: 4.80 mm, pins: ("neck servo", "servo board 0"))
+look(pan_wire, material: abs, color: "#b5652b")
+right_arm_wire = cable(from: (32, 5.5, 100), to: (12, 24, 86.5), via: [(32, 18, 100), (12, 24, 100)], diameter: 1.6 mm, bend: 4.80 mm, pins: ("right arm servo", "servo board 4"))
+look(right_arm_wire, material: abs, color: "#b5652b")
+left_arm_wire = cable(from: (-32, 5.5, 100), to: (-12, 24, 86.5), via: [(-32, 18, 100), (-12, 24, 100)], diameter: 1.6 mm, bend: 4.80 mm, pins: ("left arm servo", "servo board 5"))
+look(left_arm_wire, material: abs, color: "#b5652b")
+head_wires = cable(from: (-5, 24, 86.5), to: (-5, 5.6, 183.5), via: [(-5, 24, 96), (-5, 34.5, 108), (-5, 34.5, 183.5)], diameter: 3 mm, bend: 9.00 mm, pins: ("servo board 1, 2, 3", "nod servo, right eye servo, left eye servo"))
+look(head_wires, material: abs, color: "#b5652b")
+lights_wire = cable(from: (5, 3, 87.3), to: (36, -18.4, 173.5), via: [(5, 3, 97), (5, 34.5, 97), (5, 34.5, 171), (36, 34.5, 171), (36, -10, 171)], diameter: 1.6 mm, bend: 4.80 mm, pins: ("Pico GP15 and GND, regulator VOUT", "right ring of lights DIN, GND, 5V"))
+look(lights_wire, material: abs, color: "#e9e9e9")
+lights_link = cable(from: (33.5, -18.4, 173.5), to: (-34, -18.4, 173.5), via: [(33.5, -14.5, 170), (-34, -14.5, 170)], diameter: 1.2 mm, bend: 3.59 mm, pins: ("right ring of lights DOUT, 5V, GND", "left ring of lights DIN, 5V, GND"))
+look(lights_link, material: abs, color: "#e9e9e9")
+look(pico, material: abs, color: "#2f8f4e")
+look(servo_board, material: abs, color: "#2456a6")
+look(motor_board, material: abs, color: "#7a2e8e")
+look(power_board, material: abs, color: "#1f6f3f")
+look(sound_board, material: abs, color: "#c0392b")
+look(distance_sensor, material: abs, color: "#25304a")
+look(batteries_low, material: abs, color: "#25231f")
+look(batteries_high, material: abs, color: "#25231f")
+look(right_motor, material: abs, color: "#f2c230")
+look(left_motor, material: abs, color: "#f2c230")
+look(right_arm_servo, material: abs, color: "#2f6fd0")
+look(left_arm_servo, material: abs, color: "#2f6fd0")
