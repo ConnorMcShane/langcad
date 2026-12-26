@@ -20,7 +20,7 @@ export type { Handle } from './occt/adapter.js';
 const SHELL_TOLERANCE = 1e-6;
 /** The likely cause of a shell whose open face meets an inside corner. Tested in shell-joined.test.ts. */
 export const INSIDE_CORNER_CAUSE =
-  'The open face meets an inside corner of the part, an edge where the solid is concave. OCCT cannot build the walls at such a corner for any thickness, so the shell fails. Open a face that does not meet an inside corner.';
+  'The open face meets an inside corner of the part, an edge where the solid is concave. The walls cannot be built at such a corner, whatever the thickness. Open a face that does not meet an inside corner.';
 /** |direction . normal| below this means the direction is in the profile plane. */
 const PARALLEL_TOL = 1e-9;
 
@@ -560,7 +560,7 @@ export class Kernel {
       message,
       likelyCause: tooDeep
         ? `The thickness ${t} mm is at least half the part's smallest size (${minExtent} mm), so the walls would meet. Reduce the thickness.`
-        : 'OCCT could not build the walls for this open face and thickness. A fillet or chamfer touching the open face is the usual cause; shell first, then fillet the rim.',
+        : 'The walls could not be built for this open face and thickness. A fillet or chamfer touching the open face is the usual cause; shell first, then fillet the rim.',
     });
   }
 

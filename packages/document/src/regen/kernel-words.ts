@@ -23,7 +23,8 @@ const WORDS: Readonly<Record<string, string>> = {
   EDGE_IS_SEAM: 'One of these lines is not a corner: it is where a round face closes on itself. Take it out, and pick the rim at the end of the round face instead.',
   EDGE_IS_SMOOTH: 'One of these edges is already smooth: its two faces run into each other with no corner between them. Take it out, and pick an edge with a corner.',
   CHAMFER_FAILED: 'The chamfer could not be made on these edges. Try a smaller distance, or fewer edges.',
-  SHELL_FAILED: 'The shell could not be made. Try a smaller thickness, or fewer open faces.',
+  // Both, not only the thickness: at an inside corner no thickness helps. The kernel's likely cause says which it is.
+  SHELL_FAILED: 'The shell could not be made. Try another open face, or another thickness.',
   BOOLEAN_FAILED: 'The two bodies could not be combined. Check that they overlap, and that they do not only touch.',
   INVALID_RESULT: 'The result would not be a closed solid, so it was not kept.',
   TESSELLATION_FAILED: 'The shape could not be drawn. Try again, or simplify the shape.',
