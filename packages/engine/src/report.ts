@@ -3,6 +3,8 @@
 // checks. No model decides here whether a part is valid.
 
 import { withoutPlay } from './no-play';
+import { noPivot } from './no-pivot';
+import { offShaft } from './off-shaft';
 import { pinWays } from './pin-way';
 import { thinHoleWalls } from './hole-walls';
 import { layParts } from './way-up';
@@ -846,7 +848,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const shafts = ok ? onShafts(compiled, bodies) : [];
   const below = ok ? belowWheels(compiled, bodies) : undefined;
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
-  if (ok) missed.push(...withoutPlay(compiled, made, solids), ...pinWays(compiled, mechanism, bodies, solids), ...thinHoleWalls(compiled, made, all));
+  if (ok) missed.push(...withoutPlay(compiled, made, solids), ...pinWays(compiled, mechanism, bodies, solids), ...offShaft(compiled, mechanism, bodies, solids), ...noPivot(compiled, mechanism, bodies, solids), ...thinHoleWalls(compiled, made, all));
   if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }, solids));
   const visible = bodies.filter((b) => b.visible);
   const weights = weigh(doc, looks, visible);

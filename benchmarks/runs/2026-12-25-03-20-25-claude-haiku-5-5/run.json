@@ -2097,7 +2097,7 @@
      "weight": 3,
      "expected": "a straight way in for each part",
      "pass": true,
-     "actual": "forearm, then turntable, then base_plate, then base_motor, then base_screws, then shoulder, then elbow_screws, then elbow, then shoulder_screws, then upper_arm, then gripper, then gripper_screws, then gear_a, then gear_b, then gear_cap_body"
+     "actual": "forearm, then gripper, then shoulder, then turntable, then gripper_screws, then gear_a, then gear_b, then gear_cap_body, then base_plate, then base_screws, then base_motor, then shoulder_screws, then elbow, then elbow_screws, then upper_arm"
     }
    ],
    "overlap": 0.16547556316690817,

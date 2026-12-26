@@ -10,7 +10,7 @@ import type { Solid } from './solid';
 const PLAY = 1.5;
 
 /** A part with everything that is attached to it, and to that. */
-function together(m: Mechanism, body: string, not: string): Set<string> {
+export function together(m: Mechanism, body: string, not: string): Set<string> {
   const out = new Set([body]);
   for (let grown = true; grown; ) {
     grown = false;

@@ -1,0 +1,355 @@
+model("Desk robot arm")
+
+# --- sizes ---
+param shoulder_z = 118 mm   # height of the shoulder axis
+param upper = 95 mm        # shoulder axis to elbow axis
+param fore = 95 mm         # elbow axis to finger axes
+param finger = 110 mm        # finger axes to tips
+param wall = 1.6 mm         # thin, because the SG90 has to lift it
+param tower_wall = 2.4 mm
+param behind = 16 mm        # room behind the tabs of a servo
+param front = 7.2 mm        # and in front of them, up to the cover
+param gap = 0.5 mm          # between two parts that turn
+param face_y = 13.2 mm      # covers of tower and forearm lie this far from the middle
+param teeth = 18
+param tooth = 1.5 mm
+param grip_open = 35 deg    # each finger
+param window = 13 mm
+param blade = 4.5 mm         # thickness of the fingers past their gears
+param hub_d = 11 mm
+param shaft_bore = 4.8 mm + tight
+param deck_z = 46 mm        # the mounting face of the base motor
+param table_z = 70 mm       # top of the turntable
+param elbow_z = shoulder_z + upper
+param grip_z = elbow_z + fore
+param tip_z = grip_z + finger
+param half = teeth * tooth / 2
+param stack = wall + behind + front + wall
+param housing = wall + behind + front
+param seat_in = front + wall  # from the outside of a cover to the tabs
+
+expect(size: (132, 131.63, 418))
+
+# --- planes, front to back ---
+upper_back = plane(XZ, offset: face_y + gap + stack)
+elbow_seat = plane(XZ, offset: face_y + gap + seat_in)
+upper_web = plane(XZ, offset: face_y + gap + 4 mm)
+upper_open = plane(XZ, offset: face_y + gap + wall)
+upper_face = plane(XZ, offset: face_y + gap)
+tower_face = plane(XZ, offset: face_y)
+tower_open = plane(XZ, offset: face_y - wall)
+shoulder_seat = plane(XZ, offset: face_y - seat_in)
+grip_seat = plane(XZ, offset: seat_in - face_y)
+fore_open = plane(XZ, offset: wall - face_y)
+fore_face = plane(XZ, offset: -face_y)
+finger_plane = plane(XZ, offset: -face_y - gap)
+finger_front = plane(XZ, offset: -face_y - gap - 7 mm)
+tower_back = plane(XZ, offset: face_y - wall - front - behind - tower_wall)
+
+# --- base: a skirt, and a deck with the motor and the bearing ---
+skirt_sketch = sketch(on: XZ) {
+  axis = line((0, 0), (0, 10), construction: true)
+  outline = path((31, 0), (65.2, 0), (66, 0.8), (66, 5), (57, 5), arc(to: (43, 19), center: (57, 19), turn: cw), (43, deck_z), (31, deck_z))
+}
+skirt = revolve(skirt_sketch, axis: skirt_sketch.axis)
+desk_sketch = sketch(on: XY) { holes = ring(circle(diameter: 4.5 mm), center: (0, 0), diameter: 123 mm, count: 4, start: 45 deg) }
+desk_holes = extrude(desk_sketch, distance: 10 mm, cut: skirt)
+cable_sketch = sketch(on: XZ) { slot_out = rect(corner: (-7, -1), size: (14, 11)) }
+cable_slot = extrude(cable_sketch, distance: 80 mm, flip: true, cut: skirt)
+deck_plane = plane(XY, offset: deck_z)
+skirt_insert_sketch = sketch(on: deck_plane) { holes = ring(circle(diameter: 4 mm), center: (0, 0), diameter: 75 mm, count: 4, start: 45 deg) }
+skirt_insert_holes = extrude(skirt_insert_sketch, distance: 7 mm, flip: true, cut: skirt)
+
+deck_sketch = sketch(on: XZ) {
+  axis = line((0, 0), (0, 10), construction: true)
+  outline = path((11.3, deck_z), (43, deck_z), (43, 61), (32.55, 61), (32.55, 54), (28.5, 54), (28.5, 50), (11.3, 50))
+}
+deck = revolve(deck_sketch, axis: deck_sketch.axis)
+deck_hole_sketch = sketch(on: deck_plane) {
+  motor_holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (31, 31))
+  skirt_holes = ring(circle(diameter: 3.4 mm), center: (0, 0), diameter: 75 mm, count: 4, start: 45 deg)
+}
+deck_holes = extrude(deck_hole_sketch, distance: 4 mm, cut: deck)
+deck_top = plane(XY, offset: 50 mm)
+deck_head_sketch = sketch(on: deck_top) { heads = ring(circle(diameter: 6 mm), center: (0, 0), diameter: 75 mm, count: 4, start: 45 deg) }
+deck_heads = extrude(deck_head_sketch, distance: 12 mm, cut: deck)
+
+base_motor = motor("NEMA17", at: (0, 0, deck_z))
+base_motor_screws = screw("M3", length: 8 mm, at: [(15.5, 15.5, 50), (-15.5, 15.5, 50), (15.5, -15.5, 50), (-15.5, -15.5, 50)])
+skirt_inserts = insert("M3", at: skirt_insert_sketch.holes)
+deck_screws = screw("M3", length: 8 mm, at: deck_head_sketch.heads)
+base_bearing = bearing("6810", at: (0, 0, 54))
+
+# --- turntable ---
+table_sketch = sketch(on: XZ) {
+  axis = line((0, 0), (0, 10), construction: true)
+  outline = path((2.55, 55), (24.95, 55), (24.95, 61), (27, 61), (27, 62), (43, 62), (43, table_z - 1 mm), (42, table_z), (2.55, table_z))
+}
+turntable = revolve(table_sketch, axis: table_sketch.axis)
+table_low = plane(XY, offset: 55 mm)
+table_head_sketch = sketch(on: table_low) { heads = grid(circle(diameter: 6 mm), center: (0, 0), count: (2, 2), spacing: (26, 12)) }
+table_heads = extrude(table_head_sketch, distance: 7 mm, cut: turntable)
+table_hole_sketch = sketch(on: table_low) { holes = grid(circle(diameter: 3.4 mm), center: (0, 0), count: (2, 2), spacing: (26, 12)) }
+table_holes = extrude(table_hole_sketch, distance: 16 mm, cut: turntable)
+# A channel for the key of the screw that clamps the motor shaft
+key_plane = plane(XZ, offset: -10.5 mm)
+key_sketch = sketch(on: key_plane) { channel_out = rect(corner: (-3.5, 62.8), size: (7, 10)) }
+key_channel = extrude(key_sketch, distance: 40 mm, flip: true, cut: turntable)
+clamp_sketch = sketch(on: key_plane) { hole = circle(center: (0, 66), diameter: 4 mm) }
+clamp_hole = extrude(clamp_sketch, distance: 9 mm, cut: turntable)
+clamp_insert = insert("M3", at: (0, 10.5, 66), facing: Y)
+clamp_screw = screw("M3", length: 8 mm, at: (0, 10.5, 66), facing: Y)
+
+# --- tower with the shoulder servo, open at the front ---
+tower_sketch = sketch(on: tower_back) { outline = arch(foot: (0, table_z), center: (0, shoulder_z), width: 40 mm) }
+tower = extrude(tower_sketch, distance: tower_wall + behind + front)
+tower_soft = fillet(edges(tower.bottom), radius: 3 mm)
+tower_hollow = shell(tower, open: tower.top, thickness: tower_wall)
+foot_sketch = sketch(on: tower_open) { block = rect(center: (0, table_z + 4 mm), size: (38, 8)) }
+foot = extrude(foot_sketch, distance: 21.6 mm, flip: true, join: tower)
+tower_block_sketch = sketch(on: shoulder_seat) {
+  above = rect(center: (0, shoulder_z + 9.6 mm), size: (12, 5.6))
+  below = rect(center: (0, shoulder_z - 20.8 mm), size: (12, 7.4))
+}
+tower_blocks = extrude(tower_block_sketch, distance: behind + 1 mm, flip: true, join: tower)
+tower_post_sketch = sketch(on: tower_open) {
+  a = circle(center: (-14.5, shoulder_z + 3 mm), diameter: 7)
+  b = circle(center: (14.5, shoulder_z + 3 mm), diameter: 7)
+  c = circle(center: (0, shoulder_z - 34 mm), diameter: 7)
+}
+tower_posts = extrude(tower_post_sketch, distance: housing - 0.6 mm, flip: true, join: tower)
+tower_pilot_sketch = sketch(on: shoulder_seat) {
+  above = circle(center: (0, shoulder_z + 8.5 mm), diameter: 1.6)
+  below = circle(center: (0, shoulder_z - 19.5 mm), diameter: 1.6)
+}
+tower_pilots = extrude(tower_pilot_sketch, distance: 9 mm, flip: true, cut: tower)
+tower_insert_sketch = sketch(on: tower_open) {
+  a = circle(center: (-14.5, shoulder_z + 3 mm), diameter: 3.2)
+  b = circle(center: (14.5, shoulder_z + 3 mm), diameter: 3.2)
+  c = circle(center: (0, shoulder_z - 34 mm), diameter: 3.2)
+}
+tower_insert_holes = extrude(tower_insert_sketch, distance: 4 mm, flip: true, cut: tower)
+table_top = plane(XY, offset: table_z)
+foot_insert_sketch = sketch(on: table_top) { holes = grid(circle(diameter: 4 mm), center: (0, 0), count: (2, 2), spacing: (26, 12)) }
+foot_insert_holes = extrude(foot_insert_sketch, distance: 6.7 mm, cut: tower)
+tower_exit_sketch = sketch(on: tower_back) { hole = circle(center: (11, shoulder_z - 32 mm), diameter: 8) }
+tower_exit = extrude(tower_exit_sketch, distance: tower_wall + 0.1 mm, cut: tower)
+
+tower_cover_sketch = sketch(on: tower_open) {
+  outline = arch(foot: (0, table_z + 0.2 mm), center: (0, shoulder_z), width: 40 mm)
+  shaft_window = circle(center: (0, shoulder_z), diameter: window)
+}
+tower_cover = extrude(tower_cover_sketch, distance: wall)
+tower_cover_spots = sketch(on: tower_face) {
+  a = point((-14.5, shoulder_z + 3 mm))
+  b = point((14.5, shoulder_z + 3 mm))
+  c = point((0, shoulder_z - 34 mm))
+}
+tower_cover_holes = hole(tower_cover_spots, diameter: 2.4 mm, through: true, countersink: (4.9 mm, 90 deg), body: tower_cover)
+
+table_screws = screw("M3", length: 12 mm, facing: -Z, at: [(13, 6, 62), (-13, 6, 62), (13, -6, 62), (-13, -6, 62)])
+foot_inserts = insert("M3", facing: -Z, at: [(13, 6, table_z), (-13, 6, table_z), (13, -6, table_z), (-13, -6, table_z)])
+shoulder_servo = motor("SG90", at: (0, seat_in - face_y, shoulder_z), facing: -Y, turn: -90 deg)
+shoulder_servo_screws = screw("M2", length: 8 mm, facing: -Y, at: [(0, seat_in - face_y - 2.5 mm, shoulder_z + 8.5 mm), (0, seat_in - face_y - 2.5 mm, shoulder_z - 19.5 mm)])
+tower_inserts = insert("M2", facing: -Y, at: [(-14.5, wall - face_y, shoulder_z + 3 mm), (14.5, wall - face_y, shoulder_z + 3 mm), (0, wall - face_y, shoulder_z - 34 mm)])
+tower_cover_screws = screw("M2", length: 4 mm, head: countersunk, facing: -Y, at: [(-14.5, -face_y, shoulder_z + 3 mm), (14.5, -face_y, shoulder_z + 3 mm), (0, -face_y, shoulder_z - 34 mm)])
+
+# --- upper arm with the elbow servo, open towards the back ---
+upper_sketch = sketch(on: upper_back) { outline = hull(circle(center: (0, shoulder_z), diameter: 32), circle(center: (0, elbow_z), diameter: 34), waist: 26) }
+upper_arm = extrude(upper_sketch, distance: housing, flip: true)
+upper_soft = fillet(edges(upper_arm.top), radius: 3 mm)
+upper_hollow = shell(upper_arm, open: upper_arm.bottom, thickness: wall)
+upper_boss_sketch = sketch(on: upper_back) { boss = circle(center: (0, shoulder_z), diameter: 14) }
+upper_boss = extrude(upper_boss_sketch, distance: stack, flip: true, join: upper_arm)
+upper_hub_sketch = sketch(on: upper_face) { hub = circle(center: (0, shoulder_z), diameter: hub_d) }
+upper_hub = extrude(upper_hub_sketch, distance: 2.1 mm, flip: true, join: upper_arm)
+upper_block_sketch = sketch(on: elbow_seat) {
+  above = rect(center: (0, elbow_z + 9.6 mm), size: (12, 5.6))
+  below = rect(center: (0, elbow_z - 20.8 mm), size: (12, 7.4))
+}
+upper_blocks = extrude(upper_block_sketch, distance: behind + 0.2 mm, join: upper_arm)
+upper_post_sketch = sketch(on: upper_open) {
+  a = circle(center: (-12.2, elbow_z + 3 mm), diameter: 6.9)
+  b = circle(center: (12.2, elbow_z + 3 mm), diameter: 6.9)
+  c = circle(center: (0, shoulder_z + 18 mm), diameter: 6.9)
+}
+upper_posts = extrude(upper_post_sketch, distance: housing - 1.4 mm, join: upper_arm)
+upper_pilot_sketch = sketch(on: elbow_seat) {
+  above = circle(center: (0, elbow_z + 8.5 mm), diameter: 1.6)
+  below = circle(center: (0, elbow_z - 19.5 mm), diameter: 1.6)
+}
+upper_pilots = extrude(upper_pilot_sketch, distance: 9 mm, cut: upper_arm)
+upper_insert_sketch = sketch(on: upper_open) {
+  a = circle(center: (-12.2, elbow_z + 3 mm), diameter: 3.2)
+  b = circle(center: (12.2, elbow_z + 3 mm), diameter: 3.2)
+  c = circle(center: (0, shoulder_z + 18 mm), diameter: 3.2)
+}
+upper_insert_holes = extrude(upper_insert_sketch, distance: 4 mm, cut: upper_arm)
+# The shaft bore, the web under the screw, and the way in for the screwdriver
+upper_bore_sketch = sketch(on: tower_open) { bore = circle(center: (0, shoulder_z), diameter: shaft_bore) }
+upper_bore = extrude(upper_bore_sketch, distance: 4.1 mm, cut: upper_arm)
+upper_screw_sketch = sketch(on: tower_open) { bore = circle(center: (0, shoulder_z), diameter: 2.4 mm) }
+upper_screw_hole = extrude(upper_screw_sketch, distance: 7 mm, cut: upper_arm)
+upper_way_sketch = sketch(on: upper_web) { bore = circle(center: (0, shoulder_z), diameter: 5 mm) }
+upper_way = extrude(upper_way_sketch, distance: 30 mm, cut: upper_arm)
+# A long window: it saves weight, and the cable of the elbow servo leaves here
+upper_exit_sketch = sketch(on: upper_back) { hole = rect(center: (0, shoulder_z + 45 mm), size: (14, 38), corner_radius: 6 mm) }
+upper_exit = extrude(upper_exit_sketch, distance: wall + 0.1 mm, flip: true, cut: upper_arm)
+
+upper_cover_sketch = sketch(on: upper_open) {
+  outline = hull(circle(center: (0, shoulder_z), diameter: 32), circle(center: (0, elbow_z), diameter: 34), waist: 26)
+  boss_hole = circle(center: (0, shoulder_z), diameter: 14.4)
+  light = rect(center: (0, shoulder_z + 45 mm), size: (14, 38), corner_radius: 6 mm)
+  shaft_window = circle(center: (0, elbow_z), diameter: window)
+}
+upper_cover = extrude(upper_cover_sketch, distance: wall, flip: true)
+upper_cover_spots = sketch(on: upper_cover.bottom) {
+  a = point((-12.2, elbow_z + 3 mm))
+  b = point((12.2, elbow_z + 3 mm))
+  c = point((0, shoulder_z + 18 mm))
+}
+upper_cover_holes = hole(upper_cover_spots, diameter: 2.4 mm, through: true, countersink: (4.9 mm, 90 deg), body: upper_cover)
+
+
+elbow_servo = motor("SG90", at: (0, -face_y - gap - seat_in, elbow_z), facing: Y, turn: 90 deg)
+elbow_servo_screws = screw("M2", length: 8 mm, facing: Y, at: [(0, -face_y - gap - seat_in + 2.5 mm, elbow_z + 8.5 mm), (0, -face_y - gap - seat_in + 2.5 mm, elbow_z - 19.5 mm)])
+upper_inserts = insert("M2", facing: Y, at: [(-12.2, -face_y - gap - wall, elbow_z + 3 mm), (12.2, -face_y - gap - wall, elbow_z + 3 mm), (0, -face_y - gap - wall, shoulder_z + 18 mm)])
+upper_cover_screws = screw("M2", length: 4 mm, head: countersunk, facing: Y, at: [(-12.2, -face_y - gap, elbow_z + 3 mm), (12.2, -face_y - gap, elbow_z + 3 mm), (0, -face_y - gap, shoulder_z + 18 mm)])
+
+# --- forearm with the gripper servo, open towards the back ---
+fore_sketch = sketch(on: tower_face) { outline = hull(circle(center: (0, elbow_z), diameter: 32), circle(center: (half, grip_z), diameter: 32), circle(center: (-half, grip_z), diameter: 32)) }
+forearm = extrude(fore_sketch, distance: housing, flip: true)
+fore_soft = fillet(edges(forearm.top), radius: 3 mm)
+fore_hollow = shell(forearm, open: forearm.bottom, thickness: wall)
+fore_boss_sketch = sketch(on: tower_face) { boss = circle(center: (0, elbow_z), diameter: 16) }
+fore_boss = extrude(fore_boss_sketch, distance: 4 mm, flip: true, join: forearm)
+fore_hub_sketch = sketch(on: tower_face) { hub = circle(center: (0, elbow_z), diameter: hub_d) }
+fore_hub = extrude(fore_hub_sketch, distance: 2.2 mm, join: forearm)
+fore_block_sketch = sketch(on: grip_seat) {
+  above = rect(center: (-half, grip_z + 9.6 mm), size: (12, 5.6))
+  below = rect(center: (-half, grip_z - 20.8 mm), size: (12, 7.4))
+}
+fore_blocks = extrude(fore_block_sketch, distance: behind + 0.2 mm, join: forearm)
+fore_post_sketch = sketch(on: fore_open) {
+  a = circle(center: (-half - 11.5 mm, grip_z + 3 mm), diameter: 6.9)
+  c = circle(center: (0, elbow_z + 18 mm), diameter: 6.9)
+  pivot = circle(center: (half, grip_z), diameter: 9)
+}
+fore_posts = extrude(fore_post_sketch, distance: housing - 1.4 mm, join: forearm)
+fore_pilot_sketch = sketch(on: grip_seat) {
+  above = circle(center: (-half, grip_z + 8.5 mm), diameter: 1.6)
+  below = circle(center: (-half, grip_z - 19.5 mm), diameter: 1.6)
+}
+fore_pilots = extrude(fore_pilot_sketch, distance: 9 mm, cut: forearm)
+fore_insert_sketch = sketch(on: fore_open) {
+  a = circle(center: (-half - 11.5 mm, grip_z + 3 mm), diameter: 3.2)
+  c = circle(center: (0, elbow_z + 18 mm), diameter: 3.2)
+}
+fore_insert_holes = extrude(fore_insert_sketch, distance: 4 mm, cut: forearm)
+pivot_insert_sketch = sketch(on: fore_open) { hole = circle(center: (half, grip_z), diameter: 4) }
+pivot_insert_hole = extrude(pivot_insert_sketch, distance: 7.5 mm, cut: forearm)
+fore_low = plane(XZ, offset: face_y + 2.2 mm)
+fore_bore_sketch = sketch(on: fore_low) { bore = circle(center: (0, elbow_z), diameter: shaft_bore) }
+fore_bore = extrude(fore_bore_sketch, distance: 4.2 mm, flip: true, cut: forearm)
+fore_screw_sketch = sketch(on: fore_low) { bore = circle(center: (0, elbow_z), diameter: 2.4 mm) }
+fore_screw_hole = extrude(fore_screw_sketch, distance: 8 mm, flip: true, cut: forearm)
+
+# A window in the back wall and in the cover saves weight
+fore_light_sketch = sketch(on: tower_face) { light = hull(circle(center: (-9.5, elbow_z + 29 mm), diameter: 6), circle(center: (9.5, elbow_z + 29 mm), diameter: 6), circle(center: (14, grip_z - 31 mm), diameter: 6), circle(center: (-14, grip_z - 31 mm), diameter: 6)) }
+fore_light = extrude(fore_light_sketch, distance: wall + 0.1 mm, flip: true, cut: forearm)
+fore_cover_sketch = sketch(on: fore_open) {
+  light = hull(circle(center: (-9.5, elbow_z + 29 mm), diameter: 6), circle(center: (9.5, elbow_z + 29 mm), diameter: 6), circle(center: (14, grip_z - 31 mm), diameter: 6), circle(center: (-14, grip_z - 31 mm), diameter: 6))
+  outline = hull(circle(center: (0, elbow_z), diameter: 32), circle(center: (half, grip_z), diameter: 32), circle(center: (-half, grip_z), diameter: 32))
+  shaft_window = circle(center: (-half, grip_z), diameter: window)
+  pivot_hole = circle(center: (half, grip_z), diameter: 3.4)
+  cable_exit = circle(center: (0, elbow_z), diameter: 8)
+}
+fore_cover = extrude(fore_cover_sketch, distance: wall, flip: true)
+fore_cover_spots = sketch(on: fore_cover.bottom) {  # seen from behind, so x is the other way round
+  a = point((half + 11.5 mm, grip_z + 3 mm))
+  c = point((0, elbow_z + 18 mm))
+}
+fore_cover_holes = hole(fore_cover_spots, diameter: 2.4 mm, through: true, countersink: (4.9 mm, 90 deg), body: fore_cover)
+
+
+grip_servo = motor("SG90", at: (-half, face_y - seat_in, grip_z), facing: Y, turn: 90 deg)
+grip_servo_screws = screw("M2", length: 8 mm, facing: Y, at: [(-half, face_y - seat_in + 2.5 mm, grip_z + 8.5 mm), (-half, face_y - seat_in + 2.5 mm, grip_z - 19.5 mm)])
+fore_inserts = insert("M2", facing: Y, at: [(-half - 11.5 mm, face_y - wall, grip_z + 3 mm), (0, face_y - wall, elbow_z + 18 mm)])
+fore_cover_screws = screw("M2", length: 4 mm, head: countersunk, facing: Y, at: [(-half - 11.5 mm, face_y, grip_z + 3 mm), (0, face_y, elbow_z + 18 mm)])
+pivot_insert = insert("M3", facing: Y, at: (half, face_y - wall, grip_z))
+pivot_spacer = part("spacer-m3x8", facing: Y, at: (half, face_y, grip_z))
+pivot_washer = washer("M3", facing: Y, at: (half, face_y + 8 mm, grip_z))
+pivot_screw = screw("M3", length: 16 mm, facing: Y, at: (half, face_y + 8.5 mm, grip_z))
+
+# --- fingers, each in one piece with its gear ---
+left_gear_sketch = sketch(on: finger_plane) { wheel = gear(center: (-half, grip_z), teeth: teeth, module: tooth) }
+left_finger = extrude(left_gear_sketch, distance: 7 mm, flip: true)
+right_gear_sketch = sketch(on: finger_plane) { wheel = gear(teeth: teeth, meets: left_gear_sketch.wheel) }
+right_finger = extrude(right_gear_sketch, distance: 7 mm, flip: true)
+left_blade_sketch = sketch(on: finger_plane) {
+  outline = path((-7.5, grip_z + 5 mm), arc(to: (-0.5, tip_z - 33 mm), through: (-10.5, grip_z + 42 mm)), (-0.5, tip_z), (-5, tip_z), (-7.5, tip_z - 31 mm), arc(to: (-19.5, grip_z + 5 mm), through: (-17.5, grip_z + 44 mm)))
+}
+left_blade = extrude(left_blade_sketch, distance: blade, flip: true, join: left_finger)
+right_blade_sketch = sketch(on: finger_plane) {
+  outline = path((7.5, grip_z + 5 mm), arc(to: (0.5, tip_z - 33 mm), through: (10.5, grip_z + 42 mm)), (0.5, tip_z), (5, tip_z), (7.5, tip_z - 31 mm), arc(to: (19.5, grip_z + 5 mm), through: (17.5, grip_z + 44 mm)))
+}
+right_blade = extrude(right_blade_sketch, distance: blade, flip: true, join: right_finger)
+left_hub_sketch = sketch(on: finger_plane) { hub = circle(center: (-half, grip_z), diameter: hub_d) }
+left_hub = extrude(left_hub_sketch, distance: 2.1 mm, join: left_finger)
+left_bore_sketch = sketch(on: fore_open) { bore = circle(center: (-half, grip_z), diameter: shaft_bore) }
+left_bore = extrude(left_bore_sketch, distance: 4.1 mm, flip: true, cut: left_finger)
+left_screw_sketch = sketch(on: fore_open) { bore = circle(center: (-half, grip_z), diameter: 2.4 mm) }
+left_screw_hole = extrude(left_screw_sketch, distance: 12 mm, flip: true, cut: left_finger)
+left_head_sketch = sketch(on: finger_front) { bore = circle(center: (-half, grip_z), diameter: 4.6 mm) }
+left_head = extrude(left_head_sketch, distance: 3 mm, cut: left_finger)
+right_bore_sketch = sketch(on: finger_plane) { bore = circle(center: (half, grip_z), diameter: 5 mm + sliding) }
+right_bore = extrude(right_bore_sketch, distance: 7 mm, flip: true, cut: right_finger)
+
+
+# --- what moves with what ---
+base_turn = hinge(turntable, on: base_motor, from: -135 deg, to: 135 deg)
+j1 = attach(tower, to: turntable)
+j2 = attach(tower_cover, to: tower)
+j3 = attach(table_screws, to: turntable)
+j4 = attach(foot_inserts, to: tower)
+j5 = attach(clamp_insert, to: turntable)
+j6 = attach(clamp_screw, to: clamp_insert)
+j7 = attach(shoulder_servo, to: tower)
+j8 = attach(shoulder_servo_screws, to: tower)
+j9 = attach(tower_inserts, to: tower)
+j10 = attach(tower_cover_screws, to: tower_cover)
+shoulder_turn = hinge(upper_arm, on: shoulder_servo, from: -90 deg, to: 90 deg)
+j11 = attach(upper_cover, to: upper_arm)
+
+j13 = attach(elbow_servo, to: upper_arm)
+j14 = attach(elbow_servo_screws, to: upper_arm)
+j15 = attach(upper_inserts, to: upper_arm)
+j16 = attach(upper_cover_screws, to: upper_cover)
+elbow_turn = hinge(forearm, on: elbow_servo, from: -90 deg, to: 90 deg)
+j17 = attach(fore_cover, to: forearm)
+
+j19 = attach(grip_servo, to: forearm)
+j20 = attach(grip_servo_screws, to: forearm)
+j21 = attach(fore_inserts, to: forearm)
+j22 = attach(fore_cover_screws, to: fore_cover)
+j23 = attach(pivot_insert, to: forearm)
+j24 = attach(pivot_spacer, to: fore_cover)
+j25 = attach(pivot_washer, to: pivot_spacer)
+j26 = attach(pivot_screw, to: pivot_washer)
+grip_turn = hinge(left_finger, on: grip_servo, from: -grip_open, to: 0 deg)
+
+follow_turn = hinge(right_finger, on: forearm, axis: Y, at: (half, 0, grip_z), from: 0 deg, to: grip_open)
+grip_drive = gears(left_finger, right_finger)
+
+# --- colours ---
+c1 = look(skirt, material: petg, color: "#2f3640")
+c2 = look(deck, material: petg, color: "#2f3640")
+c3 = look(turntable, material: petg, color: "#ea7f2e")
+c4 = look(tower, material: petg, color: "#e8e8e4")
+c5 = look(tower_cover, material: petg, color: "#2f3640")
+c6 = look(upper_arm, material: petg, color: "#ea7f2e")
+c7 = look(upper_cover, material: petg, color: "#2f3640")
+c8 = look(forearm, material: petg, color: "#e8e8e4")
+c9 = look(fore_cover, material: petg, color: "#2f3640")
+c10 = look(left_finger, material: petg, color: "#ea7f2e")
+c11 = look(right_finger, material: petg, color: "#ea7f2e")

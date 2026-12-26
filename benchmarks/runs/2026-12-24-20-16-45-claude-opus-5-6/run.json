@@ -173,7 +173,7 @@
      "weight": 3,
      "expected": "a straight way in for each part",
      "pass": true,
-     "actual": "knuckle_right, then pin_insert_right, then axle_gear, then motor_gear, then chassis, then axle, then axle_insert_right, then knuckle_left, then pin_insert_left, then axle_insert_left, then post_insert_right, then post_insert_left, then front_wheel_right, then front_wheel_left, then rear_wheel_right, then drive_motor, then rear_wheel_left, then servo_nut_back, then servo, then servo_nut_front, then servo_screws, then servo_gear, then wheel_cap_right, then wheel_cap_left, then post_cap_right, then post_cap_left, then post_screws, then motor_screws, then front_screw_right, then rear_screw_right, then front_screw_left, then rear_screw_left, then motor_nuts"
+     "actual": "pin_insert_right, then knuckle_right, then chassis, then axle_gear, then axle, then axle_insert_right, then knuckle_left, then pin_insert_left, then axle_insert_left, then post_insert_right, then post_insert_left, then motor_gear, then drive_motor, then servo_nut_back, then servo, then front_wheel_right, then front_wheel_left, then rear_wheel_right, then rear_wheel_left, then servo_nut_front, then servo_screws, then servo_gear, then wheel_cap_right, then wheel_cap_left, then post_cap_right, then post_cap_left, then post_screws, then motor_screws, then front_screw_right, then rear_screw_right, then front_screw_left, then rear_screw_left, then motor_nuts"
     }
    ],
    "overlap": 0.07232385460100423,
@@ -590,7 +590,7 @@
      "weight": 3,
      "expected": "a straight way in for each part",
      "pass": true,
-     "actual": "turntable, then hub_insert, then base_screws, then base, then base_motor, then forearm, then shoulder_motor, then elbow_screws, then elbow_motor, then shoulder_screws, then upper_arm, then grip_motor, then grip_screws, then left_finger, then right_finger, then pivot_washer, then pivot_screw, then hub_screw, then grip_nuts, then shoulder_nuts, then elbow_nuts, then pivot_nut"
+     "actual": "turntable, then hub_insert, then base_screws, then base, then base_motor, then shoulder_motor, then elbow_motor, then shoulder_screws, then upper_arm, then left_finger, then right_finger, then elbow_screws, then grip_motor, then grip_screws, then forearm, then pivot_washer, then pivot_screw, then hub_screw, then grip_nuts, then shoulder_nuts, then elbow_nuts, then pivot_nut"
     }
    ],
    "overlap": 0.14834966632597849,

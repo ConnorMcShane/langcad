@@ -188,7 +188,7 @@
      "weight": 3,
      "expected": "a straight way in for each part",
      "pass": true,
-     "actual": "fore, then elbow_screws, then elbow_servo, then upper_arm, then shoulder_screws, then shoulder_servo, then turntable, then base_screws, then cap, then base_motor, then grip_servo, then grip_screws, then pinion_gear, then wheel_gear, then collar"
+     "actual": "fore, then grip_servo, then grip_screws, then pinion_gear, then wheel_gear, then collar, then elbow_servo, then elbow_screws, then upper_arm, then shoulder_servo, then shoulder_screws, then turntable, then cap, then base_screws, then base_motor"
     }
    ],
    "overlap": 0.18483354819140063,

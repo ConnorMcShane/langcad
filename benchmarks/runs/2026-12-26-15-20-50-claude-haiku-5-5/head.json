@@ -1,0 +1,96 @@
+{
+ "schema": 1,
+ "id": "2026-12-26-15-20-50-claude-haiku-5-5",
+ "startedAt": "2026-12-26T15:20:50.220Z",
+ "finishedAt": "2026-12-26T15:33:05.745Z",
+ "note": "Robot arm, language 1.27",
+ "model": {
+  "key": "claude-haiku-5-5",
+  "label": "Claude Haiku 5.5",
+  "provider": "Claude Code",
+  "resolved": "claude-haiku-5-5",
+  "where": "cloud",
+  "images": true
+ },
+ "config": {
+  "service": "Claude Code 2.1.347 (claude -p), signed in with a Claude plan",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "temperature": "set by the service",
+  "tools": "the five CAD tools only; the tools of Claude Code are off",
+  "guide": "the short guide, and the full reference as a tool",
+  "builds for a task": "14",
+  "steps for a task": "30",
+  "time for a task": "15 min"
+ },
+ "versions": {
+  "benchmark": "2.0",
+  "language": "1.27",
+  "guide": "c0025da55fbd",
+  "app": "0.1.0",
+  "commit": "1f9cae9",
+  "dirty": true
+ },
+ "whole": false,
+ "summary": {
+  "score": 0.8709677419354839,
+  "byCategory": {
+   "machine": {
+    "score": 0.8709677419354839,
+    "taken": 1,
+    "total": 1,
+    "passed": 0,
+    "completed": 1
+   }
+  },
+  "open": {
+   "score": 0.8709677419354839,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "heldOut": null,
+  "all": {
+   "score": 0.8709677419354839,
+   "taken": 1,
+   "total": 1,
+   "passed": 0,
+   "completed": 1
+  },
+  "ms": 731937,
+  "usage": {
+   "input": 958252,
+   "cached": 731902,
+   "output": 162554
+  },
+  "failures": {
+   "structure": 1,
+   "falseClaim": 1
+  },
+  "errors": {
+   "USED_BEFORE": 4,
+   "MISSING_SETTING": 1
+  }
+ },
+ "tasks": [
+  {
+   "taskId": "machine-3-robot-arm",
+   "title": "Robot arm with four motors and a gripper",
+   "category": "machine",
+   "level": 3,
+   "heldOut": false,
+   "taskHash": "cf60eed6c54a",
+   "status": "partial",
+   "score": 0.8709677419354839,
+   "completed": true,
+   "ms": 731937,
+   "builds": 5,
+   "failures": [
+    "structure",
+    "falseClaim"
+   ],
+   "picture": "machine-3-robot-arm.png"
+  }
+ ]
+}

@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 14:57
+Updated: 2026-12-26 16:06
 
 ## Decisions
 
@@ -53,7 +53,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Parts to buy | Insert into a slanted hole | live | Click a hole on a face that leans: the screw, nut or insert sits square to that face. Needs a flat face at that end of the hole |
 | Release check | Every part checked for being closed and valid | live | No surprises in the slicer |
 | Release check | The assistant never says done after a refused change | live | When it speaks of a change it did not make, it is sent back once to make it. Under each answer the app itself says whether your model changed, and the assistant is told so too |
-| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 97%. Assemblies, everyday requests and machines: Opus 96%, Haiku 90%. Browser suite, run again in full on 2026-12-25 at 18:03: 600 passed, none failed, 1 skipped |
+| Release check | All browser tests, and all tasks by Haiku and Opus | live | Main tasks: Opus 100%, Haiku 99.5%. Assemblies, everyday requests and machines: Opus 96%, Haiku 90%. Browser suite, run again in full on 2026-12-25 at 18:03: 600 passed, none failed, 1 skipped |
 | Release check | LGPL library can be replaced at run time | live | Someone can put their own build of the geometry or the sketch library beside the app and name it in one small file, as the licence asks. A lawyer should still look before you sell the app |
 | Language by itself | The language in a package of its own | live | Parser, compiler, writer, guide and parts library are a package that uses no other. A test fails when a package reaches over its border |
 | Language by itself | The engine as a tool anyone can use | live | A program goes in; a report, a picture, a guide, drawings and files for printing come out, without the app. The app writes its files with the same code |
@@ -90,6 +90,8 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 16:06 | When the app changes a program, the empty lines and comments stay as they were written. Until now it folded empty lines together everywhere in the text |
+| 2026-12-26 15:54 | The build says when the shaft of a motor ends before the part it should turn, and when a hinge has a pin or a hole on one side only. Found by letting Haiku design a robot arm: full marks, and it could not be built. With the two checks its next arm had every shaft in its part. The benchmark now counts it too: two older arms by Haiku went from 100% to 87%. A robot arm by Opus, hollow and rounded, is in the examples. Haiku ran the main tasks again by a slip: 99.5%, 20 of 21 right. The benchmark command now refuses an option it does not know |
 | 2026-12-26 14:57 | The console for Hue lamps listens: "computer, sofa blue", "computer, all lamps off". The Pi understands it by itself, so no sound leaves it, and a button on the screen closes the microphone. Tried with 66 commands in six computer voices, all understood, and 48 ordinary sentences, none of which switched a lamp. Not tried on a real Pi yet |
 | 2026-12-26 14:45 | The checks after a build are faster on large designs: about 7 seconds in place of 9 for the robot. The reports of all examples are the same to the last letter |
 | 2026-12-26 14:20 | When two bought parts are in each other, such as a Raspberry Pi and a screen, the check says how far to move one, and which way is shortest. It said to cut room for it, which nobody can do in a bought part |

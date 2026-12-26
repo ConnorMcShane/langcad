@@ -33,21 +33,21 @@
  },
  "whole": false,
  "summary": {
-  "score": 0.9711538461538461,
+  "score": 0.9388957816377171,
   "byCategory": {
    "machine": {
-    "score": 0.9711538461538461,
+    "score": 0.9388957816377171,
     "taken": 4,
     "total": 4,
-    "passed": 3,
+    "passed": 2,
     "completed": 4
    }
   },
   "open": {
-   "score": 1,
+   "score": 0.956989247311828,
    "taken": 3,
    "total": 3,
-   "passed": 3,
+   "passed": 2,
    "completed": 3
   },
   "heldOut": {
@@ -58,10 +58,10 @@
    "completed": 1
   },
   "all": {
-   "score": 0.9711538461538461,
+   "score": 0.9388957816377171,
    "taken": 4,
    "total": 4,
-   "passed": 3,
+   "passed": 2,
    "completed": 4
   },
   "ms": 1574537,
@@ -71,8 +71,9 @@
    "output": 333864
   },
   "failures": {
-   "shape": 1,
-   "falseClaim": 1
+   "structure": 1,
+   "falseClaim": 2,
+   "shape": 1
   },
   "errors": {
    "MISSING_SETTING": 1
@@ -116,12 +117,15 @@
    "level": 3,
    "heldOut": false,
    "taskHash": "cf60eed6c54a",
-   "status": "passed",
-   "score": 1,
+   "status": "partial",
+   "score": 0.8709677419354839,
    "completed": true,
    "ms": 423272,
    "builds": 4,
-   "failures": [],
+   "failures": [
+    "structure",
+    "falseClaim"
+   ],
    "picture": "machine-3-robot-arm.png"
   },
   {

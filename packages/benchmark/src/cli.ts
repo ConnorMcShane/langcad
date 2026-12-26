@@ -16,6 +16,7 @@ import { CHECK_NOTE, checkReport, claudeLabel, earlier } from './check';
 import { Evaluator } from './evaluate';
 import { ClaudeCodeRunner } from './run/claude-code';
 import { LlamaRunner } from './run/llama';
+import { checkOptions } from './run/options';
 import type { ModelRunner } from './run/runner';
 import { heads, load, save, taskHash, versions } from './run/store';
 import { marked, runSuite, systemPrompt } from './run/suite';
@@ -87,6 +88,7 @@ async function check(name: string): Promise<number> {
 }
 
 async function main(): Promise<number> {
+  checkOptions(args, ['model', 'task', 'check', 'resume', 'recheck', 'remark', 'report', 'note', 'effort', 'temperature', 'plan-limit'], ['list', 'trial', 'thinking']);
   if (args.includes('--list')) {
     console.log(`Models\n${[...Object.entries(CLAUDE).map(([k, c]) => `  ${k}  ${c.label}, through Claude Code`), ...LlamaRunner.models().map((m) => `  ${m.id}  ${m.label}`)].join('\n')}\n\nTasks\n${ALL_TASKS.map((t) => `  ${t.id}  ${t.title}${t.heldOut ? ' (held out)' : ''}`).join('\n')}`);
     return 0;

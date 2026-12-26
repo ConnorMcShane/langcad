@@ -177,12 +177,12 @@ function pieces(source: string, statements: readonly Statement[]): { of: Map<Sta
   return { of, end: source.slice(at) };
 }
 
-/** Text above a statement, tidied: at most one empty line, and it ends at the statement's line. */
+/** The comments and empty lines above a statement, as they were written. It ends at the statement's line. */
 function lead(text: string, blank: boolean): string {
   const lines = text.split('\n').map((l) => l.trim());
-  const comments = lines.filter((l) => l !== '');
-  const gap = blank || lines.slice(0, -1).filter((l, i) => l === '' && i > 0).length > 0;
-  return `${gap ? '\n' : ''}${comments.map((l) => `${l}\n`).join('')}`;
+  // What stands before the statement in its own line is space, and the line before the first break is the end of the statement above.
+  const own = lines.slice(lines[0] === '' ? 1 : 0, lines.at(-1) === '' ? -1 : undefined);
+  return `${blank && own[0] !== '' ? '\n' : ''}${own.map((l) => `${l}\n`).join('')}`;
 }
 
 /** The steps that differ and do not name another step that differs. The first one is always among them. */

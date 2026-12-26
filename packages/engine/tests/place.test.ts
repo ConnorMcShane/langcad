@@ -117,6 +117,13 @@ it.each(['small-synth', 'hue-console'])('%s, an example, builds without a warnin
   for (const axis of [0, 1]) expect(box.max[axis]! - box.min[axis]!).toBeLessThanOrEqual(180);
 });
 
+it('robot-arm, an example, builds without a warning, and each motor turns what comes after it', async () => {
+  const b = await buildProgram(engine, readFileSync(new URL('../examples/robot-arm.cad', import.meta.url), 'utf8'));
+  expect(b.report.diagnostics).toEqual([]);
+  expect(b.report.shafts.map((x) => `${x.motor} turns ${x.body}`)).toEqual(['base_motor turns turntable', 'shoulder_servo turns upper_arm', 'elbow_servo turns forearm', 'grip_servo turns left_finger']);
+  for (const p of b.report.bodies) for (const axis of [0, 1, 2]) expect(p.max[axis]! - p.min[axis]!).toBeLessThanOrEqual(180);
+});
+
 it('copies of a bought part are the first one moved: many cost little more than two, and lie where each would alone', async () => {
   const real = engine.kernel.run.bind(engine.kernel);
   const ops: string[] = [];

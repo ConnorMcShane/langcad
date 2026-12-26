@@ -35,7 +35,7 @@ npm run dev        # the app, on http://localhost:5173
 npm run dev:ai     # in a second terminal, only for the AI assistant
 ```
 
-Open http://localhost:5173. To see something at once, choose **Program**, then **Open...**, and take a file from `packages/engine/examples`: `hinged-box.cad` is a small one, `rusty-robot.cad` the largest. The app has a user guide behind the **?** at the top right.
+Open http://localhost:5173. To see something at once, choose **Program**, then **Open...**, and take a file from `packages/engine/examples`: `hinged-box.cad` is a small one, `robot-arm.cad` has four motors to move, `rusty-robot.cad` the largest. The app has a user guide behind the **?** at the top right.
 
 **Private by default:** projects stay in your browser. Nothing is sent out, unless you choose a cloud model or Claude Code.
 
@@ -156,12 +156,12 @@ A program can also use a STEP, STL or 3MF file that lies beside it. `npm run cad
 
 The project has its own benchmark. Fixed checks give every mark, never another AI.
 
-| Tasks (25 December 2026) | Claude Opus 5.6 | Claude Haiku 5.5 |
+| Tasks (26 December 2026) | Claude Opus 5.6 | Claude Haiku 5.5 |
 |---|---|---|
-| 21 main tasks: from text, drawings, photos and existing parts | 100% | 97% |
+| 21 main tasks: from text, drawings, photos and existing parts | 100% | 99.5% |
 | 14 harder ones on trial: assemblies, everyday requests and machines | 96% | 90% |
 
-Each number is from one run, so a few percent can be chance. Haiku ran on version 1.25 of the language, and Opus on 1.17. The language was improved with many of these tasks in view; some are held back to keep the result honest. Run the app and open `/benchmarks/`, or read [how it works](docs/BENCHMARK.md).
+Each number is from one run, so a few percent can be chance. Haiku ran on versions 1.27 (main tasks) and 1.25 (harder ones) of the language, and Opus on 1.17. The language was improved with many of these tasks in view; some are held back to keep the result honest. Run the app and open `/benchmarks/`, or read [how it works](docs/BENCHMARK.md).
 
 ## How the code is laid out
 

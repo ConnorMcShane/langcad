@@ -1319,7 +1319,7 @@
      "weight": 3,
      "expected": "a straight way in for each part",
      "pass": true,
-     "actual": "base, then motor_screws, then platter, then clamp_nut, then drive, then clamp_screw"
+     "actual": "base, then drive, then motor_screws, then clamp_nut, then platter, then clamp_screw"
     }
    ],
    "overlap": 0.2573168082570585,
@@ -1641,7 +1641,7 @@
      "weight": 3,
      "expected": "a straight way in for each part",
      "pass": true,
-     "actual": "chassis, then motor_inserts, then axle_gear, then rear_axle, then rear_insert_right, then knuckle_right, then front_insert_right, then rear_insert_left, then knuckle_left, then front_insert_left, then front_wheel_right, then front_wheel_left, then drive_motor, then motor_screws, then rear_wheel_right, then motor_gear, then rear_wheel_left, then servo_gear, then idler_right, then idler_left, then servo_screws, then steering_servo, then bridge, then wheel_cap_right, then wheel_cap_left, then pivot_screws, then front_screw_right, then rear_screw_right, then front_screw_left, then rear_screw_left, then pivot_nuts, then servo_nuts"
+     "actual": "chassis, then motor_inserts, then axle_gear, then rear_axle, then rear_insert_right, then knuckle_right, then front_insert_right, then rear_insert_left, then knuckle_left, then front_insert_left, then drive_motor, then front_wheel_right, then front_wheel_left, then motor_screws, then rear_wheel_right, then motor_gear, then rear_wheel_left, then servo_gear, then idler_right, then idler_left, then wheel_cap_right, then wheel_cap_left, then steering_servo, then servo_screws, then bridge, then pivot_screws, then front_screw_right, then rear_screw_right, then front_screw_left, then rear_screw_left, then pivot_nuts, then servo_nuts"
     }
    ],
    "overlap": 0.12242531401409906,
@@ -1877,7 +1877,7 @@
      "weight": 3,
      "expected": "a straight way in for each part",
      "pass": true,
-     "actual": "motor_4, then motor_3, then motor_2, then motor_1, then arm_4, then arm_3, then arm_2, then arm_1, then prop_3, then hub, then prop_4, then hub_m, then top_plate, then fc_screws, then bottom_plate, then motor_screws, then arm_screws, then arm_nuts, then fc_nuts, then nut_4, then nut_3, then nut_2, then nut_1"
+     "actual": "motor_4, then motor_3, then motor_2, then motor_1, then arm_4, then arm_3, then arm_2, then arm_1, then prop_3, then hub, then prop_4, then hub_m, then bottom_plate, then fc_screws, then top_plate, then motor_screws, then arm_screws, then arm_nuts, then fc_nuts, then nut_4, then nut_3, then nut_2, then nut_1"
     }
    ],
    "overlap": 0.021982659403053786,
@@ -2127,7 +2127,7 @@
      "weight": 3,
      "expected": "a straight way in for each part",
      "pass": true,
-     "actual": "base, then base_inserts, then base_motor, then lid, then lid_screws, then motor_screws, then turntable, then set_insert, then forearm, then shoulder_servo, then elbow_screws, then elbow_servo, then shoulder_screws, then upper_arm, then gripper_servo, then gripper_screws, then finger_a, then finger_b, then pin_washer, then pin_screw, then set_screw, then upper_shaft_screw, then fore_shaft_screw, then finger_shaft_screw, then elbow_nuts, then gripper_nuts, then shoulder_nuts, then pin_nut"
+     "actual": "base, then base_inserts, then base_motor, then lid, then lid_screws, then motor_screws, then turntable, then set_insert, then shoulder_servo, then elbow_servo, then shoulder_screws, then upper_arm, then finger_a, then finger_b, then elbow_screws, then gripper_servo, then gripper_screws, then forearm, then pin_washer, then pin_screw, then set_screw, then upper_shaft_screw, then fore_shaft_screw, then finger_shaft_screw, then elbow_nuts, then gripper_nuts, then shoulder_nuts, then pin_nut"
     }
    ],
    "overlap": 0.07027530161457773,

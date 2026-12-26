@@ -24,6 +24,29 @@ describe('a step switched off and on again', () => {
     // The longest example has over 30 kinds of step, each written twice.
   }, 60_000);
 
+  it('empty lines and comments stay as they were written, also far from the change', () => {
+    const source = `# a first line
+
+model("M")
+
+# one block
+
+# and another
+
+
+s = sketch(on: XY) { r = rect(center: (0, 0), size: (20, 20)) }
+b = extrude(s, distance: 5 mm)
+
+
+# the end
+c = chamfer(edges(b.top), distance: 1 mm)
+`;
+    const { document } = compileProgram(source);
+    const without = reconcile(source, off(document, 'b'));
+    expect(without).toBe(source.replace('distance: 5 mm)', 'distance: 5 mm, suppressed: true)'));
+    expect(reconcile(without, document)).toBe(source);
+  });
+
   it('a param beside its step stays there, and goes up only when an earlier step needs it', () => {
     const source = `model("M")
 param a = 10 mm

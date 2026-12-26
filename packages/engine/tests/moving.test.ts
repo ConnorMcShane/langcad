@@ -200,6 +200,31 @@ drive = gears(pinion, gear_b)
     expect(b.report.diagnostics[0]!.message).toMatch(/'turn'.*'arm' stands in the line between them, near x 8/);
   });
 
+  it('a wheel beside a post has nothing to turn on, until a pin goes through it', async () => {
+    const program = (pin: string): string => `model("A")\n${box('post', 0, 0, 0, [6, 10, 40])}side = plane(YZ, offset: 4 mm)\nwheel_s = sketch(on: side) { o = circle(center: (0, 30), diameter: 20 mm)${pin === '' ? '' : '\n h = circle(center: (0, 30), diameter: 4 mm + sliding)'}\n}\nwheel = extrude(wheel_s, distance: 5 mm)\n${pin}turn = hinge(wheel, on: post, axis: X, at: (4, 0, 30))\n`;
+    const bare = await buildProgram(engine, program(''));
+    expect(codes(bare)).toEqual(['NO_PIVOT']);
+    expect(bare.report.diagnostics[0]!.message).toMatch(/no pin and no hole on its axis in 'post'/);
+    const pinned = await buildProgram(engine, program('pin_plane = plane(YZ, offset: 3 mm)\npin_s = sketch(on: pin_plane) { p = circle(center: (0, 30), diameter: 4 mm) }\npin = extrude(pin_s, distance: 8 mm, join: post)\n'));
+    expect(pinned.report.ok).toBe(true);
+    expect(codes(pinned)).not.toContain('NO_PIVOT');
+  });
+
+  it('a motor turns nothing when its shaft ends before the part', async () => {
+    const program = (x: number, more = ''): string => `model("A")\nservo = motor("SG90", at: (0, 0, 30), facing: +X)\nside = plane(YZ, offset: ${x} mm)\narm_s = sketch(on: side) { o = rect(center: (0, 45), size: (14, 50)) }\narm = extrude(arm_s, distance: 8 mm)\nbore_s = sketch(on: side) { h = circle(center: (0, 30), diameter: 4.8 mm + tight) }\nbore = extrude(bore_s, distance: 6 mm, cut: arm)\n${more}turn = hinge(arm, on: servo, axis: X, at: (0, 0, 30))\n`;
+    const short = await buildProgram(engine, program(13));
+    expect(codes(short)).toEqual(['OFF_SHAFT']);
+    expect(short.report.diagnostics[0]!.message).toMatch(/the shaft of 'servo' does not reach 'arm': it ends 1\.9 mm before 'arm' begins/);
+    const on = await buildProgram(engine, program(7.5));
+    expect(on.report.ok).toBe(true);
+    expect(codes(on)).toEqual([]);
+    // A horn on the shaft, fixed to the arm, carries it along.
+    const horn = 'horn_plane = plane(YZ, offset: 7.5 mm)\nhorn_s = sketch(on: horn_plane) { o = circle(center: (0, 30), diameter: 12 mm)\n h = circle(center: (0, 30), diameter: 4.8 mm + tight)\n}\nhorn = extrude(horn_s, distance: 5.5 mm)\nhold = attach(horn, to: arm)\n';
+    const carried = await buildProgram(engine, program(13, horn));
+    expect(carried.report.ok).toBe(true);
+    expect(codes(carried)).not.toContain('OFF_SHAFT');
+  });
+
   it('two parts in one place are reported, and parts that only touch are not', async () => {
     const program = (z: number): string => `model("A")\n${box('one', 0, 0, 0, [20, 20, 10])}${box('two', 0, 0, z, [20, 20, 10])}`;
     expect(codes(await buildProgram(engine, program(10)))).toEqual([]);

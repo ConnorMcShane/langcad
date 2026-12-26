@@ -15,6 +15,7 @@ import { createHeadlessEngine } from '@cad/engine/headless';
 import { duration, percent } from './analysis';
 import { LlamaRunner, type Timings } from './run/llama';
 import { SAFE, sample } from './run/monitor';
+import { checkOptions } from './run/options';
 import { configFor, LOCAL_RESULTS, profiles } from './run/profiles';
 import { folder, load, ROOT } from './run/store';
 import { runSuite, systemPrompt } from './run/suite';
@@ -67,6 +68,7 @@ async function room(gib: number, signal: AbortSignal): Promise<void> {
 }
 
 async function main(): Promise<number> {
+  checkOptions(args, ['profile', 'task', 'minutes', 'temperature', 'long', 'room', 'resume', 'note'], ['list', 'thinking']);
   const all = profiles();
   const names = option('profile')?.split(',') ?? [];
   if (args.includes('--list') || names.length === 0) {

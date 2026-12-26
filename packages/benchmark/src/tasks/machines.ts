@@ -544,6 +544,7 @@ fingers = gears(left_finger, right_finger)
     { what: 'one finger does not move', change: (r) => r.replace(/fingers = gears[^\n]*\n/, ''), caughtBy: ['grips'] },
     { what: 'the elbow hardly turns', change: (r) => r.replace(/(elbow = .*)from: -90 deg, to: 90 deg/, '$1from: -20 deg, to: 20 deg'), caughtBy: ['elbow'] },
     { what: 'the shoulder is not joined to the base', change: (r) => r.replace(/servo_fit_1 = [^\n]*\n/, ''), caughtBy: ['chain'] },
+    { what: 'the fingers begin beyond the shaft of their servo', change: (r) => r.replace('finger_plane = plane(XZ, offset: 21 mm)', 'finger_plane = plane(XZ, offset: 27 mm)').replace('distance: 18 mm, join: forearm', 'distance: 24 mm, join: forearm').replace('cap_plane = plane(XZ, offset: 27 mm)', 'cap_plane = plane(XZ, offset: 33 mm)'), caughtBy: ['chain'] },
     { what: 'a short arm', change: (r) => r.replace('param upper = 130 mm', 'param upper = 70 mm').replace('param fore = 90 mm', 'param fore = 60 mm'), caughtBy: ['reach'] },
     { what: 'no screws for the base motor', change: (r) => r.replace(/base_screws = [^\n]*\n/, ''), caughtBy: ['held'] },
     { what: 'the upper arm is in the upright', change: (r) => r.replace('upper_plane = plane(XZ, offset: -3 mm)', 'upper_plane = plane(XZ, offset: -12 mm)'), caughtBy: ['clear'] },
@@ -555,6 +556,9 @@ fingers = gears(left_finger, right_finger)
     about('chain', 'Four joints, one after the other, each on the shaft of its motor', 'each one moves what the next one moves, and more', (_made, p) => {
       const joints = chain(p);
       const inside = joints.slice(1).every((j, i) => j.moves.size < joints[i]!.moves.size && [...j.moves].every((id) => joints[i]!.moves.has(id)));
+      // On the screen a part turns with a motor whose shaft ends before it.
+      const off = p.built.report.diagnostics.filter((d) => d.code === 'OFF_SHAFT').map((d) => d.message);
+      if (off.length > 0) return { pass: false, actual: off.join('; ') };
       return { pass: joints.length === 4 && inside && joints[0]!.size === 'NEMA17', actual: joints.length > 0 ? joints.map((j) => `${j.drive.id} moves ${j.moves.size}`).join(', ') : 'no motor moves anything' };
     }, { weight: 4, group: 'structure' }),
     about('along', 'Each servo goes along with the arm it sits on', 'the shoulder servo turns with the base, the elbow servo with the shoulder, the gripper servo with the elbow', (_made, p) => {

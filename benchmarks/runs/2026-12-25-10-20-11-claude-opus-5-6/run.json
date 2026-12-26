@@ -188,7 +188,7 @@
      "weight": 3,
      "expected": "a straight way in for each part",
      "pass": true,
-     "actual": "turntable, then back_inserts, then front_inserts, then grub_insert, then forearm, then journal_insert, then base_bearing, then base_screws, then base, then base_motor, then horn_turned, then elbow_servo_screws, then elbow_servo, then upper_arm, then gripper_servo, then gripper_servo_screws, then gripper_horn, then finger_a, then finger_b, then shoulder_horn, then shoulder_servo_screws, then shoulder_servo, then back_cheek, then front_cheek, then pivot_cap, then back_screws, then front_screws, then grub_screw, then cap_screw, then shoulder_horn_screw, then elbow_horn_screw, then gripper_horn_screw, then gripper_servo_nuts, then shoulder_servo_nuts, then elbow_servo_nuts"
+     "actual": "turntable, then back_inserts, then front_inserts, then grub_insert, then base_bearing, then base, then base_motor, then elbow_servo, then upper_arm, then finger_a, then finger_b, then base_screws, then front_cheek, then elbow_servo_screws, then horn_turned, then shoulder_horn, then gripper_horn, then pivot_cap, then journal_insert, then gripper_servo, then gripper_servo_screws, then forearm, then shoulder_servo, then shoulder_servo_screws, then back_cheek, then back_screws, then front_screws, then grub_screw, then cap_screw, then shoulder_horn_screw, then elbow_horn_screw, then gripper_horn_screw, then gripper_servo_nuts, then shoulder_servo_nuts, then elbow_servo_nuts"
     }
    ],
    "overlap": 0.10998728790139833,
