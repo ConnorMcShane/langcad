@@ -11,8 +11,8 @@ describe('partStatusLines', () => {
   });
 
   it('kernel restarts are counted in words, singular and plural', () => {
-    expect(partStatusLines({ status: 'ok', kernelRestarts: 1, busy: false })).toEqual(['The kernel was restarted 1 time.']);
-    expect(partStatusLines({ status: 'ok', kernelRestarts: 2, busy: false })).toEqual(['The kernel was restarted 2 times.']);
+    expect(partStatusLines({ status: 'ok', kernelRestarts: 1, busy: false })).toEqual(['The part of the app that builds shapes was restarted 1 time.']);
+    expect(partStatusLines({ status: 'ok', kernelRestarts: 2, busy: false })).toEqual(['The part of the app that builds shapes was restarted 2 times.']);
   });
 
   it('a healthy part, or one that is rebuilding, shows nothing', () => {

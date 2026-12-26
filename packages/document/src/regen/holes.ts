@@ -12,6 +12,7 @@ import { ANGLE, type HoleFeature, type Id, LENGTH, localToModel, type PlaneFrame
 import { isKernelFailure, type ProfileCurve, type ShapeToken } from '../contracts/kernel';
 import { trackShape, type TrackedShape } from '../provenance/provenance';
 import { FeatureFailure, fail, positive, scalar, type EvalContext, type Outcome, refuseUnsewn } from './step-context';
+import { plainReason } from './kernel-words';
 import { bodyMissing } from './body-missing';
 import { drillPointLength, holeCutProblem, holeCutSegments, type HoleCutSpec, type HoleHeadSpec } from './hole-geometry';
 import type { BodyState } from './types';
@@ -211,11 +212,11 @@ function holeFailure(name: string, label: string, centre: V3, err: unknown): unk
     state: 'error',
     code: 'KERNEL_FAILED',
     kernelCode: err.code,
-    message: `hole "${name}" could not be cut at ${label}, centre (${fmt(centre[0])}, ${fmt(centre[1])}, ${fmt(centre[2])}) mm: ${err.message}`,
+    message: `hole "${name}" could not be cut at ${label}, centre (${fmt(centre[0])}, ${fmt(centre[1])}, ${fmt(centre[2])}) mm: ${plainReason((err as { reason?: unknown }).reason)}`,
     likelyCause:
       'The hole is too wide for the wall or the edge next to it, runs past another hole, or is at a tangent to a face. ' +
       'Reduce the diameter, move the point, or shorten the depth.' +
-      (typeof cause === 'string' ? ` The kernel says: ${cause}` : ''),
+      (typeof cause === 'string' ? ` ${cause}` : ''),
   });
 }
 

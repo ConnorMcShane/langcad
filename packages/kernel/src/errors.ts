@@ -220,12 +220,12 @@ export const LIKELY_CAUSE: Readonly<Record<string, string>> = {
 
 /** Cause for a value that is missing, not finite, or outside the range the kernel builds. */
 export const INPUT_CAUSE =
-  'A value is missing, not a finite number, or outside the range the kernel builds (1e-6 mm to 1e6 mm). Check the number and its unit (mm).';
+  'A value is missing, not a finite number, or outside the range the app builds (0.000001 mm to 1 km). Check the number and its unit (mm).';
 
 /** Cause for geometry with no length, area or direction: repeated points, zero-length segments, zero vectors. */
 export const DEGENERATE_CAUSE =
   'Two points coincide, or a segment, arc, or vector has no length. Remove the repeated point, or give the vector a length.';
 
 export function likelyCauseFor(feature: string): string {
-  return LIKELY_CAUSE[feature] ?? 'The kernel rejected the input. Check the parameters, then try a simpler input.';
+  return LIKELY_CAUSE[feature] ?? 'The step does not work with these values. Check the parameters, then try a simpler input.';
 }

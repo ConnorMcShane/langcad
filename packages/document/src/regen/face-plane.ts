@@ -85,7 +85,7 @@ export const FACE_MESSAGES = {
   axisTooShort: 'The face this sketch was placed on has turned so far that the sketch\'s direction on it is no longer reliable. Place the sketch on the face again.',
   notInBody: 'That face is not part of this body.',
   sharedName: 'Two faces of this body share one name, so the sketch cannot tell them apart.',
-  noDirection: 'The kernel did not report the direction of this face.',
+  noDirection: 'The direction of this face could not be found.',
 } as const;
 
 export type FaceResolution =

@@ -52,10 +52,10 @@ export function parseLengthMm(text: string): LengthParse {
     return refuse(`"${src}" is not a length.`);
   }
   if (mm < LENGTH_LIMITS_MM.min) {
-    return refuse(`${formatMm(mm)} mm is below the smallest length the kernel builds, ${formatMm(LENGTH_LIMITS_MM.min)} mm.`);
+    return refuse(`${formatMm(mm)} mm is below the smallest length the app builds, ${formatMm(LENGTH_LIMITS_MM.min)} mm.`);
   }
   if (mm > LENGTH_LIMITS_MM.max) {
-    return refuse(`${formatMm(mm)} mm is above the largest length the kernel builds, ${formatMm(LENGTH_LIMITS_MM.max)} mm.`);
+    return refuse(`${formatMm(mm)} mm is above the largest length the app builds, ${formatMm(LENGTH_LIMITS_MM.max)} mm.`);
   }
   return { ok: true, mm };
 }

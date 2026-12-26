@@ -204,7 +204,7 @@ test.describe('typed lengths and the kernel worker', () => {
     await page.getByTestId('sample-part').click();
     await expect.poll(async () => (await hook(page).state()).status).toBe('ok');
     await setDepth(page, '0.0000001 mm');
-    await expect(page.getByTestId('param-error-depth')).toContainText('below the smallest length the kernel builds');
+    await expect(page.getByTestId('param-error-depth')).toContainText('below the smallest length the app builds');
     expect(await topOf(page)).toBeCloseTo(20, 3);
     expect(errors).toEqual([]);
   });

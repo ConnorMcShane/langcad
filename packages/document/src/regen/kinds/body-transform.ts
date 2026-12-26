@@ -59,7 +59,7 @@ export async function transformBody(step: BodyStep, ctx: EvalContext, transformO
 function stepFailure(step: BodyStep, err: unknown): unknown {
   if (!isKernelFailure(err)) return err;
   const kernelCause = (err as { likelyCause?: unknown }).likelyCause;
-  const likelyCause = typeof kernelCause === 'string' && kernelCause.length > 0 ? `${step.cause} The kernel says: ${kernelCause}` : step.cause;
+  const likelyCause = typeof kernelCause === 'string' && kernelCause.length > 0 ? `${step.cause} ${kernelCause}` : step.cause;
   return new FeatureFailure({
     state: 'error',
     code: 'KERNEL_FAILED',

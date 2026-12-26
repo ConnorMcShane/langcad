@@ -100,14 +100,14 @@ async function read(pick: MeasurePick, gen: number): Promise<void> {
   const built = modelling.builtModel();
   const body = built.bodies.find((b) => b.bodyId === pick.bodyId);
   if (!body) return fail('This body is not shown any more. Pick it again.');
-  if (!built.kernel.measure) return fail('The kernel cannot read this geometry.');
+  if (!built.kernel.measure) return fail('This cannot be measured.');
   try {
     const geometry: RawMeasure = await built.kernel.measure(body.token, pick.kind, pick.index);
     if (gen !== generation) return;
     update(pick.id, { status: 'ready', readouts: describeItem(geometry), geometry, message: null });
     settleRelation();
   } catch (err) {
-    fail(err instanceof Error ? err.message : 'The kernel could not measure this.');
+    fail(err instanceof Error ? err.message : 'This could not be measured.');
   }
 }
 
@@ -141,13 +141,13 @@ export async function shortestOf(a: MeasurePick, b: MeasurePick): Promise<{ valu
   const ba = built.bodies.find((x) => x.bodyId === a.bodyId);
   const bb = built.bodies.find((x) => x.bodyId === b.bodyId);
   if (!ba || !bb) return { value: null, error: 'A body of these picks is not shown any more. Pick again.' };
-  if (!built.kernel.distance) return { value: null, error: 'The kernel cannot give the shortest distance.' };
+  if (!built.kernel.distance) return { value: null, error: 'The shortest distance cannot be measured here.' };
   if (ba.sessionId !== bb.sessionId) return { value: null, error: 'These two bodies cannot be measured together yet.' };
   try {
     const value = await built.kernel.distance(ba.token, a.kind, a.index, bb.token, b.kind, b.index);
     return { value, error: null };
   } catch (err) {
-    return { value: null, error: err instanceof Error ? err.message : 'The kernel could not give the shortest distance.' };
+    return { value: null, error: err instanceof Error ? err.message : 'The shortest distance could not be measured.' };
   }
 }
 

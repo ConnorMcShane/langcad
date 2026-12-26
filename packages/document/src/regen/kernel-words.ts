@@ -8,8 +8,8 @@ const WORDS: Readonly<Record<string, string>> = {
   DEGENERATE_GEOMETRY:
     'A part of the shape has no length or no area. Check that no two points coincide, and that the profile does not lie along the path.',
   SELF_INTERSECTING_PROFILE: 'The profile crosses itself. Redraw it so that its outline does not cross.',
-  INVALID_PROFILE: 'The profile is not a closed shape the kernel can use. Close its outline, with no gaps.',
-  UNSUPPORTED_OPERATION: 'The kernel cannot do this combination yet. Change one of the options.',
+  INVALID_PROFILE: 'The profile is not a closed shape. Close its outline, with no gaps.',
+  UNSUPPORTED_OPERATION: 'The app cannot do this combination yet. Change one of the options.',
   SELF_INTERSECTING_PATH: 'The path crosses itself. A sweep needs a path that does not cross or fold back on itself.',
   BEND_TOO_TIGHT:
     'The path bends more tightly than the profile is wide, so the sweep would fold over itself. Use a gentler bend, a smaller profile, or a round corner where the path turns.',
@@ -34,16 +34,16 @@ const WORDS: Readonly<Record<string, string>> = {
   IMPORT_TOO_LARGE: 'The file is too large to import. Export a smaller file, or split the model into parts, and import it again.',
   EXPORT_FAILED: 'The file could not be written. Check the export options.',
   CANCELLED: 'The step was cancelled before it finished.',
-  WORKER_CRASHED: 'The modelling worker stopped. The model is unchanged; try the step again.',
+  WORKER_CRASHED: 'The part of the app that builds shapes stopped. The model is unchanged; try the step again.',
   UNKNOWN_TOKEN: 'A body this step needs is no longer available. Rebuild the model.',
-  KERNEL_INTERNAL: 'The kernel failed inside a step. Try a slightly different size.',
+  KERNEL_INTERNAL: 'Something went wrong inside this step. Try a slightly different size.',
   THICKEN_FAILED: 'The faces could not be thickened by this amount. Try a smaller thickness, fewer faces, or the other direction.',
   DRAFT_FAILED: 'The draft could not be made on these faces. Check that no face is parallel to the pull, and that the neutral plane crosses the faces.',
   SHEET_FAILED: 'The sheet could not be made from these curves. Check that the curves join end to end, with no curve of zero length.',
 };
 
 /** The sentence for any kernel failure without one of its own. */
-export const GENERAL_KERNEL_WORDS = 'The kernel could not finish this step. Nothing changed. Check the sizes and the shapes, then try again.';
+export const GENERAL_KERNEL_WORDS = 'The app could not finish this step. Nothing changed. Check the sizes and the shapes, then try again.';
 
 /** The plain sentence for a kernel reason. Unknown or missing reasons get the general sentence. */
 export function plainReason(reason: unknown): string {

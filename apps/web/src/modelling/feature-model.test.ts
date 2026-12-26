@@ -6,8 +6,8 @@ const sample: ModelDocument = blockWithHolePart(emptyDocument());
 
 describe('plainFailure', () => {
   it('removes the repeated feature label, so "Fillet: fillet: operation failed" reads once', () => {
-    expect(plainFailure('fillet: operation failed', 'Fillet')).toBe('The kernel could not complete this step.');
-    expect(plainFailure('Fillet: fillet: operation failed', 'Fillet')).toBe('The kernel could not complete this step.');
+    expect(plainFailure('fillet: operation failed', 'Fillet')).toBe('The app could not complete this step.');
+    expect(plainFailure('Fillet: fillet: operation failed', 'Fillet')).toBe('The app could not complete this step.');
   });
 
   it('keeps the rest of a real message, starting with a capital', () => {
@@ -29,7 +29,7 @@ describe('featureStatus', () => {
     expect(featureStatus(sample, f1, undefined).label).toBe('Waiting to rebuild');
     const failed = featureStatus(sample, f1, { state: 'error', code: 'KERNEL_FAILED', message: 'fillet: operation failed', likelyCause: 'Too big.' });
     expect(failed.tone).toBe('error');
-    expect(failed.detail).toBe('The kernel could not complete this step. Too big.');
+    expect(failed.detail).toBe('The app could not complete this step. Too big.');
   });
 
   it('names the feature that blocks, not its id', () => {

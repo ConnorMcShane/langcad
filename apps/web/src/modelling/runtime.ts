@@ -50,7 +50,7 @@ export const readKept = (sha256: string): Promise<Uint8Array | undefined> => imp
 let inspector: ((format: ImportFormat, bytes: Uint8Array) => Promise<ImportInspection>) | null = null;
 
 export function inspectImportFile(format: ImportFormat, bytes: Uint8Array): Promise<ImportInspection> {
-  if (!inspector) return Promise.reject(new Error('The kernel is not started yet.'));
+  if (!inspector) return Promise.reject(new Error('The app is still starting.'));
   return inspector(format, bytes);
 }
 

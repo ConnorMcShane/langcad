@@ -203,7 +203,7 @@ export function checkScalar(text: string, expected: Dimension, env: Env): Scalar
   // Zero and negative lengths have their own messages; this is for a positive length too small to build.
   if (!c.ok || expected !== LENGTH || c.value <= 0 || c.value >= LENGTH_LIMITS_MM.min) return c;
   // The kernel cannot build a feature smaller than its smallest length; the message says so in the user's own terms.
-  return { ok: false, message: `${text.trim()} is below the smallest length the kernel builds, ${LENGTH_LIMITS_MM.min.toFixed(6)} mm.` };
+  return { ok: false, message: `${text.trim()} is below the smallest length the app builds, ${LENGTH_LIMITS_MM.min.toFixed(6)} mm.` };
 }
 
 function checkScalarUnderLimit(text: string, expected: Dimension, env: Env): ScalarCheck {

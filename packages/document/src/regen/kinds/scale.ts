@@ -13,7 +13,7 @@ export async function evalScale(f: ScaleFeature, ctx: EvalContext): Promise<Outc
       label: 'Scale',
       target: f.target,
       copy: f.copy,
-      cause: 'The factor may be so small that the body would flatten, or so large that the body runs past the kernel size limit.',
+      cause: 'The factor may be so small that the body would flatten, or so large that the body runs past the size limit of 1 km.',
     },
     ctx,
     () => {

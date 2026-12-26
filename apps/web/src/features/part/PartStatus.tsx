@@ -21,7 +21,7 @@ export function partStatusLines({ status, kernelRestarts, busy, rebuilding = fal
   if (rebuilding) parts.push('Rebuilding the part.');
   else if (status === 'empty') parts.push('Empty part.');
   if (status === 'failed') parts.push('Rebuild failed. The last valid model is shown.');
-  if (kernelRestarts > 0) parts.push(`The kernel was restarted ${kernelRestarts} time${kernelRestarts === 1 ? '' : 's'}.`);
+  if (kernelRestarts > 0) parts.push(`The part of the app that builds shapes was restarted ${kernelRestarts} time${kernelRestarts === 1 ? '' : 's'}.`);
   return parts;
 }
 

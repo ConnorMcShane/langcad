@@ -13,6 +13,7 @@
 import { ANGLE, type BodyOperation, DIMENSIONLESS, type ExtrudeFeature, LENGTH, type LoftFeature, type PatternFeature, type PlaneFrame, type RevolveFeature, type SweepFeature } from '@cad/language';
 import { isKernelFailure, type KernelOp, type ProfileRegion, type ProfileCurve, type OutSubshape, type ShapeToken } from '../contracts/kernel';
 import { type EvalContext, type Outcome, FeatureFailure, fail, scalar, outputOf, refuseUnsewn } from './step-context';
+import { plainReason } from './kernel-words';
 import { selectProfiles } from './selected-profiles';
 import { extrudeRange, revolveSolid } from './extrude-revolve';
 import type { Solid } from './solids';
@@ -307,9 +308,9 @@ export function instanceFailure(f: PatternFeature, where: string, err: unknown):
     state: 'error',
     code: 'KERNEL_FAILED',
     kernelCode: err.code,
-    message: `pattern "${f.name}": ${where} could not be built: ${err.message}`,
+    message: `pattern "${f.name}": ${where} could not be built: ${plainReason((err as { reason?: unknown }).reason)}`,
     likelyCause:
       'The instance overlaps another feature, runs past an edge, or is at a tangent to a face. Reduce the count, change the spacing, or move the feature.' +
-      (typeof cause === 'string' ? ` The kernel says: ${cause}` : ''),
+      (typeof cause === 'string' ? ` ${cause}` : ''),
   });
 }

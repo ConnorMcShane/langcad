@@ -144,7 +144,7 @@ export async function runPrintCheckNow(): Promise<void> {
     if (!(kernel instanceof KernelGeometry)) throw new ExportError('EXPORT_FAILED', 'This kernel cannot check parts.', 'the print check');
     const client = kernel.client;
     if (bodies.some((b) => b.sessionId !== client.sessionId)) {
-      throw new ExportError('STALE_MODEL', 'The kernel was restarted, so the model has to be built again. Build it, then check.', 'the print check');
+      throw new ExportError('STALE_MODEL', 'The part of the app that builds shapes was restarted, so the model has to be built again. Build it, then check.', 'the print check');
     }
     const settings = printSettingsStore.getState().settings;
     const parts: SerializedPart[] = [];

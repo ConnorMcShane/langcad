@@ -189,7 +189,7 @@ export function plainFailure(message: string, featureName?: string): string {
       break;
     }
   }
-  if (text === '' || text === 'operation failed') return 'The kernel could not complete this step.';
+  if (text === '' || text === 'operation failed') return 'The app could not complete this step.';
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

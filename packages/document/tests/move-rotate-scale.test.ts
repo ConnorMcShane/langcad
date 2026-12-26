@@ -287,7 +287,7 @@ describe('a kernel refusal is a typed error that names the step and its likely c
   it.each([
     ['move', withSteps(move(1, 'f2', '10 mm', '0 mm', '0 mm')), 'Move 1', 'closed solid'],
     ['rotate', withSteps(rotate(2, 'f2', Z, '90 deg')), 'Rotate 2', 'closed solid'],
-    ['scale', withSteps(scale(3, 'f2', '2')), 'Scale 3', 'kernel size limit'],
+    ['scale', withSteps(scale(3, 'f2', '2')), 'Scale 3', 'size limit of 1 km'],
   ] as const)('a %s the kernel refuses is KERNEL_FAILED, names the step, and gives a likely cause', async (_kind, doc, name, causeWords) => {
     const kernel2 = new FakeKernel({ failWhen: (op) => (op.op === 'transform' ? 'the transform is refused' : undefined) });
     const regen = new Regenerator({ kernel: kernel2, solver: new FakeSolver() });

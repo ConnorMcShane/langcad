@@ -58,7 +58,7 @@ describe('parseLengthMm', () => {
   it('a value below the kernel minimum is refused with the minimum, not written', () => {
     const r = parseLengthMm('0.0000001 mm');
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.message).toContain(`below the smallest length the kernel builds, ${formatMm(LENGTH_LIMITS_MM.min)} mm`);
+    if (!r.ok) expect(r.message).toContain(`below the smallest length the app builds, ${formatMm(LENGTH_LIMITS_MM.min)} mm`);
   });
 
   it('a value above the kernel maximum is refused', () => {

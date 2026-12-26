@@ -57,7 +57,7 @@ test('Cancel stops a long rebuild, restarts the kernel once, keeps the last mode
   expect(await hookCall(page, (h) => h.modelling().kernelRestarts)).toBe(1);
   // The last completed model is still shown: the body is the old depth.
   expect(await topOf(page)).toBeCloseTo(20, 3);
-  await expect(page.getByTestId('part-status')).toContainText('The kernel was restarted 1 time.');
+  await expect(page.getByTestId('part-status')).toContainText('The part of the app that builds shapes was restarted 1 time.');
 
   // Rebuild builds the document again, at the new depth.
   await page.getByTestId('rebuild-button').click();

@@ -156,7 +156,7 @@ export async function exportPart(input: ExportInput, choice: ExportChoice, optio
   if (bodies.some((b) => b.sessionId !== client.sessionId)) {
     throw new ExportError(
       'STALE_MODEL',
-      'The kernel was restarted, so the model has to be built again. Build it, then export.',
+      'The part of the app that builds shapes was restarted, so the model has to be built again. Build it, then export.',
       partNames,
       'The geometry worker stopped and its bodies were lost.',
     );

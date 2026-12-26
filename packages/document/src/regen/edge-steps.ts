@@ -77,7 +77,7 @@ export async function evalEdgeOp(f: FilletFeature | ChamferFeature, ctx: EvalCon
  * first and filleting the rim after works for radii below the wall thickness, so that order is the suggestion.
  */
 export const SHELL_AFTER_FILLET_HINT =
-  'A fillet or chamfer touches the open face, and the kernel cannot shell the solid at this thickness. Shell first, then fillet the rim: ' +
+  'A fillet or chamfer touches the open face, and the solid cannot be shelled at this thickness. Shell first, then fillet the rim: ' +
   'in tests with a 2 mm wall, radii of 0.5 to 1.5 mm built and a radius equal to the wall did not.';
 
 /** True when an edge joins the given face to a fillet or chamfer face. Edge keys are "faceA&faceB"; blend faces carry "/gen:". */

@@ -157,7 +157,7 @@ export const PRINT_CHECK_LIMITS: readonly string[] = [
   'Overhangs are read from the display facets of the part. Support is not computed: the check gives the area of the overhang, not where supports belong.',
   'Only round holes are checked for size. Slots and other shapes are not.',
   'The bed fit looks at one part at a time, turned flat on the plate in steps of 1 degree. How several parts lie together is up to your slicer.',
-  'The closed-surface check reads the display mesh. The kernel validity check reads the exact shape.',
+  'The closed-surface check reads the shape as it is shown. The check for a sound solid reads the exact shape.',
 ];
 
 /** Runs every check on each part, one part after another. Chunks of work yield to the event loop, so a cancel gets through. */
@@ -185,10 +185,10 @@ async function checkPart(part: PrintPart, options: PrintOptions, hooks: PrintHoo
   const welded = weld(m);
   const edges = edgeStatus(m, welded);
   const lumps = lumpCount(m, welded);
-  if (!part.kernelValid) problems.push({ kind: 'valid', text: 'The kernel reports this solid as not valid. Its shape is not sound, so the slicer may reject it.', at: null });
+  if (!part.kernelValid) problems.push({ kind: 'valid', text: 'The shape of this solid is not sound, so the slicer may reject it.', at: null });
   if (triangleCount(m) === 0) {
     // Nothing to print: no surface, so no bed, walls or overhangs to measure.
-    problems.push({ kind: 'closed', text: 'The part has no surface to print. Its shape tessellated to nothing.', at: null });
+    problems.push({ kind: 'closed', text: 'The part has no surface to print. Its shape came out empty.', at: null });
     progress(1, 'Part done');
     await hooks.pause();
     return emptyReport(part, problems, started);
