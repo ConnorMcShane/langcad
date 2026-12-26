@@ -3,7 +3,7 @@
 import { createsBody, writesBody } from '../graph/graph';
 import type { Feature, Id, ModelDocument } from '../schema/types';
 import type { Joint } from './joints';
-import { type GearShape, type PulleyShape, type WormShape, type RackShape } from './sketch';
+import { type GearShape, type PulleyShape, type WormShape, type RackShape, type SizePlace } from './sketch';
 import { type Diag, type Program, type SourceSpan, type Statement, type Value } from './syntax';
 
 /** A length as the document stores it, and its value now (mm). */
@@ -42,6 +42,8 @@ export interface Compiled {
   readonly shows: ReadonlyMap<Statement, Id>;
   /** Per sketch, the points and circles whose place is a guess, with where it stands in the text. A `raw` sketch is not listed. */
   readonly guesses: ReadonlyMap<Id, ReadonlyMap<Id, SourceSpan>>;
+  /** Per sketch, its dimensions with where their size stands in the text. */
+  readonly sizes: ReadonlyMap<Id, ReadonlyMap<Id, SizePlace>>;
   /** Per sketch, the gears and pulleys it draws, by name. */
   readonly wheels: ReadonlyMap<Id, { readonly gears: ReadonlyMap<string, GearShape>; readonly pulleys: ReadonlyMap<string, PulleyShape> }>;
 }

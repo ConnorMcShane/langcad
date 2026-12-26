@@ -4,7 +4,7 @@ import { ANGLE, DIMENSIONLESS, ExpressionError, LENGTH, dimEquals, evaluateSourc
 import type { Configuration, Feature, Id, ModelDocument, Parameter, ScalarInput } from '../schema/types';
 import { COMMON_ARGS, OP_BY_NAME, closest, editDistance, type ArgSpec, type OpSpec } from './catalog';
 import type { Joint } from './joints';
-import { SketchBuilder, fmt } from './sketch';
+import { SketchBuilder, fmt, type SizePlace } from './sketch';
 import { type Diag, type Fix, type SourceSpan, type Statement, type Value, quoteName } from './syntax';
 import { type Compiled, type Len, type SheetMark, type Expected, type Drawn, type MotorShaft, CompileFailure, type Bound, unitHint } from './compile-types';
 
@@ -18,6 +18,7 @@ export abstract class Values {
   readonly features: Feature[] = [];
   readonly env = new Map<string, Num>();
   readonly guesses = new Map<Id, ReadonlyMap<Id, SourceSpan>>();
+  readonly sizes = new Map<Id, ReadonlyMap<Id, SizePlace>>();
   readonly steps = new Map<Id, Statement>();
   readonly params = new Map<string, Statement>();
   protected readonly parameters: Parameter[] = [];

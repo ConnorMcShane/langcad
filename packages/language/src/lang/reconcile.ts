@@ -10,7 +10,7 @@ import { compileProgram, type Compiled } from './compile';
 import { mergeStep } from './merge-step';
 import { printFeature, printModel, printParam, printVariant, rawParam, rawStep } from './print';
 import { createsBody } from '../graph/graph';
-import type { Configuration, Feature, ModelDocument, Parameter } from '../schema/types';
+import type { Configuration, Feature, ModelDocument, Parameter, SketchConstraint, SketchFeature } from '../schema/types';
 import type { SourceSpan, Statement } from './syntax';
 import { fmt, type GearShape, type PulleyShape } from './sketch';
 import { quoteName, type Value } from './syntax';
@@ -118,8 +118,26 @@ export interface Difference {
   readonly other: boolean;
 }
 
+/**
+ * The history without the places of labels that the program has no words for: those of the sizes in a rect(...) or a grid(...). A label
+ * that is dragged out of the way changes nothing of the part, so the shape is not written out for it.
+ */
+function withoutLabels(c: Compiled, doc: ModelDocument): ModelDocument {
+  const silent = (f: Feature, k: SketchConstraint): boolean => k.labelOffset !== undefined && c.sizes.get(f.id)?.get(k.id)?.labelled === false;
+  if (!doc.features.some((f) => f.kind === 'sketch' && f.constraints.some((k) => silent(f, k)))) return doc;
+  return { ...doc, features: doc.features.map((f) => (f.kind !== 'sketch' ? f : { ...f, constraints: f.constraints.map((k) => { if (!silent(f, k)) return k; const { labelOffset: _, ...rest } = k; return rest; }) })) };
+}
+
+/** The same steps with the labels where the person has put them. */
+function withLabels(doc: ModelDocument, from: ModelDocument): ModelDocument {
+  const placed = new Map(from.features.flatMap((f) => (f.kind === 'sketch' ? f.constraints.flatMap((k) => (k.labelOffset ? [[`${f.id}/${k.id}`, k.labelOffset] as const] : [])) : [])));
+  if (placed.size === 0) return doc;
+  return { ...doc, features: doc.features.map((f) => (f.kind !== 'sketch' ? f : { ...f, constraints: f.constraints.map((k) => (placed.has(`${f.id}/${k.id}`) ? { ...k, labelOffset: placed.get(`${f.id}/${k.id}`)! } : k)) })) };
+}
+
 /** What a compiled program and a history do not share. Empty sets and `other: false` when they are one model. */
-export function differences(c: Compiled, doc: ModelDocument): Difference {
+export function differences(c: Compiled, given: ModelDocument): Difference {
+  const doc = withoutLabels(c, given);
   const p = new Map(c.document.parameters.map((x) => [x.name, x]));
   const f = new Map(c.document.features.map((x) => [x.id, x]));
   const params = new Set(doc.parameters.filter((x) => !p.has(x.name) || !sameParam(x, p.get(x.name)!)).map((x) => x.name));
@@ -183,14 +201,21 @@ function causesOf(doc: ModelDocument, differ: ReadonlySet<string>): string[] {
  * worm, the pulley at the end of a belt, the teeth of a gear. So the change is written into the text, and the text is read again.
  * Undefined when nothing follows, or when the change cannot be written as it was meant: then the history stays as it was edited.
  */
-export function follow(source: string, edited: ModelDocument): { readonly source: string; readonly document: ModelDocument } | undefined {
-  const before = compileProgram(source, { id: edited.id });
+export function follow(source: string, given: ModelDocument): { readonly source: string; readonly document: ModelDocument } | undefined {
+  const before = compileProgram(source, { id: given.id });
   if (!before.ok) return undefined;
+  const more = following(source, before, withoutLabels(before, given));
+  return more && { source: more.source, document: withLabels(more.document, given) };
+}
+
+function following(source: string, before: Compiled, edited: ModelDocument): { readonly source: string; readonly document: ModelDocument } | undefined {
   const alone = onTheirOwn(source, before, edited);
   if (alone !== undefined) return alone;
   const old = before;
   const asked = differences(old, edited);
   if (asked.params.size === 0 && asked.features.size === 0) return undefined;
+  const sized = asked.params.size === 0 && !asked.other ? withSizes(source, old, edited, asked.features) : undefined;
+  if (sized) return sized;
   const text = assemble(source, old, edited, asked.features, asked.params, new Set(), new Set(), new Set());
   const now = compileProgram(text, { id: edited.id });
   if (!now.ok) return undefined;
@@ -198,6 +223,63 @@ export function follow(source: string, edited: ModelDocument): { readonly source
   if (left.features.size === 0 || left.other || left.params.size > 0 || [...left.features].some((id) => asked.features.has(id))) return undefined;
   const own = inOwnWords(source, old, now.document, asked.features, (words) => assemble(source, old, edited, asked.features, asked.params, new Set(), new Set(), new Set(), words));
   return { source: own ?? text, document: now.document };
+}
+
+/** The size of a dimension, or undefined for a constraint without one. */
+const sizeOf = (k: SketchConstraint['constraint'] | undefined): string | undefined => (k && 'value' in k ? k.value.expr : undefined);
+
+/** The dimensions of a sketch that are said in one place of the text, such as the holes of a grid: each with all of its kind. */
+export function sizesTogether(source: string, sketch: string): ReadonlyMap<string, readonly string[]> {
+  const byPlace = new Map<number, string[]>();
+  for (const [id, { span }] of compileProgram(source).sizes.get(sketch) ?? []) byPlace.set(span.start, [...(byPlace.get(span.start) ?? []), id]);
+  return new Map([...byPlace.values()].filter((ids) => ids.length > 1).flatMap((ids) => ids.map((id) => [id, ids] as const)));
+}
+
+/**
+ * Sizes that were changed in a sketch, written where the program says them. A shape such as rect(...) or grid(...) keeps its form, and
+ * what it says goes on being so: a rect stays about its center, and all the copies of a grid get the new size. What else was changed
+ * in the same visit to the sketch is written after that. Undefined when no size was changed, or when one has no place in the text.
+ */
+function withSizes(source: string, c: Compiled, edited: ModelDocument, changed: ReadonlySet<string>): { readonly source: string; readonly document: ModelDocument } | undefined {
+  const base = moveGuesses(source, c, edited);
+  const old = base === source ? c : compileProgram(base, { id: edited.id });
+  const texts = new Map<number, { span: SourceSpan; text: string }>();
+  /** The edited sketches with their old sizes. */
+  const before = new Map<string, SketchFeature>();
+  for (const id of changed) {
+    const [was, now] = [old.document, edited].map((d) => d.features.find((f) => f.id === id));
+    if (was?.kind !== 'sketch' || now?.kind !== 'sketch') return undefined;
+    const kept = new Map(was.constraints.map((k) => [k.id, k]));
+    const constraints: SketchConstraint[] = [];
+    for (const k of now.constraints) {
+      const [from, to] = [sizeOf(kept.get(k.id)?.constraint), sizeOf(k.constraint)];
+      if (from === undefined || to === undefined || from === to) {
+        constraints.push(k);
+        continue;
+      }
+      const span = old.sizes.get(id)?.get(k.id)?.span;
+      if (!span || (texts.get(span.start)?.text ?? to) !== to) return undefined;
+      texts.set(span.start, { span, text: to });
+      constraints.push({ ...k, constraint: { ...k.constraint, value: { expr: from } } } as SketchConstraint);
+    }
+    before.set(id, { ...now, constraints });
+  }
+  if (texts.size === 0) return undefined;
+  const written = [...texts.values()].sort((a, b) => b.span.start - a.span.start).reduce((t, { span, text }) => t.slice(0, span.start) + text + t.slice(span.start + t.slice(span.start, span.end).trimEnd().length), base);
+  const now = compileProgram(written, { id: edited.id });
+  if (!now.ok || differences(now, edited).other) return undefined;
+  let more = false;
+  const features = now.document.features.map((f): Feature => {
+    const sketch = before.get(f.id);
+    const was = old.document.features.find((x) => x.id === f.id);
+    if (!sketch || was?.kind !== 'sketch' || f.kind !== 'sketch' || sameFeature(sketch, was, old.guesses.get(f.id))) return f;
+    more = true;
+    // What was not touched is what the text says now. The rest is as it was edited.
+    const [then, says] = [was, f].map((x) => new Map(x.constraints.map((k) => [k.id, k])));
+    return { ...sketch, constraints: sketch.constraints.map((k) => (then!.has(k.id) && says!.has(k.id) && same(k, then!.get(k.id)) ? says!.get(k.id)! : k)) };
+  });
+  const document = { ...now.document, features };
+  return { source: more ? reconcile(written, document) : written, document };
 }
 
 /** The settings that a wheel with its own place says anew, or has no use for. */
@@ -281,9 +363,10 @@ function inOwnWords(base: string, old: Compiled, doc: ModelDocument, changed: It
 }
 
 /** The program for a history, written into `base` with as few changed statements as possible. */
-export function reconcile(start: string | null, doc: ModelDocument): string {
+export function reconcile(start: string | null, given: ModelDocument): string {
   let base = start;
-  let old = base === null ? null : compileProgram(base, { id: doc.id });
+  let old = base === null ? null : compileProgram(base, { id: given.id });
+  const doc = old ? withoutLabels(old, given) : given;
   if (base !== null && old) {
     const moved = moveGuesses(base, old, doc);
     if (moved !== base) {

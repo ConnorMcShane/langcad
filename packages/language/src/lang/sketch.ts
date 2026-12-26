@@ -19,6 +19,12 @@ import type { Bound, Len } from './compile-types';
 import { closest, OP_BY_NAME, OPS, type OpSpec } from './catalog';
 import type { Statement, Value, SourceSpan } from './syntax';
 
+/** Where the size of a dimension stands in the text. `labelled`: it is a line of its own, which can also say where its label is. */
+export interface SizePlace {
+  readonly span: SourceSpan;
+  readonly labelled: boolean;
+}
+
 export interface SketchData {
   readonly id: Id;
   readonly entities: SketchEntity[];
@@ -28,6 +34,8 @@ export interface SketchData {
   readonly groups: Map<string, Id[]>;
   /** Points and circles placed only by constraints, with where their guess stands in the text. Everything else follows from stated sizes. */
   readonly guesses: Map<Id, SourceSpan>;
+  /** Dimensions, with where their size stands in the text. The copies of a grid or a ring share one place. */
+  readonly sizes: Map<Id, SizePlace>;
   onFace: boolean;
   /** The gears drawn here, for the ones that run with them. */
   readonly gears: Map<string, GearShape>;
@@ -174,7 +182,7 @@ export class SketchBuilder {
     onFace: boolean,
     frame?: PlaneFrame,
   ) {
-    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), onFace, gears: new Map(), racks: new Map(), pulleys: new Map(), worms: new Map(), turns: new Map(), frame };
+    this.data = { id, entities: [], extra: [], constraints: [], groups: new Map(), guesses: new Map(), sizes: new Map(), onFace, gears: new Map(), racks: new Map(), pulleys: new Map(), worms: new Map(), turns: new Map(), frame };
   }
 
   build(block: readonly Statement[]): void {
@@ -223,7 +231,7 @@ export class SketchBuilder {
     return id;
   }
 
-  private add(constraint: SketchConstraintKind, id?: string, enabled = true, label?: { dx: number; dy: number }): void {
+  private add(constraint: SketchConstraintKind, id?: string, enabled = true, label?: { dx: number; dy: number }, size?: Value, labelled = false): void {
     let n = id;
     for (let i = this.data.constraints.length + 1; n === undefined; i++) {
       const t = `k${i}`;
@@ -231,6 +239,7 @@ export class SketchBuilder {
     }
     this.used.add(n);
     this.data.constraints.push({ id: n, enabled, constraint, ...(label ? { labelOffset: label } : {}) });
+    if (size) this.data.sizes.set(n, { span: size.span, labelled });
   }
 
   private pinned(id: Id, [x, y]: Spot, construction = false): Id {
@@ -355,8 +364,8 @@ export class SketchBuilder {
         const size = d ? half(this.c.positive(d, 'the diameter')) : r ? this.c.positive(r, 'the radius') : this.c.length(g!);
         this.take(name);
         this.data.entities.push({ id: name, kind: 'circle', center: c, radius: size.num, ...(construction ? { construction: true } : {}) });
-        if (d) this.add({ kind: 'diameter', entity: name, value: this.c.scalar(d, 'length') });
-        else if (r) this.add({ kind: 'radius', entity: name, value: this.c.scalar(r, 'length') });
+        if (d) this.add({ kind: 'diameter', entity: name, value: this.c.scalar(d, 'length') }, undefined, true, undefined, d);
+        else if (r) this.add({ kind: 'radius', entity: name, value: this.c.scalar(r, 'length') }, undefined, true, undefined, r);
         else this.data.guesses.set(name, g!.span);
         this.group(name, [name]);
         return;
@@ -517,12 +526,13 @@ export class SketchBuilder {
       // One held corner, level sides and two sizes: the form a person would draw, so the sizes stay editable in the sketch.
       const p = [this.pinned(`${name}_p1`, [x0, y0]), this.addPoint(`${name}_p2`, x0.num + w.num, y0.num), this.addPoint(`${name}_p3`, x0.num + w.num, y0.num + h.num), this.addPoint(`${name}_p4`, x0.num, y0.num + h.num)];
       const lines = names.map((n, i) => this.line(n, p[i]!, p[(i + 1) % 4]!, construction));
+      const [across, up] = sizeValue.t === 'tuple' ? sizeValue.items : [];
       this.add({ kind: 'horizontal', line: lines[0]! });
       this.add({ kind: 'vertical', line: lines[1]! });
       this.add({ kind: 'horizontal', line: lines[2]! });
       this.add({ kind: 'vertical', line: lines[3]! });
-      this.add({ kind: 'horizontalDistance', a: { entity: p[0]!, point: 'self' }, b: { entity: p[1]!, point: 'self' }, value: { expr: w.text } });
-      this.add({ kind: 'verticalDistance', a: { entity: p[1]!, point: 'self' }, b: { entity: p[2]!, point: 'self' }, value: { expr: h.text } });
+      this.add({ kind: 'horizontalDistance', a: { entity: p[0]!, point: 'self' }, b: { entity: p[1]!, point: 'self' }, value: { expr: w.text } }, undefined, true, undefined, across);
+      this.add({ kind: 'verticalDistance', a: { entity: p[1]!, point: 'self' }, b: { entity: p[2]!, point: 'self' }, value: { expr: h.text } }, undefined, true, undefined, up);
       this.group(name, lines);
       return;
     }
@@ -1066,7 +1076,7 @@ export class SketchBuilder {
   private constraint(op: string, id: string | undefined, b: Bound): void {
     const label = b.get('label');
     const off = label?.t === 'tuple' && label.items.length === 2 ? { dx: this.c.number(label.items[0]!), dy: this.c.number(label.items[1]!) } : undefined;
-    const done = (k: SketchConstraintKind): void => this.add(k, id !== undefined ? this.checked(id) : undefined, !b.flag('reference'), off);
+    const done = (k: SketchConstraintKind): void => this.add(k, id !== undefined ? this.checked(id) : undefined, !b.flag('reference'), off, b.get('value'), true);
     const len = (n: string): ScalarInput => this.c.scalar(b.need(n), 'length');
     switch (op) {
       case 'horizontal':

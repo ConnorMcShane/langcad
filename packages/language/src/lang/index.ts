@@ -1,6 +1,6 @@
 export { bodyMap, compileProgram, titleOf, type Compiled, type SheetMark, type SheetView, type CompileOptions } from './compile';
 export { parseProgram, positionOf, quoteName, type Diag, type Fix, type Program, type SourceSpan, type Statement } from './syntax';
-export { differences, follow, printProgram, reconcile, type Difference } from './reconcile';
+export { differences, follow, printProgram, reconcile, sizesTogether, type Difference } from './reconcile';
 export { printAxis, printFeature } from './print';
 export { jointLines, printJoint, withJoint, withoutJoint, type JointKind, type JointLine } from './joint-lines';
 export { BELT_WIDE, drawnWheels, gearLines, withGears, type DrawnWheel, type GearChoice, type GearKind } from './gear-lines';

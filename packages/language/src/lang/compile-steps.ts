@@ -150,6 +150,7 @@ export abstract class Steps extends Places {
         if (this.errorCount() > errors) throw new CompileFailure(null);
         this.sketches.set(base.id, s.data);
         this.guesses.set(base.id, s.data.guesses);
+        this.sizes.set(base.id, s.data.sizes);
         const imported = b.get('imported');
         const f: SketchFeature = { ...base, kind: 'sketch', plane, entities: s.data.entities, constraints: s.data.constraints, ...(s.data.extra.length > 0 ? { extraEntities: s.data.extra } : {}), ...(imported ? { importedFrom: this.file(imported) } : {}) };
         return f;

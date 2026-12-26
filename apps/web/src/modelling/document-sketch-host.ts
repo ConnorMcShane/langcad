@@ -14,7 +14,7 @@
 //   - A drag is transient: its frames are previews that are never stored (dragStates). dragEnd makes one operation.
 //   - Finish commits the preview of the confirmed model as one document undo step. Cancel discards the preview, so the
 //     document is exactly as it was. Undo and redo inside the sketch step through the host's own accepted operations.
-import { addFeature, editFeature, type Feature, type ModelDocument, type PlaneRef, type SketchFeature, type SketchOutput, type SizeScope, type SolveRequest } from '@cad/document';
+import { addFeature, editFeature, sizesTogether, type Feature, type ModelDocument, type PlaneRef, type SketchFeature, type SketchOutput, type SizeScope, type SolveRequest } from '@cad/document';
 import { sizeScopeOf } from './size-scope';
 import { storedPartsOf, withEditorModel } from './sketch-parts';
 import { normaliseExpr, entityRefs, constraintTouches } from '../sketch/host/memory-host';
@@ -48,6 +48,8 @@ function paramsOf(s: { paramValues: unknown; paramIssues: unknown }): { values: 
 export type SketchDocumentPort = Pick<ModellingController, 'preview' | 'discardPreview' | 'getState' | 'edit' | 'sketchDrag'> & {
   /** Told when the document changes (a parameter edited over the open sketch, or an undo). Optional for simple ports. */
   subscribe?(listener: () => void): () => void;
+  /** The program, to know which sizes it says in one place. */
+  programSource?(): string;
 };
 
 /** The sketch being edited. `isNew` is true when the sketch is not in the document yet. */
@@ -318,6 +320,8 @@ export class DocumentSketchHost implements SketchHost {
     );
   }
 
+  private together: ReadonlyMap<Id, readonly Id[]> | undefined;
+
   editDimension(constraintId: Id, expr: string): SubmitResult {
     const unitOf = (m: SketchModel) => {
       const c = m.constraints.find((x) => x.id === constraintId);
@@ -328,6 +332,9 @@ export class DocumentSketchHost implements SketchHost {
     // The same rule as placing a dimension: a value that is zero, negative or not a length or angle is refused here,
     // with its reason, so the shape keeps its last good state instead of failing to solve.
     const target = this.current.constraints.find((x) => x.id === constraintId);
+    // The holes of a grid have one size in the program, so they change together.
+    this.together ??= sizesTogether(this.port.programSource?.() ?? '', this.target.sketchId);
+    const all = new Set(this.together.get(constraintId) ?? [constraintId]);
     const parsed = parseDimensionValue(expr, target && 'value' in target.constraint && target.constraint.kind === 'angle' ? 'deg' : 'mm', this.sizeScope());
     if (!parsed.ok) return { ok: false, error: parsed.error };
     return this.submit(
@@ -342,7 +349,7 @@ export class DocumentSketchHost implements SketchHost {
         return {
           entities: m.entities,
           constraints: m.constraints.map((x) => {
-            if (x.id !== constraintId) return x;
+            if (!all.has(x.id)) return x;
             return { ...x, constraint: { ...x.constraint, value: { expr: text } } } as SketchConstraint;
           }),
         };

@@ -284,7 +284,7 @@ export class Compiler extends Steps {
     const problems = kindProblems(f);
     if (problems.length > 0) this.fail('BAD_RAW', problems.join(' '), data.span);
     this.features.push(f);
-    if (f.kind === 'sketch') this.sketches.set(f.id, { id: f.id, entities: [...f.entities], extra: [...(f.extraEntities ?? [])], constraints: [...f.constraints], groups: new Map(), guesses: new Map(), onFace: f.plane.kind === 'face', gears: new Map(), racks: new Map(), pulleys: new Map(), worms: new Map(), turns: new Map(), frame: this.frameOf(f.plane) });
+    if (f.kind === 'sketch') this.sketches.set(f.id, { id: f.id, entities: [...f.entities], extra: [...(f.extraEntities ?? [])], constraints: [...f.constraints], groups: new Map(), guesses: new Map(), sizes: new Map(), onFace: f.plane.kind === 'face', gears: new Map(), racks: new Map(), pulleys: new Map(), worms: new Map(), turns: new Map(), frame: this.frameOf(f.plane) });
     const body = createsBody(f) ? f.id : writesBody(f);
     if (body !== undefined) this.bodies.set(f.id, body);
   }
@@ -428,5 +428,5 @@ export function compileProgram(source: string, options: CompileOptions = {}): Co
   const c = new Compiler();
   c.run(source, program);
   const diagnostics = [...c.diags].sort((x, y) => x.span.start - y.span.start);
-  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, shows: c.shows, expected: c.expected, joints: c.joints, exploded: c.exploded, looks: c.looks, sheet: c.sheet, guesses: c.guesses, wheels: c.wheels };
+  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, shows: c.shows, expected: c.expected, joints: c.joints, exploded: c.exploded, looks: c.looks, sheet: c.sheet, guesses: c.guesses, sizes: c.sizes, wheels: c.wheels };
 }
