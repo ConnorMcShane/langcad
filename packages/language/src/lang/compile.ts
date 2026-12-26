@@ -37,7 +37,9 @@ export class Compiler extends Steps {
     this.diags.push(...program.diagnostics);
     for (const st of statements) if (st.kind === 'param' && st.name) this.pending.set(st.name.name, st);
     for (const st of statements) if (st.kind === 'param') this.param(st);
-    for (const st of statements) {
+    // What a gear does to a rack depends on what carries the gear, so gears(...) is read last, wherever it stands.
+    const isGears = (s: Statement): boolean => s.value.t === 'call' && s.value.path.length === 1 && s.value.path[0]!.name === 'gears';
+    for (const st of [...statements.filter((s) => !isGears(s)), ...statements.filter(isGears)]) {
       if (st.kind === 'param') continue;
       this.here = st.span;
       const n = this.features.length;
@@ -428,5 +430,5 @@ export function compileProgram(source: string, options: CompileOptions = {}): Co
   const c = new Compiler();
   c.run(source, program);
   const diagnostics = [...c.diags].sort((x, y) => x.span.start - y.span.start);
-  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: c.names, shows: c.shows, expected: c.expected, joints: c.joints, exploded: c.exploded, looks: c.looks, sheet: c.sheet, guesses: c.guesses, sizes: c.sizes, wheels: c.wheels };
+  return { document: c.document(options.id ?? 'doc-untitled'), diagnostics, ok: !diagnostics.some((d) => d.severity === 'error'), program: { ...program, statements: c.all }, steps: c.steps, params: c.params, names: [...c.names].sort((a, b) => a.span.start - b.span.start), shows: c.shows, expected: c.expected, joints: [...c.joints].sort((a, b) => a.span.start - b.span.start), exploded: c.exploded, looks: c.looks, sheet: c.sheet, guesses: c.guesses, sizes: c.sizes, wheels: c.wheels };
 }

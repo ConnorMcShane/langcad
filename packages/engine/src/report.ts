@@ -785,7 +785,8 @@ function rackHint(compiled: Compiled, h: { readonly a: string; readonly b: strin
   const made = (body: string, id: RegExp): boolean => compiled.document.features.some((f) => f.kind === 'extrude' && (writesBody(f) ?? f.id) === body && f.profiles.some((p) => sketch.get(p.sketchId)?.entities.some((e) => id.test(e.id))));
   const [gear, rack] = [[h.a, h.b], [h.b, h.a]].find(([x, y]) => made(x!, /_c$/) && !made(x!, /_pitch$/) && made(y!, /_pitch$/)) ?? [];
   if (gear === undefined || rack === undefined || compiled.joints.some((j) => j.kind === 'gears' && j.by === gear && j.body === rack)) return undefined;
-  return `The gear '${gear}' goes along the rack of '${rack}' and does not turn. Let it turn on its motor or its axle, in place of attach: hinge(${gear}, on: motor, axis: Z, at: (x, y, z)), and add below it gears(${gear}, ${rack}). Then it rolls along the rack.`;
+  const turns = compiled.joints.some((j) => j.kind === 'hinge' && j.body === gear);
+  return `The teeth of '${gear}' are in the rack of '${rack}', and nothing says that they run together. ${turns ? '' : `Let the gear turn on its motor or its axle, in place of attach: hinge(${gear}, on: motor, axis: Z, at: (x, y, z)). Then add`}${turns ? 'Add' : ''} this line: ${gear}_drive = gears(${gear}, ${rack}). On a carriage that slides on '${rack}' the gear then rolls along the rack.`;
 }
 
 function collisions(compiled: Compiled, m: MotionReport, solids: ReadonlyMap<string, Solid>): Diag[] {

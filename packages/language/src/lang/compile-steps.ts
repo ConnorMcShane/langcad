@@ -57,7 +57,7 @@ export abstract class Steps extends Places {
       const seen = new Set<Id>();
       for (const todo = [...on]; todo.length > 0; ) {
         const x = todo.pop()!;
-        if (x === body) this.fail('JOINT_CIRCLE', `'${body}' would be held by itself`, v.span, op === 'gears' && this.drawnIn(v, 'racks') ? 'For a gear that rolls along a rack that stands still, say first: carriage_slide = slider(carriage, on: the body with the rack, ...), attach(motor, to: carriage), and gear_turn = hinge(gear, on: motor). Below them comes gears(gear, the body with the rack).' : 'Say it the other way round, or leave out one of these joints. gears(gear, rack) comes below the hinge and the slider that carry the gear.');
+        if (x === body) this.fail('JOINT_CIRCLE', `'${body}' would be held by itself`, v.span, op === 'gears' && this.drawnIn(v, 'racks') ? 'For a gear that rolls along a rack that stands still, three joints carry the gear: slider(carriage, on: the body with the rack, ...), attach(motor, to: carriage), and hinge(gear, on: motor).' : 'Say it the other way round, or leave out one of these joints.');
         if (!seen.has(x)) todo.push(...this.restsOn(x));
         seen.add(x);
       }

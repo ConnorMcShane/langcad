@@ -138,6 +138,16 @@ drive = gears(pinion, gear_b)
       expect(b.report.motion!.travels[0]!.rolls).toEqual([{ body: 'small', on: 'base', turns: expect.closeTo(60 / (24 * Math.PI), 3) }]);
     }
   });
+  it('the order of the joints makes no difference', async () => {
+    const program = rolling('along: X, to: 30 mm', TURNS);
+    const lines = program.trimEnd().split('\n');
+    const joints = lines.slice(-3);
+    for (const order of [[2, 1, 0], [1, 2, 0], [0, 2, 1]]) {
+      const b = await buildProgram(engine, `${[...lines.slice(0, -3), ...order.map((i) => joints[i]!)].join('\n')}\n`);
+      expect(codes(b), order.join()).toEqual([]);
+      expect(b.report.motion!.travels[0]!.rolls).toHaveLength(1);
+    }
+  });
   it('it also rolls when it is fixed to an axle, and stops where the teeth end', async () => {
     const b = await buildProgram(engine, rolling('along: X, from: -200 mm, to: 200 mm', 'turn = hinge(axle, on: carriage, axis: Z, at: (0, 0, 7))\nfit = attach(small, to: axle)\ndrive = gears(small, base)', ''));
     expect(b.report.ok).toBe(true);
@@ -149,8 +159,10 @@ drive = gears(pinion, gear_b)
     const far = 8 * 2 * Math.PI;
     const b = await buildProgram(engine, rolling(`along: X, from: -${far} mm, to: ${far} mm`, 'fit = attach(small, to: carriage)'));
     expect(codes(b)).toContain('PARTS_COLLIDE');
-    expect(b.report.diagnostics.find((d) => d.code === 'PARTS_COLLIDE')!.hint).toMatch(/does not turn.*gears\(small, base\)/);
-    // The other order is refused with the right one, and a carriage across the rack is not taken for one along it.
+    expect(b.report.diagnostics.find((d) => d.code === 'PARTS_COLLIDE')!.hint).toMatch(/in place of attach.*gears\(small, base\)/);
+    const turns = await buildProgram(engine, rolling('along: X, to: 20 mm', TURNS.split('\n')[0]!));
+    expect(turns.report.diagnostics.find((d) => d.code === 'PARTS_COLLIDE')!.hint).toMatch(/Add this line: small_drive = gears\(small, base\)/);
+    // A gear that cannot turn is refused, with what is missing. A carriage across the rack is not taken for one along it.
     expect((await buildProgram(engine, rolling('along: X, to: 20 mm', 'fit = attach(small, to: carriage)\ndrive = gears(small, base)'))).report.diagnostics).toMatchObject([{ code: 'JOINT_CIRCLE', hint: expect.stringContaining('hinge(gear') }]);
     expect((await buildProgram(engine, rolling('along: Y, to: 20 mm', TURNS))).report.diagnostics.find((d) => d.code === 'JOINT_LOST')!.message).toMatch(/slides another way than the rack/);
   });
