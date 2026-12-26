@@ -665,7 +665,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - from: length. how far it goes back (default 0)
   - to: length, required. how far it goes
   - Example: `drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)`
-**gears** Two gears that drive each other, each about its own middle, two pulleys on one belt, a worm and its wheel, or a gear and the rack it slides. A gear with a hinge on a carriage, whose slider is on the body with the rack, rolls along that rack: gears(pinion, base). Both are extrudes of a sketch with a gear, a pulley or a rack, and the ratio follows from the teeth.
+**gears** Two gears that drive each other, each about its own middle, two pulleys on one belt, a worm and its wheel, or a gear and the rack it slides. A gear with a hinge on a carriage, rolls along a rack that stands still where the carriage slides: gears(pinion, bar). Both are extrudes of a sketch with a gear, a pulley or a rack, and the ratio follows from the teeth.
   - first (no name needed) body, required. the gear that is turned
   - second (no name needed) body, required. the gear, the pulley or the rack it drives
   - Example: `drive = gears(pinion, wheel)`

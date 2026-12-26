@@ -25,26 +25,30 @@ export abstract class Steps extends Places {
   }
 
   /**
-   * A gear on a carriage that slides on the body with the rack: the rack stands still, and the gear rolls along it. From the gear up to that
-   * body there is one hinge and then one slider, and all between them is fixed. Undefined when it is not built so.
+   * A gear on a carriage, and a rack that stands still where the carriage slides: the gear rolls along it. The rack is one piece with that
+   * body, or attached to it, or both stand on the ground. Between the gear and that body there is one hinge and then one slider, and the rest
+   * is fixed. Undefined when it is not built so.
    */
   private rollsOn(gear: Id, rack: Id): Rolls | undefined {
+    const holder = (body: Id): Joint | undefined => this.joints.find((x) => x.body === body && x.kind !== 'gears');
+    /** What a body is one with: the last one that it is attached to, or the ground. */
+    const base = (body: Id, left = this.joints.length): Id | null => {
+      const j = holder(body);
+      return !j ? null : j.kind === 'fixed' && left > 0 ? base(j.on, left - 1) : body;
+    };
     const seen = new Set<Id>();
     let [turns, carriage]: (Id | undefined)[] = [];
-    for (let at = gear; at !== rack; ) {
-      const j = this.joints.find((x) => x.body === at && x.kind !== 'gears');
-      if (!j || !('on' in j) || j.on === undefined || seen.has(at)) return undefined;
-      if (j.kind === 'hinge') {
-        if (turns !== undefined || carriage !== undefined) return undefined;
-        turns = at;
-      } else if (j.kind === 'slider') {
-        if (turns === undefined || carriage !== undefined) return undefined;
-        carriage = at;
-      }
+    let at: Id | undefined = gear;
+    while (at !== undefined && carriage === undefined) {
+      const j = holder(at);
+      if (!j || seen.has(at) || (j.kind === 'hinge' && turns !== undefined) || (j.kind === 'slider' && turns === undefined)) return undefined;
+      if (j.kind === 'hinge') turns = at;
+      else if (j.kind === 'slider') carriage = at;
       seen.add(at);
-      at = j.on;
+      at = 'on' in j ? j.on : undefined;
     }
-    return turns !== undefined && carriage !== undefined ? { turns, carriage } : undefined;
+    if (turns === undefined || carriage === undefined || seen.has(rack)) return undefined;
+    return base(rack) === (at === undefined ? null : base(at)) ? { turns, carriage } : undefined;
   }
 
   protected joint(op: string, base: { readonly id: Id; readonly span: SourceSpan }, b: Bound): Joint {
@@ -77,6 +81,8 @@ export abstract class Steps extends Places {
         const gear = this.gearOf(b.need('first'));
         const rolls = this.rollsOn(by, this.body(b.need('second')));
         const body = rolls ? this.body(b.need('second')) : free(b.need('second'), [by], true);
+        const held = rolls ? undefined : this.joints.find((x) => x.body === body && x.kind === 'fixed');
+        if (held?.kind === 'fixed' && !this.joints.some((x) => x.body === held.on)) this.warn('RACK_HELD', `'${body}' is attached to '${held.on}', which stands still, so this gear cannot slide it`, base.span, `Leave out '${held.id}', and the gear slides the rack. Or let the gear roll along the rack: its motor or axle on a carriage, with slider(carriage, on: ${held.on}, ...) and hinge(gear, on: motor).`);
         const { module, pressure } = bar.shape;
         if (Math.abs(module.num - gear.gear.module.num) > 1e-9 || Math.abs(pressure - gear.gear.pressure) > 1e-9) this.fail('BAD_SIZE', 'this gear and this rack cannot run together: their teeth differ', base.span, 'Draw the rack with meets: and the name of this gear.');
         const axis: JointAxis = { kind: 'ref', ref: { kind: 'sketchLine', sketchId: bar.sketchId, lineId: `${bar.name}_pitch` } };

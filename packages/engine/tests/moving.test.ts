@@ -151,6 +151,25 @@ drive = gears(pinion, gear_b)
     expect(await ways(`${free}${wall('right', 50)}`)).toEqual([{ drive: 'run', ways: ['-X'] }]);
     expect(await ways(`${free}${wall('right', 50)}${wall('left', -50)}`)).toBeUndefined();
   });
+  it('a rack that is a part of its own, attached to what the carriage slides on or standing beside it, is rolled along too', async () => {
+    const own = (joint: string): string => rolling('along: X, from: -30 mm, to: 30 mm', TURNS.replace('gears(small, base)', 'gears(small, bar)')).replace(', join: base)', ')') + joint;
+    for (const joint of ['rack_fit = attach(bar, to: base)\n', '']) {
+      const b = await buildProgram(engine, own(joint));
+      expect(codes(b), joint).toEqual([]);
+      expect(b.report.motion!.travels[0]!.rolls).toMatchObject([{ body: 'small', on: 'bar' }]);
+    }
+    // A rack that goes along with the carriage is no rack to roll along.
+    expect(codes(await buildProgram(engine, own('rack_fit = attach(bar, to: carriage)\n')))).not.toEqual([]);
+    // The gear stands still, and so does the rack: its teeth are in the way.
+    const held = await buildProgram(engine, rack(20, '', `${box('floor', 0, 0, -4, [120, 160, 4])}fit = attach(bar, to: floor)\ndrive = gears(small, bar)\n`));
+    expect(codes(held)).toEqual(['RACK_HELD', 'PARTS_COLLIDE']);
+  });
+  it('a part that is no gear is not taken for one beside a rack', async () => {
+    const cap = `cap_plane = plane(YZ, offset: 40 mm)\ncap_s = sketch(on: cap_plane) {\n r = rect(center: (0, 3), size: (60, 5))\n hole_c = circle(center: (24, 3), diameter: 2 mm)\n}\ncap = extrude(cap_s, distance: 4 mm)\n`;
+    const b = await buildProgram(engine, `${rolling('along: X, to: 20 mm', TURNS)}${cap}cap_run = slider(cap, on: base, along: X, to: 5 mm)\n`);
+    expect(b.report.ok).toBe(true);
+    expect(b.report.diagnostics.filter((d) => d.hint?.includes('hinge(cap'))).toEqual([]);
+  });
   it('the order of the joints makes no difference', async () => {
     const program = rolling('along: X, to: 30 mm', TURNS);
     const lines = program.trimEnd().split('\n');

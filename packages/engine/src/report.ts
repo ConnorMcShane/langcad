@@ -785,8 +785,10 @@ function cableHint(compiled: Compiled, o: { readonly a: string; readonly b: stri
 /** A gear that is taken along a rack and does not turn. Its teeth are drawn, so it is known what is missing: a hinge, and gears(...). */
 function rackHint(compiled: Compiled, h: { readonly a: string; readonly b: string }): string | undefined {
   const sketch = new Map(compiled.document.features.flatMap((f) => (f.kind === 'sketch' ? [[f.id, f] as const] : [])));
-  const made = (body: string, id: RegExp): boolean => compiled.document.features.some((f) => f.kind === 'extrude' && (writesBody(f) ?? f.id) === body && f.profiles.some((p) => sketch.get(p.sketchId)?.entities.some((e) => id.test(e.id))));
-  const [gear, rack] = [[h.a, h.b], [h.b, h.a]].find(([x, y]) => made(x!, /_c$/) && !made(x!, /_pitch$/) && made(y!, /_pitch$/)) ?? [];
+  const made = (body: string, has: (sketchId: string) => boolean): boolean => compiled.document.features.some((f) => f.kind === 'extrude' && (writesBody(f) ?? f.id) === body && f.profiles.some((p) => has(p.sketchId)));
+  const teeth = (id: string): boolean => (compiled.wheels.get(id)?.gears.size ?? 0) > 0;
+  const bar = (id: string): boolean => sketch.get(id)?.entities.some((e) => e.id.endsWith('_pitch')) === true;
+  const [gear, rack] = [[h.a, h.b], [h.b, h.a]].find(([x, y]) => made(x!, teeth) && !made(x!, bar) && made(y!, bar)) ?? [];
   if (gear === undefined || rack === undefined || compiled.joints.some((j) => j.kind === 'gears' && j.by === gear && j.body === rack)) return undefined;
   const turns = compiled.joints.some((j) => j.kind === 'hinge' && j.body === gear);
   return `The teeth of '${gear}' are in the rack of '${rack}', and nothing says that they run together. ${turns ? '' : `Let the gear turn on its motor or its axle, in place of attach: hinge(${gear}, on: motor, axis: Z, at: (x, y, z)). Then add`}${turns ? 'Add' : ''} this line: ${gear}_drive = gears(${gear}, ${rack}). On a carriage that slides on '${rack}' the gear then rolls along the rack.`;

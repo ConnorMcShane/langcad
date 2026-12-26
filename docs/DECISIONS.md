@@ -739,7 +739,7 @@ The report warns with `CABLE_SHORT` when, somewhere in the range of the joints, 
 
 **Date:** 2026-12-26. **Status:** accepted.
 
-**Decision.** `gears(pinion, base)` has a second meaning, which follows from the joints above it. When the gear has a hinge on something that is fixed to a carriage, and the slider of that carriage is on the body with the rack, the rack stands still and the gear rolls along it. The slider is what is set, and the gear turns with it. It stops where the teeth end. In all other cases the gear slides the rack, as before.
+**Decision.** `gears(pinion, base)` has a second meaning, which follows from the joints above it. When the gear has a hinge on something that is fixed to a carriage, and the rack stands still where that carriage slides (one piece with that body, attached to it, or both on the ground), the rack stays and the gear rolls along it. The slider is what is set, and the gear turns with it. It stops where the teeth end. In all other cases the gear slides the rack, as before.
 
 **Why.** Before this, such a program was refused, because the base would have been held by itself. A camera slider, a lift and a sliding gate all work this way, and a model could only draw them with a gear that does not turn. No new word is needed: with these joints nothing else can be meant.
 
