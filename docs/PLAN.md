@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 04:05
+Updated: 2026-12-26 07:15
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 07:15 | A STEP file from another program often holds a loose surface beside its solids. One was enough to make the whole import impossible to cut, round or combine, or to give a wrong volume. Now the solids come in, and the step says how many surfaces were left out |
 | 2026-12-26 04:05 | Thicken works on one of several loose pieces too, and a sketch can start on such a face. The program names the piece, as in `sketch(on: faces(pegs.top, near: ...))` |
 | 2026-12-26 01:05 | Shell works on a step that makes several loose pieces, such as two pegs from one sketch. A click on a face takes the piece that was clicked (`faces(pegs.top, near: ...)`), and only that piece is hollowed. Before, the step was added and then failed. A shell that cannot be made no longer advises a smaller thickness where that does not help |
 | 2026-12-25 23:32 | A change in the app leaves the lines that name a part as you wrote them: in their place, with their comments. They were moved to the end each time |

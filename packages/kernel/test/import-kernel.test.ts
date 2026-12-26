@@ -8,7 +8,7 @@ import { KernelSession, type ImportPhase } from '../src/session.js';
 import { KernelError } from '../src/errors.js';
 import { MAX_IMPORT_BYTES } from '../src/import/limits.js';
 import { close } from './helpers.js';
-import { binaryStl, cubeTriangles, makeZip, modelXml, stepInchesWithNames, stepNestedAssembly, threeMf, torusTriangles } from './support/files.js';
+import { binaryStl, cubeTriangles, makeZip, modelXml, stepInchesWithNames, stepNestedAssembly, stepWithLooseSheets, threeMf, torusTriangles } from './support/files.js';
 
 let s: KernelSession;
 beforeAll(async () => {
@@ -71,6 +71,29 @@ describe('STEP with names, colours and inches', () => {
     close(r.bounds.max[1], 65, 1e-6, 1e-3);
     close(r.bounds.min[0], -2, 1e-6, 1e-3);
     close(r.bounds.min[1], 0, 0, 1e-3);
+    await s.release(r.shape);
+  });
+
+  it('leaves loose surfaces beside the solids out, so the solids can be worked on, and says how many', async () => {
+    const bytes = new TextEncoder().encode(await stepWithLooseSheets());
+    const before = s.stats().liveHandles;
+    const r = await s.importFile({ format: 'step', units: 'mm', bytes });
+    expect(r).toMatchObject({ sewn: true, solids: 2, leftOut: 2 });
+    expect(r.faces).toHaveLength(12);
+    close(r.volume, 2000, 1e-9);
+    // The body is a solid like any other: a block can be cut from it.
+    const cut = await s.run({ op: 'box', x: 5, y: 5, z: 5 }, []);
+    const left = await s.run({ op: 'cut' }, [r.shape, cut.shape]);
+    close(left.volume, 1875, 1e-9);
+    for (const t of [left.shape, cut.shape, r.shape]) await s.release(t);
+    expect(s.stats().liveHandles).toBe(before);
+  });
+
+  it('keeps a file that holds only a surface', async () => {
+    const r = await s.importFile({ format: 'step', units: 'mm', bytes: new TextEncoder().encode(await stepWithLooseSheets(false)) });
+    expect(r).toMatchObject({ sewn: false, solids: 0, volume: 0 });
+    expect(r.faces).toHaveLength(1);
+    expect(r.leftOut).toBeUndefined();
     await s.release(r.shape);
   });
 

@@ -8,7 +8,7 @@ import { type BooleanFeature, emptyDocument, type Feature, type ImportFeature, t
 import { sha256HexBytes } from '../src/core/sha256';
 import type { BlobSource } from '../src/contracts/kernel';
 import { RealKernel, volumeOf } from './support/real-kernel';
-import { cubeStl, stepInchesNamed } from './support/import-files';
+import { cubeStl, stepInchesNamed, stepWithSheet } from './support/import-files';
 
 let kernel: RealKernel;
 const regens: Regenerator[] = [];
@@ -76,6 +76,14 @@ describe('Import: STEP with names, colours and inches', () => {
     expect(body.sewn).toBe(true);
     expect(body.volume).toBeCloseTo(50.8 * 25.4 * 12.7 + 6.35 ** 3, 0);
     expect(volumeOf(kernel, body.token)).toBeCloseTo(body.volume!, 0);
+  });
+
+  it('says in the list when loose surfaces of the file were left out', async () => {
+    const bytes = await stepWithSheet();
+    const store = blobStore([bytes]);
+    const r = await newRegen().regenerate(docWith([importFeature('imp', 'cube.step', 'step', 'mm', bytes)]), { generation: 1, blobs: store.source });
+    expect(r.current.features.get('imp')).toEqual({ state: 'ok', summary: '1 solid: Cube. 1 loose surface in the file left out' });
+    expect(r.current.bodies.get('imp')).toMatchObject({ sewn: true, solids: 1 });
   });
 
   it('a second regeneration of the same document does not read the file or the kernel again for the import', async () => {

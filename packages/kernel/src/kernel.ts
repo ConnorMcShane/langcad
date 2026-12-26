@@ -875,15 +875,32 @@ export class Kernel {
    * The parts of a STEP file, each with its name and colour (XCAF). The shapes are read in millimetres: OCCT converts the
    * file's own unit. Each part's handle is kept by the scope, so the caller releases it.
    */
-  importStepParts(text: string, s: Scope): ImportPart[] {
+  importStepParts(text: string, s: Scope): { parts: ImportPart[]; leftOut: number } {
     if (text.trim().length === 0) throw invalid('importStep', 'the STEP text is empty');
     const parts = this.#occt.xcafParts(text);
     if (parts.length === 0) throw new KernelError({ reason: 'IMPORT_FAILED', feature: 'importStep', message: 'the STEP file holds no part' });
-    return parts.map((p) => {
-      const handle = s.keep(p.shape);
-      const solids = this.#occt.subShapeCount(handle, 'solid');
-      return { name: p.name, ...(p.colour ? { colour: p.colour } : {}), solids, sewn: solids > 0 && this.#occt.isValid(handle), handle };
+    // Loose surfaces beside solids are left behind by the program that wrote the file. With them the body is no closed solid, and
+    // nothing could be cut or combined, so they are left out and counted. A file of surfaces only is kept as it is.
+    const count = parts.map((p) => this.#occt.subShapeCount(p.shape, 'solid'));
+    const clean = count.some((n) => n > 0);
+    let leftOut = 0;
+    const kept = parts.flatMap((p, i): ImportPart[] => {
+      const solids = count[i]!;
+      let handle = p.shape;
+      if (clean) {
+        const inside = this.#occt.subShapes(p.shape, 'solid').map((h) => s.own(h));
+        const loose = this.#occt.subShapeCount(p.shape, 'face') - inside.reduce((n, h) => n + this.#occt.subShapeCount(h, 'face'), 0);
+        if (loose > 0) {
+          leftOut += loose;
+          s.own(p.shape);
+          if (solids === 0) return [];
+          handle = solids === 1 ? inside[0]! : this.#occt.compound(inside);
+        }
+      }
+      s.keep(handle);
+      return [{ name: p.name, ...(p.colour ? { colour: p.colour } : {}), solids, sewn: solids > 0 && this.#occt.isValid(handle), handle }];
     });
+    return { parts: kept, leftOut };
   }
 
   /**

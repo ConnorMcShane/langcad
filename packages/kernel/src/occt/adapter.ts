@@ -479,7 +479,16 @@ export class OcctAdapter {
   }
 
   volume(h: Handle): number {
-    return this.measure(() => this.#k.getVolume(h as never));
+    const of = (x: Handle): number => this.measure(() => this.#k.getVolume(x as never));
+    if (this.shapeType(h) !== 'compound') return of(h);
+    // A compound can hold a loose sheet beside its solids, as a STEP file can. The library counts that in and gives a wrong number.
+    // With no solid in it, as a mesh that was only read, it is measured as it is.
+    const solids = this.subShapes(h, 'solid');
+    try {
+      return solids.length === 0 ? of(h) : solids.reduce((sum, solid) => sum + of(solid), 0);
+    } finally {
+      for (const solid of solids) this.release(solid);
+    }
   }
   area(h: Handle): number {
     return this.measure(() => this.#k.getSurfaceArea(h as never));

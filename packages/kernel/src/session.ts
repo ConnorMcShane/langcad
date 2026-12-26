@@ -382,6 +382,7 @@ export class KernelSession implements GeometryKernel {
     const held: Handle[] = [];
     const parts: ImportPart[] = [];
     let token: ShapeToken | undefined;
+    let leftOut = 0;
     try {
       hooks.progress?.('reading');
       await turn(hooks);
@@ -389,7 +390,9 @@ export class KernelSession implements GeometryKernel {
         const text = decodeText(bytes, 'STEP');
         if (!text.startsWith('ISO-10303')) throw importError('importStep', 'the file does not start like a STEP file');
         hooks.progress?.('faces');
-        for (const p of this.#kernel.scoped((s) => this.#kernel.importStepParts(text, s))) {
+        const read = this.#kernel.scoped((s) => this.#kernel.importStepParts(text, s));
+        leftOut = read.leftOut;
+        for (const p of read.parts) {
           parts.push(p);
           held.push(p.handle);
         }
@@ -432,7 +435,8 @@ export class KernelSession implements GeometryKernel {
       await turn(hooks);
       const sewn = parts.every((p) => p.sewn);
       token = this.#issue({ handle: body });
-      return this.#finishImported(token, body, parts, sewn);
+      const made = this.#finishImported(token, body, parts, sewn);
+      return leftOut > 0 ? { ...made, leftOut } : made;
     } catch (e) {
       if (token !== undefined) this.#tokens.delete(token);
       for (const h of held) this.#kernel.release(h);

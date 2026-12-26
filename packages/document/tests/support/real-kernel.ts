@@ -186,7 +186,7 @@ export class RealKernel implements GeometryKernel {
       case 'import': {
         // The session's import reads the file in the kernel; its result already carries parts and sewn.
         const r = await this.session.importFile({ format: op.format, units: op.units, bytes: op.bytes });
-        return { ...this.wrap(r), parts: r.parts, sewn: r.sewn };
+        return { ...this.wrap(r), parts: r.parts, sewn: r.sewn, ...(r.leftOut ? { leftOut: r.leftOut } : {}) };
       }
       case 'offsetFaces':
         return this.wrap(await this.session.run({ op: 'offsetFaces', faces: op.faces.map(addr), distance: op.distance } as never, inputs));

@@ -37,3 +37,13 @@ export async function stepInchesNamed(): Promise<Uint8Array> {
   doc.addShape(k.translate(k.makeBox(6.35, 6.35, 6.35), 76.2, 0, 0), { name: 'Pin', color: [0, 0, 1] });
   return new TextEncoder().encode(doc.exportSTEP({ unit: 'inch' }));
 }
+
+/** A cube, and a loose sheet beside it, as other programs often leave in a file. */
+export async function stepWithSheet(): Promise<Uint8Array> {
+  const { OcctKernel } = await import('occt-wasm');
+  const k = await OcctKernel.init();
+  const doc = k.createXCAFDocument();
+  doc.addShape(k.makeBox(10, 10, 10), { name: 'Cube' });
+  doc.addShape(k.translate(k.makeRectangle(8, 8), 0, 0, 30), { name: 'Sheet' });
+  return new TextEncoder().encode(doc.exportSTEP({ unit: 'mm' }));
+}

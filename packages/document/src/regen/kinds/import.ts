@@ -31,7 +31,11 @@ export async function evalImport(f: ImportFeature, ctx: EvalContext): Promise<Ou
     sewn: r.sewn !== false,
     ...(r.parts ? { parts: r.parts } : {}),
   };
-  return { state: { state: 'ok', summary: summaryOf(body) }, out: outputOf([body]) };
+  return { state: { state: 'ok', summary: summaryOf(body) + leftOutWords(r.leftOut) }, out: outputOf([body]) };
+}
+
+function leftOutWords(n = 0): string {
+  return n === 0 ? '' : `. ${n} loose ${n === 1 ? 'surface' : 'surfaces'} in the file left out`;
 }
 
 /** What the tree says about an imported body: its solids and their names, or why it cannot be cut or combined. */

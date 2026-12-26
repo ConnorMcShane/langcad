@@ -115,6 +115,8 @@ export interface KernelResult {
   readonly parts?: readonly ImportedPart[];
   /** Imported files only. False when the body is not a closed solid: it is shown and measured by its box, and never cut or combined. */
   readonly sewn?: boolean;
+  /** STEP files only: how many loose surfaces beside the solids were left out. */
+  readonly leftOut?: number;
 }
 
 export type BooleanKind = 'fuse' | 'cut' | 'intersect';

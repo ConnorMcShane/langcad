@@ -73,6 +73,8 @@ export interface KernelResult {
    * it is shown and can be measured by its box, and must never be cut or combined.
    */
   sewn?: boolean;
+  /** STEP files only: how many loose surfaces beside the solids were left out. */
+  leftOut?: number;
 }
 
 /** One part of an imported file. `colour` is sRGB in 0..1, present when the file gives one. */

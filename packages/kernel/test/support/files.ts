@@ -194,3 +194,20 @@ export async function stepNestedAssembly(): Promise<string> {
   doc.addReference(machine, arm, { matrix: [0, -1, 0, 0, 1, 0, 0, 50, 0, 0, 1, 0] });
   return doc.exportSTEP({ unit: 'mm' });
 }
+
+/**
+ * A STEP file as other programs leave it: a 10 mm cube, a second part that is a cube with a loose sheet in it, and a sheet by
+ * itself. `solids: false` writes the sheet only.
+ */
+export async function stepWithLooseSheets(solids = true): Promise<string> {
+  const { OcctKernel } = await import('occt-wasm');
+  const k = await OcctKernel.init();
+  const doc = k.createXCAFDocument();
+  const sheet = (x: number) => k.translate(k.makeRectangle(8, 8), x, 0, 30);
+  if (solids) {
+    doc.addShape(k.makeBox(10, 10, 10), { name: 'Cube' });
+    doc.addShape(k.makeCompound([k.translate(k.makeBox(10, 10, 10), 40, 0, 0), sheet(40)]), { name: 'Mixed' });
+  }
+  doc.addShape(sheet(80), { name: 'Sheet' });
+  return doc.exportSTEP({ unit: 'mm' });
+}
