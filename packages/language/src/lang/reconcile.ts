@@ -389,21 +389,29 @@ function assemble(base: string | null, old: Compiled | null, doc: ModelDocument,
     if (line !== undefined) anew.set(s, line);
     return line !== undefined;
   });
+  // A line about a step that was moved down, such as the attach of a screw, goes down with it: it follows the last step it names.
+  const ahead = new Set(doc.features.map((f) => f.id));
+  const held: Statement[] = [];
+  const putName = (st: Statement): void => {
+    const names = new Set((src!.of.get(st)!.text.match(/\w+/g) ?? []).filter((w) => w !== st.name?.name));
+    if ([...names].some((w) => ahead.has(w) || held.some((h) => h !== st && h.name?.name === w))) {
+      held.push(st);
+      return;
+    }
+    putLater(st.span.start);
+    put(st, anew.get(st) ?? null, false);
+  };
   for (const f of doc.features) {
     const own = old?.steps.get(f.id);
-    while (own && waiting[0] && waiting[0].span.start < own.span.start) {
-      putLater(waiting[0].span.start);
-      put(waiting[0], anew.get(waiting.shift()!) ?? null, false);
-    }
+    while (own && waiting[0] && waiting[0].span.start < own.span.start) putName(waiting.shift()!);
     const fresh = raw.has(f.id) ? rawStep(f) : printed.has(f.id) || !old?.steps.has(f.id) ? (reworded?.get(f.id) ?? printFeature(doc, f)) : null;
     putLater(own?.span.start ?? 0, fresh ?? '');
     put(own, fresh, true);
+    ahead.delete(f.id);
+    for (const st of held.splice(0)) putName(st);
     if (rollbackOf(doc) === f.id) out += '\nrollback()\n';
   }
-  for (const st of waiting) {
-    putLater(st.span.start);
-    put(st, anew.get(st) ?? null, false);
-  }
+  for (const st of waiting) putName(st);
   putLater(Infinity);
   const shows = [...shown.values()].flatMap((b) => (lastShow.has(b.id) ? [] : (show(b) ?? [])));
   if (shows.length > 0) out += `\n${shows.join('\n')}\n`;

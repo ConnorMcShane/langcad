@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compileProgram, reconcile } from '@cad/language';
 import type { ModelDocument } from '@cad/language';
+import { moveFeature } from '../src/edit/commands';
 
 const folder = new URL('../../engine/examples/', import.meta.url);
 const off = (doc: ModelDocument, id: string): ModelDocument => ({ ...doc, features: doc.features.map((f) => (f.id === id ? { ...f, suppressed: true } : f)) });
@@ -42,5 +43,24 @@ l = extrude(s, distance: t)
     expect(text).toContain('distance: t');
     expect(text.indexOf('param t')).toBeLessThan(text.indexOf('b = extrude'));
     expect(compileProgram(text).ok).toBe(true);
+  });
+
+  it('a step that is moved down takes the lines about it along', () => {
+    const source = `model("M")
+s = sketch(on: XY) { r = rect(center: (0, 0), size: (20, 20)) }
+b = extrude(s, distance: 5 mm)
+screws = screw("M3", length: 8 mm, at: (0, 0, 5))
+screws_fit = attach(screws, to: b)
+nuts = nut("M3", at: (0, 0, 0))
+nuts_fit = attach(nuts, to: b)
+`;
+    const { document } = compileProgram(source);
+    const text = reconcile(source, moveFeature(document, 'screws', 3));
+    expect(compileProgram(text).ok).toBe(true);
+    const lines = text.split('\n').filter((l) => l !== '');
+    expect([...lines].sort()).toEqual(source.split('\n').filter((l) => l !== '').sort());
+    expect(lines.findIndex((l) => l.startsWith('screws_fit'))).toBe(lines.findIndex((l) => l.startsWith('screws =')) + 1);
+    // And back up again.
+    expect(reconcile(text, document).split('\n').filter((l) => l !== '').sort()).toEqual([...lines].sort());
   });
 });
