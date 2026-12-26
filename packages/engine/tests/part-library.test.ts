@@ -75,6 +75,20 @@ turning = bearing("F608", at: (200, 0, 6))
     }
   });
 
+  it('says how far to move when a Pi and a screen are in each other, and that is enough', async () => {
+    const build = (at: string) => buildProgram(engine, `model("A")\nscreen = part("touch-display-5", turn: 90 deg, at: (0, 0, 40 mm))\npi = part("raspberry-pi-5", at: (${at}))\n`);
+    const told = (await build('0, 0, 14 mm')).report.diagnostics.find((d) => d.code === 'PARTS_OVERLAP')!;
+    expect(told.hint).toMatch(/^Both are bought, so neither can be cut: move one\./);
+    expect(told.hint).not.toContain('cut what it needs');
+    const [, by, sign, axis] = /'pi' ([\d.]+) mm towards (-?)([XYZ])/.exec(told.hint!)!;
+    const step = Number(by) * (sign ? -1 : 1);
+    const place = [0, 0, 14].map((x, k) => `${x + ('XYZ'[k] === axis ? step : 0)} mm`).join(', ');
+    expect((await build(place)).report.diagnostics.filter((d) => d.code === 'PARTS_OVERLAP')).toEqual([]);
+    // It is the shortest: a good deal less is not enough.
+    const short = [0, 0, 14].map((x, k) => `${x + ('XYZ'[k] === axis ? step * 0.7 : 0)} mm`).join(', ');
+    expect((await build(short)).report.diagnostics.map((d) => d.code)).toContain('PARTS_OVERLAP');
+  });
+
   it('is searched by the assistant with a tool, and not in its guide', async () => {
     let source = '';
     const bench = new CadWorkbench({ engine, source: () => source, apply: (s: string) => { source = s; } } as unknown as ConstructorParameters<typeof CadWorkbench>[0]);

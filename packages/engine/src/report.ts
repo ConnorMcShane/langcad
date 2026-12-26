@@ -11,7 +11,7 @@ import { holdNothing } from './holds-nothing';
 import { insertHoles } from './inserts';
 import { beltsOf, describePart, frameOnFace, isoMetricHole, isTextPiece, toLocal, MOTORS, MATERIALS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape, plainReason } from '@cad/document';
 
-import { meantOverlaps, takeApart, type FitStep } from './exploded';
+import { dirOf, meantOverlaps, nearestWay, partedBy, takeApart, type FitStep } from './exploded';
 import { looksOf } from './looks';
 import { partHints, partsList, valueIn, weigh, weightText, withWeights, type PartLine } from './parts';
 import { onShafts, shaftLine, slipping, type OnShaft } from './shaft';
@@ -701,6 +701,21 @@ function screwHint(compiled: Compiled, o: { readonly a: string; readonly b: stri
   return h ? `A screw makes no hole. For ${h.designation} cut one of ${h.clearance.normal} mm that it passes through, or ${h.tapDrill} mm that its thread bites into, along its whole length, and room for its head.` : undefined;
 }
 
+/** For two bought parts, such as a board and a screen: neither can be cut, so what helps is how far one has to go. */
+function moveHint(compiled: Compiled, o: { readonly a: string; readonly b: string }, solids: ReadonlyMap<string, Solid>): string | undefined {
+  const [a, b] = [solids.get(o.a), solids.get(o.b)];
+  const stiff = compiled.document.features.filter((x) => x.kind === 'standardPart' && (x.id === o.a || x.id === o.b) && (x.part === 'part' || x.part === 'motor'));
+  if (!a || !b || stiff.length < 2) return undefined;
+  const [first, second] = partedBy(b, a);
+  if (!first) return undefined;
+  const part = stiff.find((x) => x.kind === 'standardPart' && x.part === 'part');
+  const sizes = part?.kind === 'standardPart' ? describePart(part.size) : '';
+  // A little more than what was measured, so that they do not touch.
+  const far = (x: number): string => `${n(Math.ceil((x + 0.5) * 2) / 2)} mm`;
+  const other = nearestWay(dirOf(first.way).map((x) => 0 - x) as unknown as readonly [number, number, number]);
+  return `Both are bought, so neither can be cut: move one. The shortest way: '${o.b}' ${far(first.by)} towards ${first.way}, or '${o.a}' as far towards ${other}${second ? `. Next: '${o.b}' ${far(second.by)} towards ${second.way}` : ''}. Move its posts, holes and cables along.${sizes ? ` ${sizes}` : ''}`;
+}
+
 /** For two gears that run together with tooth on tooth: each was put in its place by hand, and nothing turned one to fit the other. */
 function teethHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
   const j = compiled.joints.find((x) => x.kind === 'gears' && !x.rack && ((x.body === o.a && x.by === o.b) || (x.body === o.b && x.by === o.a)));
@@ -760,10 +775,10 @@ function cableHint(compiled: Compiled, o: { readonly a: string; readonly b: stri
   return f && `A cable ends at the face of a socket and goes round parts: move its via places, or cut room for it: channel(${o.a === f.id ? o.b : o.a}, cable: ${f.id}, open: Z), or without open: for a hole through a wall.`;
 }
 
-function collisions(compiled: Compiled, m: MotionReport): Diag[] {
+function collisions(compiled: Compiled, m: MotionReport, solids: ReadonlyMap<string, Solid>): Diag[] {
   const span = (id: string): Diag['span'] => (compiled.steps.get(id) ?? compiled.names.find((s) => s.name?.name === id))?.span ?? { start: 0, end: 0 };
   return [
-    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: cableHint(compiled, o) ?? screwHint(compiled, o) ?? teethHint(compiled, o) ?? 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
+    ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: cableHint(compiled, o) ?? moveHint(compiled, o, solids) ?? screwHint(compiled, o) ?? teethHint(compiled, o) ?? 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
     ...m.apart.map((x): Diag => ({ severity: 'warning', code: 'ATTACHED_APART', message: `'${x.a}' is attached to '${x.b}', and the two do not touch anywhere`, span: span(x.id), hint: 'Nothing would hold it there. Let them meet: make one longer, add a pin or a hub between them, or make them one part with join:.' })),
     ...m.travels.flatMap((t) => t.hits.map((h): Diag => ({ severity: 'warning', code: 'PARTS_COLLIDE', message: `with '${t.drive.id}' at ${setting(t.drive, h.value)}, '${h.a}' runs into '${h.b}', near ${place(h.at)}`, span: span(t.drive.id), hint: 'If it goes the wrong way, change the signs: from: -110 deg, to: 0 deg in place of to: 110 deg. Otherwise give it more room there, move the axis, or make the range smaller.' }))),
   ];
@@ -832,7 +847,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const below = ok ? belowWheels(compiled, bodies) : undefined;
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
   if (ok) missed.push(...withoutPlay(compiled, made, solids), ...pinWays(compiled, mechanism, bodies, solids), ...thinHoleWalls(compiled, made, all));
-  if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }));
+  if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }, solids));
   const visible = bodies.filter((b) => b.visible);
   const weights = weigh(doc, looks, visible);
   const weight = ok && made.some((b) => weights.has(b.id)) ? { grams: [...weights.values()].reduce((k, w) => k + w.grams, 0), without: visible.length - weights.size } : undefined;

@@ -155,6 +155,23 @@ function roomTo(a: Solid, b: Solid, skin: number): { readonly up: number; readon
   return { up, down };
 }
 
+/** How far `a` has to go each way to be past `b` (mm), the shortest way first. For two parts that are in each other. */
+export function partedBy(a: Solid, b: Solid): { readonly way: Way; readonly by: number }[] {
+  return WAYS.map(({ way, k, s }) => {
+    const [p, q] = [a.moved(TURN[k]!), b.moved(TURN[k]!)];
+    let by = 0;
+    const lo = [0, 1].map((c) => Math.max(p.min[c]!, q.min[c]!));
+    const hi = [0, 1].map((c) => Math.min(p.max[c]!, q.max[c]!));
+    for (let i = 0; i < LINES; i++) for (let j = 0; j < LINES; j++) {
+      const [x, y] = [lo[0]! + ((i + 0.5) / LINES) * (hi[0]! - lo[0]!), lo[1]! + ((j + 0.5) / LINES) * (hi[1]! - lo[1]!)];
+      const own = p.crossings(x, y);
+      const other = own.length > 0 ? q.crossings(x, y) : own;
+      if (other.length > 0) by = Math.max(by, s > 0 ? other.at(-1)! - own[0]! : own.at(-1)! - other[0]!);
+    }
+    return { way, by };
+  }).filter((x) => x.by > 0).sort((x, y) => x.by - y.by);
+}
+
 /** Whether one part can slide away past another. `bite` is how deep the thread of a screw may cut into the other (mm). */
 export function canLeave(a: Solid, b: Solid, way: Way, bite = 0): boolean {
   const { k, s } = WAYS.find((w) => w.way === way)!;
