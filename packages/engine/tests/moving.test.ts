@@ -225,6 +225,24 @@ drive = gears(pinion, gear_b)
     expect(codes(carried)).not.toContain('OFF_SHAFT');
   });
 
+  it('a motor that nothing holds is named, until it has screws, or is attached, or is shut in', async () => {
+    const program = (more = '', walls = ''): string => `model("A")\n${box('base', 0, 0, 0, [80, 80, 4])}servo = motor("SG90", at: (0, 0, 40), facing: +Z)\ndisc_plane = plane(XY, offset: 47 mm)\ndisc_s = sketch(on: disc_plane) {\n o = circle(center: (0, 0), diameter: 30 mm)\n h = circle(center: (0, 0), diameter: 4.8 mm + tight)\n}\ndisc = extrude(disc_s, distance: 4 mm)\nturn = hinge(disc, on: servo)\n${more}${walls}`;
+    const loose = await buildProgram(engine, program());
+    expect(loose.report.ok).toBe(true);
+    expect(codes(loose)).toEqual(['MOTOR_LOOSE']);
+    expect(loose.report.diagnostics[0]!.message).toMatch(/nothing holds the motor 'servo'.*in place of 'disc'/);
+    for (const more of ['held = attach(servo, to: base)\n', 'bolts = screw("M2", length: 6 mm, at: [(19.5, 0, 42.5), (-8.5, 0, 42.5)])\n']) {
+      const b = await buildProgram(engine, program(more));
+      expect(b.report.ok, more).toBe(true);
+      expect(codes(b), more).not.toContain('MOTOR_LOOSE');
+    }
+    // A closed box round it, with a hole for the shaft.
+    const shut = await buildProgram(engine, program('', 'floor_plane = plane(XY, offset: 4 mm)\ncase_s = sketch(on: floor_plane) { r = rect(center: (5.5, 0), size: (60, 40)) }\ncase = extrude(case_s, distance: 42.5 mm)\nroom_plane = plane(XY, offset: 8 mm)\nroom_s = sketch(on: room_plane) { r = rect(center: (5.5, 0), size: (50, 30)) }\nroom = extrude(room_s, distance: 36 mm, cut: case)\nway_plane = plane(XY, offset: 43 mm)\nway_s = sketch(on: way_plane) { c = circle(center: (0, 0), diameter: 13 mm) }\nway = extrude(way_s, distance: 5 mm, cut: case)\n'));
+    expect(shut.report.ok).toBe(true);
+    // The box is one piece, so the motor cannot be put in. That is all there is to say.
+    expect(codes(shut)).toEqual(['NO_WAY_IN']);
+  });
+
   it('two parts in one place are reported, and parts that only touch are not', async () => {
     const program = (z: number): string => `model("A")\n${box('one', 0, 0, 0, [20, 20, 10])}${box('two', 0, 0, z, [20, 20, 10])}`;
     expect(codes(await buildProgram(engine, program(10)))).toEqual([]);

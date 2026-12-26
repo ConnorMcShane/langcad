@@ -271,6 +271,9 @@ function meets(a: Solid, b: Solid): boolean {
   return false;
 }
 
+/** Whether two parts touch somewhere, as they lie along X, Y or Z. */
+export const touches = (a: Solid, b: Solid): boolean => TURN.some((turn) => meets(a.moved(turn), b.moved(turn)));
+
 /** What two parts may be in each other on purpose. */
 export interface Meant {
   /** An insert and the part it is melted into. */
