@@ -4,6 +4,7 @@
 
 const WORDS: Readonly<Record<string, string>> = {
   INVALID_INPUT: 'A value is out of range for this step. Check its size, count or direction, then try again.',
+  TOO_LARGE: 'A size or a position in this step is more than 1 km (1000000 mm), the most the app can build. Check the number and its unit.',
   DEGENERATE_GEOMETRY:
     'A part of the shape has no length or no area. Check that no two points coincide, and that the profile does not lie along the path.',
   SELF_INTERSECTING_PROFILE: 'The profile crosses itself. Redraw it so that its outline does not cross.',

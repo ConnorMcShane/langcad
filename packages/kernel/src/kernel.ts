@@ -11,7 +11,7 @@ import { type MeshPiece, piecesOfStl, signedVolumeOfStl } from './import/stl.js'
 import { KernelError, likelyCauseFor, type KernelReason } from './errors.js';
 import { decodeHistory, type DecodedHistory } from './history.js';
 import { assembleTessellation } from './tessellation.js';
-import { MIN_VOLUME, checkProfile, degenerate, invalid, length, nonZeroDistance, point2, unitVec3, vec3 } from './validate.js';
+import { MIN_VOLUME, checkProfile, coordinate, degenerate, invalid, length, nonZeroDistance, point2, unitVec3, vec3 } from './validate.js';
 import type { HistoryMapping, OutSubshape, SubshapeAddr, TopoType, Fingerprint } from './contract.js';
 import type { ExtrudeMode, PlanarProfile, Properties, ProfileLoop, SubKind, SubMeasure, TessellationResult, Vec3 } from './types.js';
 
@@ -783,6 +783,7 @@ export class Kernel {
       matrix[0]! * (matrix[5]! * matrix[10]! - matrix[6]! * matrix[9]!) -
       matrix[1]! * (matrix[4]! * matrix[10]! - matrix[6]! * matrix[8]!) +
       matrix[2]! * (matrix[4]! * matrix[9]! - matrix[5]! * matrix[8]!);
+    for (const i of [3, 7, 11]) coordinate('transform', 'the shift', matrix[i]);
     // Singular is judged relative to the size of the linear part: the determinant over the product of the three column
     // lengths is 1 for any rotation, mirror or uniform scale, however small. An absolute test refused a uniform scale of
     // 1e-4 or less, which shrinks the body but does not flatten it.

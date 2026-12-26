@@ -23,6 +23,11 @@ export function invalid(feature: string, message: string): KernelError {
   return new KernelError({ reason: 'INVALID_INPUT', feature, message, likelyCause: INPUT_CAUSE });
 }
 
+/** A size or a coordinate above MAX_LENGTH. */
+function tooLarge(feature: string, message: string): KernelError {
+  return new KernelError({ reason: 'TOO_LARGE', feature, message, likelyCause: 'Mostly a slip in the number: a missing decimal point, or a value in another unit.' });
+}
+
 export function degenerate(feature: string, message: string): KernelError {
   return new KernelError({ reason: 'DEGENERATE_GEOMETRY', feature, message, likelyCause: DEGENERATE_CAUSE });
 }
@@ -33,7 +38,7 @@ export function degenerate(feature: string, message: string): KernelError {
  */
 export function coordinate(feature: string, name: string, value: unknown): number {
   const x = finite(feature, name, value);
-  if (Math.abs(x) > MAX_LENGTH) throw invalid(feature, `${name} must be within ${MAX_LENGTH} mm of the origin, got ${x}`);
+  if (Math.abs(x) > MAX_LENGTH) throw tooLarge(feature, `${name} must be within ${MAX_LENGTH} mm of the origin, got ${x}`);
   return x;
 }
 
@@ -51,7 +56,7 @@ export function length(feature: string, name: string, value: unknown): number {
     throw invalid(feature, `${name} must be at least ${MIN_LENGTH} mm, got ${x}`);
   }
   if (x > MAX_LENGTH) {
-    throw invalid(feature, `${name} must be at most ${MAX_LENGTH} mm, got ${x}`);
+    throw tooLarge(feature, `${name} must be at most ${MAX_LENGTH} mm, got ${x}`);
   }
   return x;
 }
@@ -60,7 +65,7 @@ export function length(feature: string, name: string, value: unknown): number {
 export function nonZeroDistance(feature: string, name: string, value: unknown): number {
   const x = finite(feature, name, value);
   if (Math.abs(x) < MIN_LENGTH) throw degenerate(feature, `${name} must not be zero`);
-  if (Math.abs(x) > MAX_LENGTH) throw invalid(feature, `${name} must be at most ${MAX_LENGTH} mm in size`);
+  if (Math.abs(x) > MAX_LENGTH) throw tooLarge(feature, `${name} must be at most ${MAX_LENGTH} mm in size`);
   return x;
 }
 
@@ -262,12 +267,14 @@ function checkLoopShape(feature: string, loop: ProfileLoop, loopIndex: number): 
     coordinate(feature, `${where} centre x`, loop.center[0]);
     coordinate(feature, `${where} centre y`, loop.center[1]);
     if (!(loop.radius >= MIN_LENGTH)) throw degenerate(feature, `${where} circle radius must be at least ${MIN_LENGTH} mm`);
+    length(feature, `${where} circle radius`, loop.radius);
     return;
   }
   if (loop.kind === 'ellipse') {
     coordinate(feature, `${where} centre x`, loop.center[0]);
     coordinate(feature, `${where} centre y`, loop.center[1]);
     if (!(loop.majorRadius >= MIN_LENGTH)) throw degenerate(feature, `${where} ellipse major radius must be at least ${MIN_LENGTH} mm`);
+    length(feature, `${where} ellipse major radius`, loop.majorRadius);
     if (!(loop.minorRadius >= MIN_LENGTH)) throw degenerate(feature, `${where} ellipse minor radius must be at least ${MIN_LENGTH} mm`);
     if (loop.minorRadius > loop.majorRadius) throw invalid(feature, `${where} ellipse minor radius is larger than its major radius`);
     if (!Number.isFinite(loop.rotation)) throw invalid(feature, `${where} ellipse rotation is not a finite number`);

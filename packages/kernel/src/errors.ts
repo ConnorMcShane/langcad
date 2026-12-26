@@ -24,6 +24,8 @@ export type KernelErrorCode = (typeof KERNEL_ERROR_CODES)[number];
 /** Finer-grained failure names. Each maps to exactly one code. */
 export const KERNEL_REASONS = [
   'INVALID_INPUT',
+  /** A size or a coordinate above MAX_LENGTH. */
+  'TOO_LARGE',
   'DEGENERATE_GEOMETRY',
   'SELF_INTERSECTING_PROFILE',
   'INVALID_PROFILE',
@@ -71,6 +73,7 @@ export type KernelReason = (typeof KERNEL_REASONS)[number];
 
 const CODE_OF_REASON: Readonly<Record<KernelReason, KernelErrorCode>> = {
   INVALID_INPUT: 'INVALID_INPUT',
+  TOO_LARGE: 'INVALID_INPUT',
   DEGENERATE_GEOMETRY: 'INVALID_INPUT',
   SELF_INTERSECTING_PROFILE: 'INVALID_INPUT',
   INVALID_PROFILE: 'INVALID_INPUT',

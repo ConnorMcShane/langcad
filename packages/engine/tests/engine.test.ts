@@ -512,6 +512,14 @@ describe('where things are, and what the program expects', () => {
     expect((await buildProgram(engine, bar('e = fillet(edges(arm.top), radius: 1 mm)'))).report.ok).toBe(true);
   });
 
+  it('refuses a size or a move above 1 km, and says what the most is', async () => {
+    const start = 'model("H")\ns = sketch(on: XY) { r = rect(center: (0, 0), size: (40, 30)) }\nb = extrude(s, distance: 10 mm)\n';
+    for (const step of ['e = extrude(s, distance: 1e7 mm)', 'm = move(b, by: (1e7, 0, 0))', 'q = sketch(on: XY) { c = circle(center: (0, 0), diameter: 1e7) }\ne = extrude(q, distance: 5 mm)']) {
+      const { report } = await buildProgram(engine, `${start}${step}\n`);
+      expect(report.diagnostics.find((d) => d.severity === 'error')?.message, step).toContain('more than 1 km');
+    }
+  });
+
   it('compares the finished part with the expect lines', async () => {
     const good = await buildProgram(engine, bracket('(0, -10)', 'expect(size: (40, 30, 20))\nexpect(hole: 5 mm, at: (0, -10, 0))\n'));
     expect(good.report.diagnostics).toEqual([]);
