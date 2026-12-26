@@ -243,6 +243,24 @@ drive = gears(pinion, gear_b)
     expect(codes(shut)).toEqual(['NO_WAY_IN']);
   });
 
+  it('a board that hangs in the air is named, and a lid drawn above its box is not', async () => {
+    const board = (z: number, more = ''): string => `model("A")\n${box('base', 0, 0, 0, [80, 80, 4])}pico = part("raspberry-pi-pico", at: (0, 0, ${z}), facing: +Z)\n${more}`;
+    const air = await buildProgram(engine, board(8));
+    expect(air.report.ok).toBe(true);
+    expect(codes(air)).toEqual(['IN_THE_AIR']);
+    expect(air.report.diagnostics[0]!.message).toMatch(/'pico' hangs in the air/);
+    // On the base itself, or on posts.
+    const lies = await buildProgram(engine, board(4));
+    expect(lies.report.ok).toBe(true);
+    expect(codes(lies)).not.toContain('IN_THE_AIR');
+    const posts = await buildProgram(engine, board(8, 'post_s = sketch(on: base.top) { p = grid(circle(diameter: 5 mm), center: (0, 0), count: (2, 2), spacing: (11.4 mm, 47 mm)) }\nposts = extrude(post_s, distance: 4 mm, join: base)\n'));
+    expect(posts.report.ok).toBe(true);
+    expect(codes(posts)).not.toContain('IN_THE_AIR');
+    const above = await buildProgram(engine, `model("A")\n${box('base', 0, 0, 0, [80, 80, 4])}${box('lid', 0, 0, 20, [80, 80, 4])}`);
+    expect(above.report.ok).toBe(true);
+    expect(codes(above)).not.toContain('IN_THE_AIR');
+  });
+
   it('two parts in one place are reported, and parts that only touch are not', async () => {
     const program = (z: number): string => `model("A")\n${box('one', 0, 0, 0, [20, 20, 10])}${box('two', 0, 0, z, [20, 20, 10])}`;
     expect(codes(await buildProgram(engine, program(10)))).toEqual([]);

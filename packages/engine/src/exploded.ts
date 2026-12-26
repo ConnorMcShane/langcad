@@ -256,13 +256,13 @@ const HOLDS = 1;
 const FIELD = 24;
 
 /** Whether two parts touch somewhere along the third axis. */
-function meets(a: Solid, b: Solid): boolean {
+function meets(a: Solid, b: Solid, field = FIELD): boolean {
   if ([0, 1, 2].some((k) => Math.max(a.min[k]!, b.min[k]!) - Math.min(a.max[k]!, b.max[k]!) > HOLDS)) return false;
   const lo = [0, 1].map((k) => Math.max(a.min[k]!, b.min[k]!));
   const hi = [0, 1].map((k) => Math.min(a.max[k]!, b.max[k]!));
   if (lo.some((x, k) => hi[k]! <= x)) return false;
-  for (let i = 0; i < FIELD; i++) for (let j = 0; j < FIELD; j++) {
-    const [x, y] = [i, j].map((n, k) => lo[k]! + ((n + 0.5) / FIELD) * (hi[k]! - lo[k]!)) as [number, number];
+  for (let i = 0; i < field; i++) for (let j = 0; j < field; j++) {
+    const [x, y] = [i, j].map((n, k) => lo[k]! + ((n + 0.5) / field) * (hi[k]! - lo[k]!)) as [number, number];
     const p = a.crossings(x, y);
     if (p.length < 2) continue;
     const q = b.crossings(x, y);
@@ -271,8 +271,8 @@ function meets(a: Solid, b: Solid): boolean {
   return false;
 }
 
-/** Whether two parts touch somewhere, as they lie along X, Y or Z. */
-export const touches = (a: Solid, b: Solid): boolean => TURN.some((turn) => meets(a.moved(turn), b.moved(turn)));
+/** Whether two parts touch somewhere, as they lie along X, Y or Z. A finer `field` also finds a narrow rim, and takes longer. */
+export const touches = (a: Solid, b: Solid, field = FIELD): boolean => TURN.some((turn) => meets(a.moved(turn), b.moved(turn), field));
 
 /** What two parts may be in each other on purpose. */
 export interface Meant {
