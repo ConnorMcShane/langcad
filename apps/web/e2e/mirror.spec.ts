@@ -47,6 +47,8 @@ test('a hole mirrored in the origin YZ plane: 36000 - 2 x pi x 10^2 x 10 mm3; sa
   await saveAndReload(page);
   await expectVolume(page, BLOCK_VOLUME - 2 * H);
 
+  // The row has a pencil, like every step with a window.
+  await expect(page.locator('[data-testid^="edit-mirror_"]')).toHaveCount(1);
   await page.locator('[data-testid^="feature-select-mirror_"]').first().dblclick();
   await expect(dialog).toBeVisible();
   await expect(page.getByTestId('field-plane')).toHaveValue('YZ');

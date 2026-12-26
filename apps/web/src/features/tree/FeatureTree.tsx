@@ -404,7 +404,7 @@ export function FeatureTree({ filter = '' }: { filter?: string }) {
                   </div>
                   {isRenaming ? null : (
                     <div className="feature-row-actions">
-                      {(dialogOfKind(row.kind) || row.kind === 'sketch' || row.kind === 'referencePlane') && !locked ? (
+                      {(dialogOfKind(feature.kind) || feature.kind === 'sketch' || feature.kind === 'referencePlane') && !locked ? (
                         <ToolButton label={`Edit ${row.name}`} onActivate={() => edit(feature)} className="row-action" testId={`edit-${row.id}`}>
                           <Icon name="pencil" size={14} />
                         </ToolButton>

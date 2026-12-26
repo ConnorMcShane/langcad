@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 11:07
+Updated: 2026-12-26 11:18
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 11:18 | A mirror has its pencil button in the list of steps, like every other step with a window |
 | 2026-12-26 11:07 | A step that is moved down the list takes the lines about it along. Moving a screw or a motor lost the line that fastens it to its holder |
 | 2026-12-26 10:32 | Switching a step off and on again gives back the program letter for letter. Switching off a bought part or a cable wrote it as raw data and lost the colours, joints and checks of the design; doing it to the sketch of a gear lost the line that turns the two gears together. Parts to buy take `suppressed` and `note` (language 1.26). A param that stands beside its step stays there, and renaming a step renames its body |
 | 2026-12-26 10:18 | When one of two gears, or one of two pulleys, is deleted, the other stays a gear with its own place in the program. It became a list of loose points, and its teeth could not be changed any more |
