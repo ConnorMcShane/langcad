@@ -184,3 +184,22 @@ dial = hinge(knob, on: case, axis: Z, at: (0, -25, 0), from: -150 deg, to: 150 d
   expect(pot.last![2]).toBeGreaterThan(19);
   expect(formatReport('', b.report)).toMatch(/pot: goes in towards -?Y, then [\d.]+ mm towards Z into its place, at case/);
 });
+
+it('lets a wheel slide off a motor shaft with flats, which is drawn round and is one piece with the gearbox', async () => {
+  // Several sizes of flat, for the check looks along lines, and one of them may just miss a mistake.
+  for (const half of [1.95, 1.98, 2.02]) {
+    const b = await buildProgram(engine, `model("A")
+drive = motor("TT", at: (43.5, 13, 61.365), facing: X)
+hub_p = plane(YZ, offset: 46.8 mm)
+hub_s = sketch(on: hub_p) { rim = circle(center: (13, 61.365), diameter: 35.6 mm) }
+wheel = extrude(hub_s, distance: 14 mm)
+flat_s = sketch(on: hub_p) {
+  flats = path((${13 - half}, ${61.365 - half}), (${13 + half}, ${61.365 - half}), arc(to: (${13 + half}, ${61.365 + half}), center: (13, 61.365)), (${13 - half}, ${61.365 + half}), arc(to: (${13 - half}, ${61.365 - half}), center: (13, 61.365)))
+}
+shaft_hole = extrude(flat_s, distance: 7 mm, cut: wheel)
+wheel_fit = attach(wheel, to: drive)
+`);
+    expect(b.report.diagnostics.filter((d) => d.code === 'NO_WAY_IN'), String(half)).toEqual([]);
+    expect(b.report.fit).toMatchObject([{ body: 'drive' }, { body: 'wheel', out: 'X' }]);
+  }
+}, 60_000);

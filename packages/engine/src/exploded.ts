@@ -114,10 +114,11 @@ function passes(a: Solid, b: Solid, skin: number): Pass {
       const q = p.length > 0 ? b.crossings(x, y) : p;
       for (let m = 0; m + 1 < p.length; m += 2) {
         for (let n = 0; n + 1 < q.length; n += 2) {
-          const blocksUp = up && q[n + 1]! > p[m]! + 2 * skin;
-          const blocksDown = down && q[n]! < p[m + 1]! - 2 * skin;
+          // Only the piece of b that a has to go past: a thin shaft may be one with a thick gearbox behind it.
+          const blocksUp = up && q[n + 1]! > p[m]! + 2 * skin && deep(b, x, y, (Math.max(q[n]!, p[m]!) + q[n + 1]!) / 2);
+          const blocksDown = down && q[n]! < p[m + 1]! - 2 * skin && deep(b, x, y, (q[n]! + Math.min(q[n + 1]!, p[m + 1]!)) / 2);
           if (!blocksUp && !blocksDown) continue;
-          if (!deep(a, x, y, (p[m]! + p[m + 1]!) / 2) || !deep(b, x, y, (q[n]! + q[n + 1]!) / 2)) continue;
+          if (!deep(a, x, y, (p[m]! + p[m + 1]!) / 2)) continue;
           // The surface it meets first, or the middle of what is around it already.
           if (blocksUp) [up, atUp] = [false, [x, y, Math.max(q[n]!, Math.min(p[m]!, q[n + 1]!))]];
           if (blocksDown) [down, atDown] = [false, [x, y, Math.min(q[n + 1]!, Math.max(p[m + 1]!, q[n]!))]];

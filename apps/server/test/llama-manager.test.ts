@@ -64,11 +64,12 @@ async function setup(): Promise<Env> {
   return { dir, binary, port, config, argsFile: join(dir, 'args.json') };
 }
 
-// A symlink to /bin/sleep named like a server binary, running as an orphan. Asserts it is still alive.
+// A symlink to Node named like a server binary, running as an orphan that only waits. Asserts it is still alive.
+// Not /bin/sleep: on some Linux systems that is one program with many names, which stops when it is called by another one.
 async function spawnSleepAlias(env: Env): Promise<{ child: ChildProcess; binary: string }> {
   const binary = join(env.dir, 'sleep-as-llama-server');
-  symlinkSync('/bin/sleep', binary);
-  const child = spawn(binary, ['300'], { stdio: 'ignore' });
+  symlinkSync(process.execPath, binary);
+  const child = spawn(binary, ['-e', 'setTimeout(() => {}, 300_000)'], { stdio: 'ignore' });
   await new Promise((r) => setTimeout(r, 300));
   if (child.exitCode !== null || child.pid === undefined || !alive(child.pid)) {
     throw new Error(`test orphan did not stay running (exit ${child.exitCode})`);
@@ -296,7 +297,7 @@ describe('llama manager: start and stop', () => {
 });
 
 describe('llama manager: process hygiene', () => {
-  // The orphans below are a symlink to /bin/sleep named like the binary. ps shows the symlink path as the command,
+  // The orphans below are a symlink to Node named like the binary. ps shows the symlink path as the command,
   // which is what the exact-path identity check compares. The fake llama-server is a node script, so ps would show
   // "node <path>" and the identity check would correctly refuse it.
   it('reclaims an orphan whose binary path and recorded start time both match', async () => {
@@ -319,7 +320,7 @@ describe('llama manager: process hygiene', () => {
     writeRecord(env, recordFor(child.pid as number, binary));
     try {
       const st = await manager(env, { config: { ...env.config, binary }, startupTimeoutMs: 500 }).start('gemma-4-e4b');
-      expect(st.status).toBe('failed'); // sleep is not a server: the point is the reclaim, not the start
+      expect(st.status).toBe('failed'); // this is not a server: the point is the reclaim, not the start
       expect(await waitDead(child.pid as number)).toBe(true);
     } finally {
       killIfAlive(child);
