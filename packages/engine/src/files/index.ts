@@ -9,9 +9,12 @@
 
 import type { Bounds, ShapeToken } from '@cad/document';
 import type { KernelClient } from '@cad/kernel';
+import type { Plate } from './lay';
 import type { MeshPart } from './mesh';
 import { meshFromBinaryStl } from './stl-mesh';
 import { writeMeshFormat, writeThreeMf, type MeshFormatRequest, type ThreeMfRequest } from './writers';
+
+export type { Plate } from './lay';
 
 export const FILE_FORMATS = ['3mf', 'stl', 'step', 'glb', 'obj'] as const;
 export type FileFormat = (typeof FILE_FORMATS)[number];
@@ -53,6 +56,8 @@ export interface FileRequest {
   readonly title: string;
   /** The program that writes the file, named in 3MF and GLB. */
   readonly application: string;
+  /** For 3MF and STL: lays the parts out on the plate of this printer, each the way up it prints best. */
+  readonly plate?: Plate;
 }
 
 export interface FileOptions {
@@ -75,7 +80,8 @@ export async function writeBodies(client: KernelClient, request: FileRequest, op
   const quality = request.quality ?? 'normal';
   const deflection = deflectionFor(quality, bodies.map((b) => b.bounds));
   const stlOf = (tokens: readonly ShapeToken[]): Promise<Uint8Array> => client.exportStlParts(tokens, deflection, QUALITY[quality].angular, call);
-  if (format === 'stl') return (await stlOf(bodies.map((b) => b.token))) as Uint8Array<ArrayBuffer>;
+  const plate = request.plate ? { plate: request.plate } : {};
+  if (format === 'stl' && !request.plate) return (await stlOf(bodies.map((b) => b.token))) as Uint8Array<ArrayBuffer>;
   // One STL for each body, so that each stays an object with its own name and colour.
   const stls: { name: string; color?: string; bytes: Uint8Array }[] = [];
   for (const b of bodies) {
@@ -84,9 +90,9 @@ export async function writeBodies(client: KernelClient, request: FileRequest, op
   }
   if (format === '3mf') {
     const parts = stls.map(({ bytes, ...p }) => ({ ...p, stl: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }));
-    return (await (options.threeMf ?? writeThreeMf)({ parts, application, title }, signal)) as Uint8Array<ArrayBuffer>;
+    return (await (options.threeMf ?? writeThreeMf)({ parts, application, title, ...plate }, signal)) as Uint8Array<ArrayBuffer>;
   }
   const parts = stls.map(({ bytes, ...p }): MeshPart => ({ ...p, ...meshFromBinaryStl(bytes) }));
   const write = options.meshFormat ?? (async (r: MeshFormatRequest) => writeMeshFormat(r));
-  return (await write({ format, parts, generator: application, title }, signal)) as Uint8Array<ArrayBuffer>;
+  return (await write({ format, parts, generator: application, title, ...plate }, signal)) as Uint8Array<ArrayBuffer>;
 }

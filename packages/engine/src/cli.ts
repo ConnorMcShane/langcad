@@ -17,6 +17,8 @@ Builds the program and says what came out: errors with their lines, sizes, check
   --export part.3mf          the parts as a file: .3mf or .stl for printing, .step for other CAD programs, .glb or .obj for pictures.
                              Several with commas: part.3mf,part.step
   --made                     with --export: only the parts to make, without bought ones such as screws and boards
+  --plate 180x180x180        with --export and .3mf or .stl: lays the parts out on the plate of a printer of this size, each the way up it prints
+                             best. What does not fit goes on a next plate beside it
   --quality fine             with --export: draft, normal or fine triangles
   --render part.png          a picture; with --views front,iso, --section Y=0, or --explode for the parts drawn apart
   --guide steps.html         an assembly guide, to read or print
@@ -27,7 +29,7 @@ Builds the program and says what came out: errors with their lines, sizes, check
   npm run cad -- --skill     the guide to the language
   npm run cad -- --printing  how to design for 3D printing`;
 
-const WITH_VALUE = ['export', 'quality', 'render', 'views', 'section', 'guide', 'drawing', 'import'];
+const WITH_VALUE = ['export', 'plate', 'quality', 'render', 'views', 'section', 'guide', 'drawing', 'import'];
 const WITHOUT = ['made', 'explode', 'json', 'skill', 'printing', 'help'];
 
 const args = process.argv.slice(2);
@@ -74,6 +76,9 @@ async function run(file: string): Promise<void> {
   });
   const quality = (given.get('quality') ?? 'normal') as MeshQuality;
   if (!Object.hasOwn(QUALITY, quality)) wrong(`--quality is ${Object.keys(QUALITY).join(', ')}.`);
+  const sides = /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(given.get('plate') ?? '');
+  if (given.has('plate') && !sides) wrong('--plate is the width, depth and height of the printer in mm, such as 180x180x180.');
+  const plate = sides ? { plate: { x: Number(sides[1]), y: Number(sides[2]), z: Number(sides[3]) } } : {};
   const cut = /^([XYZ])=(-?[\d.]+)$/.exec(given.get('section') ?? '');
   if (given.has('section') && !cut) wrong('--section is a plane, such as Y=0.');
   const view: RenderOptions = { views: (given.get('views')?.split(',') as ViewName[] | undefined) ?? DEFAULT_VIEWS, ...(cut ? { section: { axis: cut[1] as 'X', at: Number(cut[2]) } } : {}) };
@@ -102,7 +107,7 @@ async function run(file: string): Promise<void> {
   if (drawing) save(drawing, 'Drawings', part.drawings(), 'No drawing: nothing was built.');
   for (const { path, format } of exports) {
     // A file for a printer from a part that is not finished would be printed as if it were.
-    const data = part.ok ? await part.file(format, { quality, made: given.has('made'), title: basename(file, extname(file)) }) : null;
+    const data = part.ok ? await part.file(format, { quality, made: given.has('made'), ...plate, title: basename(file, extname(file)) }) : null;
     save(path, 'File', data, part.ok ? `${path} was not written: there is no part to put in it.` : `${path} was not written: the program has errors.`);
   }
   await cad.close();

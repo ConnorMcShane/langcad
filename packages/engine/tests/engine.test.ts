@@ -36,7 +36,8 @@ describe('programs on the real kernel', () => {
     expect(built.report.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
     expect(built.report.ok).toBe(true);
     for (const b of built.report.bodies) expect(b.volume).toBeGreaterThan(0);
-  });
+    // The robot of 130 bodies takes 25 s alone, and more beside other suites.
+  }, 180_000);
 
   it('a sweep follows the edges of a body, and a helix starts on a round edge', async () => {
     const bead = await buildProgram(engine, `model("Tray")

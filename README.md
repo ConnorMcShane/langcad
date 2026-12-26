@@ -147,7 +147,7 @@ Build, measure and draw a part without the app, or write its assembly guide and 
 ```sh
 npm run cad -- packages/engine/examples/enclosure.cad --render enclosure.png
 npm run cad -- packages/engine/examples/hinged-box.cad --guide guide.html --drawing drawings.html
-npm run cad -- packages/engine/examples/enclosure.cad --export enclosure.3mf --made
+npm run cad -- packages/engine/examples/enclosure.cad --export enclosure.3mf --made --plate 180x180x180
 ```
 
 A program can also use a STEP, STL or 3MF file that lies beside it. `npm run cad -- --import part.step` writes the line for it, and `npm run cad -- --help` lists the rest.

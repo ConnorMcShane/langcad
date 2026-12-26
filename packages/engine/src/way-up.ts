@@ -54,15 +54,29 @@ const SLIM = 5;
 /** Overhang that is not worth turning a part for (mm2). */
 const LITTLE = 20;
 
+/** The ways that stand firmly on the plate. */
+function firm(ways: readonly WayUp[]): WayUp[] {
+  const widest = Math.max(...ways.map((w) => w.base));
+  return ways.filter((w) => w.base > 1 && w.base >= HOLDS * widest && w.height <= SLIM * Math.sqrt(w.base));
+}
+
 /** The best way up, when it is clearly better than `now`. */
 export function betterWay(ways: readonly WayUp[], now: Up = 'z'): { readonly now: WayUp; readonly best: WayUp } | undefined {
-  const widest = Math.max(...ways.map((w) => w.base));
   const current = ways.find((w) => w.up === now);
-  const good = ways.filter((w) => w.base > 1 && w.base >= HOLDS * widest && w.height <= SLIM * Math.sqrt(w.base));
+  const good = firm(ways);
   if (!current || good.length === 0) return undefined;
   const least = Math.min(...good.map((w) => w.overhang));
   const best = good.filter((w) => w.overhang <= least + LITTLE).sort((a, b) => b.base - a.base || a.height - b.height)[0]!;
   return best.up !== now && current.overhang > Math.max(LITTLE, 2 * best.overhang) ? { now: current, best } : undefined;
+}
+
+/** The way to print it: as it is drawn, unless another way is clearly better, or it does not stand firmly as it is drawn. */
+export function wayToPrint(ways: readonly WayUp[]): Up {
+  const better = betterWay(ways);
+  if (better) return better.best.up;
+  const good = firm(ways);
+  if (good.length === 0 || good.some((w) => w.up === 'z')) return ways.some((w) => w.up === 'z') ? 'z' : ways[0]!.up;
+  return good.reduce((a, b) => (b.overhang < a.overhang - LITTLE || (b.overhang <= a.overhang + LITTLE && b.base > a.base) ? b : a)).up;
 }
 
 export const LAID: Readonly<Record<Up, string>> = {

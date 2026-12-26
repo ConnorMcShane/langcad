@@ -21,7 +21,8 @@ describe('a step switched off and on again', () => {
       expect(without, id).not.toContain('raw(');
       expect(reconcile(without, document), id).toBe(source);
     }
-  });
+    // The longest example has over 30 kinds of step, each written twice.
+  }, 60_000);
 
   it('a param beside its step stays there, and goes up only when an earlier step needs it', () => {
     const source = `model("M")

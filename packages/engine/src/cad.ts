@@ -12,7 +12,7 @@ import { assemblyGuide, type GuideInput } from './assembly-guide';
 import { buildProgram, type Built } from './build';
 import { drawingsPage, drawPart } from './drawing';
 import { arranged, spread } from './exploded';
-import { writeBodies, type FileFormat, type MeshQuality } from './files';
+import { writeBodies, type FileFormat, type MeshQuality, type Plate } from './files';
 import { createHeadlessEngine } from './headless';
 import { coloursOf, looksOf, paintOf } from './looks';
 import { movedMeshes } from './moving';
@@ -32,8 +32,8 @@ export interface CadPart {
   guide(): Promise<string | null>;
   /** Drawings with sizes as one HTML page, an A4 sheet for each part to make. Null when nothing was built. */
   drawings(): string | null;
-  /** The parts as a file. `made` leaves out what is bought. Null when there is nothing to write. Only until the next build. */
-  file(format: FileFormat, options?: { readonly quality?: MeshQuality; readonly made?: boolean; readonly title?: string }): Promise<Uint8Array | null>;
+  /** The parts as a file. `made` leaves out what is bought. `plate` lays them out for a printer of that size, in 3MF and STL. Null when there is nothing to write. Only until the next build. */
+  file(format: FileFormat, options?: { readonly quality?: MeshQuality; readonly made?: boolean; readonly title?: string; readonly plate?: Plate }): Promise<Uint8Array | null>;
 }
 
 export interface Cad {
@@ -95,7 +95,7 @@ export function openCad(options: CadOptions = {}): Cad {
           return [{ token: b.token, name: names.get(id) ?? id, bounds: b.bounds, ...(color ? { color } : {}) }];
         });
         if (bodies.length === 0) return null;
-        return writeBodies(engine.kernel.client, { bodies, format, title: choice.title ?? title, application: options.application ?? 'cad', ...(choice.quality ? { quality: choice.quality } : {}) });
+        return writeBodies(engine.kernel.client, { bodies, format, title: choice.title ?? title, application: options.application ?? 'cad', ...(choice.quality ? { quality: choice.quality } : {}), ...(choice.plate ? { plate: choice.plate } : {}) });
       },
     };
   }

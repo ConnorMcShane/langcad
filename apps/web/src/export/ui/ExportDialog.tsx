@@ -2,9 +2,12 @@
 // model that is being rebuilt, asks before a failed feature's last good shape is exported, and can be cancelled while it
 // writes. It is a modal box like the project dialogs: Escape closes it, Tab stays inside it, and its keys do not reach the
 // shortcuts behind it.
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from 'zustand';
+import { partsList } from '@cad/engine/parts';
+import { printerOf } from '../../print-check/printers';
+import { printSettingsStore } from '../../print-check/print-settings';
 import { modelling } from '../../modelling/runtime';
 import { workspaceStore, useWorkspace } from '../../state/workspace-store';
 import type { BuiltModel } from '../../modelling/modelling-types';
@@ -71,7 +74,10 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
   const mode = useWorkspace((s) => s.mode);
   const [format, setFormat] = useState<ExportFormat>('stl');
   const [quality, setQuality] = useState<StlQuality>('normal');
-  const [partChoice, setPartChoice] = useState<string>('visible');
+  /** Until the user chooses: the parts to print when they are laid out and some are bought, and else all. */
+  const [chosenPart, setPartChoice] = useState<string | null>(null);
+  const [chosenLay, setLay] = useState<boolean | null>(null);
+  const bed = useStore(printSettingsStore, (s) => s.settings.bed);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const abortRef = useRef<AbortController | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -80,10 +86,17 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
   // The model as the dialog shows it. It is read from the controller on every store change, so it follows a rebuild.
   const model: BuiltModel = modelling.builtModel();
   const busy = state.busy;
+  const made = useMemo(() => partsList(state.document, state.document.bodies, state.paramValues).filter((p) => p.get === 'make').flatMap((p) => p.bodies.map((b) => b.id)), [state.document, state.paramValues]);
+  const someBought = model.bodies.some((b) => !made.includes(b.bodyId)) && made.length > 0;
+  const forPrinter = format === 'stl' || format === '3mf';
+  // One part stays as it is drawn unless asked; several are of no use to a printer until they lie side by side.
+  const lay = forPrinter && (chosenLay ?? model.bodies.length > 1);
+  const partChoice = chosenPart ?? (lay && someBought ? 'made' : 'visible');
   const choice: ExportChoice = {
     format,
     quality,
-    part: partChoice === 'visible' ? { kind: 'visible' } : { kind: 'body', bodyId: partChoice },
+    part: partChoice === 'visible' ? { kind: 'visible' } : partChoice === 'made' ? { kind: 'made', bodyIds: made } : { kind: 'body', bodyId: partChoice },
+    ...(lay ? { plate: bed } : {}),
   };
 
   // What the choice would export right now, or the reason it cannot.
@@ -254,7 +267,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
               </div>
               {format === 'glb' ? (
                 <p className="export-hint" data-testid="export-unit-note">
-                  GLB is written in metres, with Y up, as glTF requires. It has no part colours: the app keeps none per part.
+                  GLB is written in metres, with Y up, as glTF requires.
                 </p>
               ) : null}
               {format === 'obj' ? (
@@ -273,6 +286,7 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
                 onChange={(e) => setPartChoice(e.target.value)}
                 data-testid="export-part-select"
               >
+                {someBought ? <option value="made">Parts to print, without what you buy</option> : null}
                 <option value="visible">All visible parts</option>
                 {model.bodies.map((b) => (
                   <option key={b.bodyId} value={b.bodyId}>
@@ -282,6 +296,18 @@ export function ExportDialog({ onClose }: ExportDialogProps) {
                 ))}
               </select>
             </label>
+
+            {forPrinter ? (
+              <div>
+                <label className="op-choice">
+                  <input type="checkbox" checked={lay} onChange={(e) => setLay(e.target.checked)} data-testid="export-lay" />
+                  Lay out for printing
+                </label>
+                <p className="export-hint">
+                  Each part lies the way up it prints best, side by side on a plate of {bed.x} × {bed.y} mm{printerOf(bed) ? ` (${printerOf(bed)!.name})` : ''}. What does not fit goes on a next plate beside it. Choose your printer in Print check.
+                </p>
+              </div>
+            ) : null}
 
             {format !== 'step' ? (
               <fieldset className="export-group">

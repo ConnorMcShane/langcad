@@ -144,3 +144,41 @@ test('Fine has more triangles than Normal, and matches the shown volume within 0
   expect(Math.abs(signedVolume(object!.positions, object!.triangles) - body.volume!) / body.volume!).toBeLessThan(0.0005);
   expect(errors).toEqual([]);
 });
+
+test('a design with a hinge pin and screws exports only the parts to print, laid out on the plate; both can be turned off', async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.getByTestId('program-toggle').click();
+  await page.getByTestId('program-text').fill(readFileSync('packages/engine/examples/bolted-clamp.cad', 'utf8'));
+  await page.getByTestId('program-text').press('ControlOrMeta+Enter');
+  await expect(page.getByTestId('motion-bar')).toBeVisible({ timeout: 60_000 });
+  const all = Object.keys(await page.evaluate(() => (window as unknown as { __sketchStudio: Hook }).__sketchStudio.bodies())).length;
+  await openExport(page);
+  await page.getByTestId('export-format-3mf').click();
+  const lay = page.getByTestId('export-lay');
+  await expect(lay).toBeChecked();
+  await expect(page.getByTestId('export-part-select')).toHaveValue('made');
+  await page.screenshot({ path: testInfo.outputPath('export-laid.png') });
+  const model = async (): Promise<string> => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-submit').click()]);
+    return unzip(readFileSync((await download.path())!)).get('3D/3dmodel.model')!.toString('utf8');
+  };
+  const laid = await model();
+  const made = objectsOf(laid);
+  expect(made.length).toBeGreaterThan(0);
+  expect(made.length).toBeLessThan(all);
+  // Every part stands on the plate: its lowest corner, moved to its place, is at 0.
+  const heights = [...laid.matchAll(/<item [^>]*transform="1 0 0 0 1 0 0 0 1 \S+ \S+ (\S+)"/g)].map((m) => Number(m[1]));
+  expect(heights.length).toBe(made.length);
+  made.forEach((o, i) => expect(Math.min(...o.positions.map((p) => p[2])) + heights[i]!).toBeCloseTo(0, 2));
+
+  await lay.uncheck();
+  await expect(page.getByTestId('export-part-select')).toHaveValue('visible');
+  const drawn = await model();
+  expect(objectsOf(drawn).length).toBe(all);
+  expect(drawn).not.toContain('transform=');
+  expect(errors).toEqual([]);
+});

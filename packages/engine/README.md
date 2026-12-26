@@ -7,6 +7,7 @@ Builds a program in LangCAD, the CAD language, into real solid parts, without an
 ```sh
 cad part.cad                                  # build it, and say what came out
 cad part.cad --export part.3mf --made         # a file for the printer, without the screws and boards you buy
+cad part.cad --export part.3mf --made --plate 180x180x180   # the same, laid out on the plate of your printer, each part the way up it prints best
 cad part.cad --render part.png                # a picture
 cad part.cad --guide steps.html --drawing sheets.html
 cad --skill                                   # the guide to the language, for you or for a language model

@@ -41,3 +41,21 @@ export function meshFromBinaryStl(bytes: Uint8Array): StlMesh {
   }
   return { positions, normals, indices };
 }
+
+/** One binary STL of meshes whose triangles do not share corners, each moved by its shift. */
+export function writeStl(parts: readonly { readonly positions: Float32Array; readonly shift?: readonly [number, number, number] }[]): Uint8Array {
+  const count = parts.reduce((n, p) => n + p.positions.length / 9, 0);
+  const bytes = new Uint8Array(84 + 50 * count);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(80, count, true);
+  let at = 84;
+  for (const { positions, shift = [0, 0, 0] } of parts) for (let t = 0; t < positions.length; t += 9, at += 50) {
+    const p = Array.from({ length: 9 }, (_, c) => Math.fround(positions[t + c]! + shift[c % 3]!));
+    const [u, v] = [3, 6].map((c) => [0, 1, 2].map((k) => p[c + k]! - p[k]!)) as [number[], number[]];
+    const n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    const length = Math.hypot(...n) || 1;
+    n.forEach((x, k) => view.setFloat32(at + 4 * k, x / length, true));
+    p.forEach((x, k) => view.setFloat32(at + 12 + 4 * k, x, true));
+  }
+  return bytes;
+}

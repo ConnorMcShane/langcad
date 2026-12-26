@@ -15,21 +15,23 @@ import { plainReason, type Bounds, type Id } from '@cad/document';
 import { KernelGeometry } from '@cad/engine';
 import type { BuiltBody, BuiltModel, ModellingController } from '../modelling/modelling-types';
 import { PRODUCT_NAME } from '@cad/config';
-import { deflectionFor, QUALITY, writeBodies, type FileFormat, type MeshQuality } from '@cad/engine/files';
+import { deflectionFor, QUALITY, writeBodies, type FileFormat, type MeshQuality, type Plate } from '@cad/engine/files';
 import { runThreeMfInWorker, ThreeMfCancelled, type ThreeMfRunner } from './threemf/run-threemf';
 import { runMeshFormatInWorker, MeshFormatCancelled, type MeshFormatRunner } from './mesh-formats/run-mesh-format';
 
 export { QUALITY };
 export type ExportFormat = FileFormat;
 export type StlQuality = MeshQuality;
-/** One chosen part, or every part that is not hidden. */
-export type PartChoice = { readonly kind: 'visible' } | { readonly kind: 'body'; readonly bodyId: Id };
+/** One chosen part, every part that is not hidden, or of these the ones to make: without screws, boards and cables. */
+export type PartChoice = { readonly kind: 'visible' } | { readonly kind: 'made'; readonly bodyIds: readonly Id[] } | { readonly kind: 'body'; readonly bodyId: Id };
 
 export interface ExportChoice {
   readonly format: ExportFormat;
   readonly part: PartChoice;
   /** Used for STL only. */
   readonly quality: StlQuality;
+  /** For STL and 3MF: the printer to lay the parts out for. */
+  readonly plate?: Plate;
 }
 
 /** What the export is made from: the model as built, the project's name, and the bodies the user hid. */
@@ -121,7 +123,7 @@ export function selectBodies(model: BuiltModel, hiddenBodies: readonly Id[], par
     if (!body) throw new ExportError('PART_NOT_FOUND', 'That part is not in the model any more. Choose another part.', 'the part');
     return [body];
   }
-  const visible = model.bodies.filter((b) => !hiddenBodies.includes(b.bodyId));
+  const visible = model.bodies.filter((b) => !hiddenBodies.includes(b.bodyId) && (part.kind === 'visible' || part.bodyIds.includes(b.bodyId)));
   if (visible.length === 0) {
     throw new ExportError('NO_VISIBLE_PART', 'Every part is hidden. Show a part, or choose one part to export.', 'the part');
   }
@@ -178,6 +180,7 @@ export async function exportPart(input: ExportInput, choice: ExportChoice, optio
         quality: choice.quality,
         title: input.projectName.trim() || 'Untitled part',
         application: PRODUCT_NAME,
+        ...(choice.plate && (format === 'stl' || format === '3mf') ? { plate: choice.plate } : {}),
       },
       { ...(signal ? { signal } : {}), threeMf: options.threeMfRunner ?? runThreeMfInWorker, meshFormat: options.meshFormatRunner ?? runMeshFormatInWorker },
     );

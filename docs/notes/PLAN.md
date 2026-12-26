@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 12:39
+Updated: 2026-12-26 13:00
 
 ## Decisions
 
@@ -90,6 +90,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 13:00 | Print files are ready for the printer: Export lays each part the way up it prints best, side by side on the plate of your printer, and leaves out what you buy. Rusty's 38 printed parts fill five plates of an A1 mini. Also `--plate` for the `cad` command |
 | 2026-12-26 12:39 | Rusty, a robot on tracks, is an example design with a program for his board. In the guide a part that is hidden from all sides is now drawn through the others. Pictures are drawn faster, and are the same to the last pixel |
 | 2026-12-26 12:37 | Version 0.1 is released on GitHub: https://github.com/ConnorMcShane/langcad/releases/tag/v0.1.0. All tests pass there too |
 | 2026-12-26 12:23 | The first run of the tests on GitHub failed on Linux: a stand-in program in three tests does not work there. Mended. The guide also no longer says that a wheel cannot slide off the shaft of a gearmotor when it can |

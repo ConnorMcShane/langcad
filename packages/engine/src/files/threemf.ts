@@ -20,6 +20,8 @@ export interface IndexedMesh {
 export interface ThreeMfPart {
   readonly name: string;
   readonly mesh: IndexedMesh;
+  /** Where it goes from where its mesh is (mm). */
+  readonly shift?: readonly [number, number, number];
   /** Its colour, as '#rrggbb'. */
   readonly color?: string;
 }
@@ -80,7 +82,7 @@ export function xmlEscape(text: string): string {
     .replace(/'/g, '&apos;');
 }
 
-/** The model XML: unit millimetre, metadata, one object per part, and one build item per object with no transform. */
+/** The model XML: unit millimetre, metadata, one object per part, and one build item per object, moved only by its shift. */
 export function modelXml(input: ThreeMfInput): string {
   const lines: string[] = [];
   lines.push('<?xml version="1.0" encoding="UTF-8"?>');
@@ -116,7 +118,7 @@ export function modelXml(input: ThreeMfInput): string {
   });
   lines.push('  </resources>');
   lines.push('  <build>');
-  input.parts.forEach((_, i) => lines.push(`    <item objectid="${i + 1}"/>`));
+  input.parts.forEach((p, i) => lines.push(`    <item objectid="${i + 1}"${p.shift ? ` transform="1 0 0 0 1 0 0 0 1 ${p.shift.map((x) => Number(x.toFixed(4))).join(' ')}"` : ''}/>`));
   lines.push('  </build>');
   lines.push('</model>');
   return lines.join('\n') + '\n';

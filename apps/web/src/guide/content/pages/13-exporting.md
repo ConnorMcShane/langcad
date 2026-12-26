@@ -14,7 +14,8 @@ Export writes your part to a file that another program can open. Choose **Export
 
 **Choose what to export**
 
-- **Part**: *All visible parts*, or one body.
+- **Part**: *Parts to print*, which leaves out the screws, boards and cables you buy, *All visible parts*, or one body.
+- **Lay out for printing** (STL and 3MF): turns each part the way up it prints best and puts the parts side by side on the plate of your printer. What does not fit on one plate goes on a next one beside it. It is on when the model has more than one part. Your model stays as it is. Choose your printer in **Check for 3D printing**.
 - **Quality** (every format but STEP): Draft, Normal or Fine. Finer gives a smoother surface and a bigger file. The dialog shows the tolerance it will use.
 
 **Before you press Export**
@@ -26,5 +27,6 @@ Export writes your part to a file that another program can open. Choose **Export
 
 **Limits**
 
+- The layout knows six ways to lay each part, one for each side. Look at the parts in your slicer before you print, and use its own Arrange if you print with another plate.
 - STL and OBJ files do not say their units. Choose millimetres in the other program.
 - The file is a normal browser download, so the browser decides where it goes.
