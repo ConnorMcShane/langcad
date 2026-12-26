@@ -4,7 +4,7 @@
 // The language: see lang/index.ts for its parts.
 export * from './lang';
 export { sameFeature } from './lang/reconcile';
-export { materialRegions } from './lang/sketch';
+export { materialRegions, regionsOf } from './lang/sketch';
 
 // The steps a program is compiled into.
 export { DOCUMENT_FORMAT, SCHEMA_VERSION, SKETCH_ORIGIN_ID } from './schema/types';

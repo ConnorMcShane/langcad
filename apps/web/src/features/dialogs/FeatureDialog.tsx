@@ -34,6 +34,8 @@ import { ThreadFields } from './ThreadFields';
 import { StandardPartFields } from './StandardPartFields';
 import { fillsHoles, sitsOnFace, type StandardPartDraft } from '../../modelling/standard-part-forms';
 import { CableFields } from './CableFields';
+import { LettersFields } from './LettersFields';
+import { sizeOnFace, type TextDraft } from '../../modelling/text-forms';
 import { PlaceFields } from './PlaceFields';
 import type { CableDraft } from '../../modelling/cable-forms';
 import { fitOf, pairsOf, type PlaceDraft } from '../../modelling/place-forms';
@@ -62,7 +64,7 @@ import { closeFeatureDialog, type ListItem, type ListPickResult, pickKindOf, set
 import { bodyName, ScalarField, TextField } from './fields';
 import type { TopoPick } from '../../model/selection';
 import { dialogKindLabel, makeSession, previewLabel, repeatHasWork, restoreStoredPicks, type Session, storedRefsOf } from './dialog-start';
-import { buildDraft, changeFor, engineFieldOf, type RepeatInputs, seatsOf, stepsAfter, stepsBefore, threadDiameter, wallUnder } from './dialog-build';
+import { buildDraft, changeFor, engineFieldOf, type RepeatInputs, seatsOf, stepsAfter, stepsBefore, threadDiameter, wallUnder, flatUnder } from './dialog-build';
 import { offerFromList, takeSketch, togglePoint } from './dialog-offers';
 import { ExtrudeFields } from './ExtrudeFields';
 import { RevolveFields } from './RevolveFields';
@@ -281,6 +283,11 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   useEffect(() => {
     if (cableRuns) setResultView(true);
   }, [cableRuns]);
+  // And letters, once they have a face to stand on.
+  const lettersStand = draft.kind === 'text' && picks.length > 0 && draft.words.trim() !== '';
+  useEffect(() => {
+    if (lettersStand) setResultView(true);
+  }, [lettersStand]);
   const result = buildDraft(draft, picks, ctx, repeatIn);
   const errors: FieldErrors = result.ok ? {} : result.errors;
 
@@ -318,7 +325,7 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
   // A dialog that picks (hole, pattern, mirror) moves the view clear of its box when the part would be under it.
   // The view keeps its direction and distance. Once, when the dialog opens: the box is measured after it is drawn.
   useEffect(() => {
-    if (session.kind !== 'hole' && session.kind !== 'pattern' && session.kind !== 'mirror' && session.kind !== 'standardPart' && session.kind !== 'place' && session.kind !== 'cable') return;
+    if (session.kind !== 'hole' && session.kind !== 'pattern' && session.kind !== 'mirror' && session.kind !== 'standardPart' && session.kind !== 'place' && session.kind !== 'cable' && session.kind !== 'text') return;
     const frame = requestAnimationFrame(() => {
       clearViewOfDialog();
     });
@@ -757,6 +764,12 @@ function DialogBody({ session, doc, sketches, paramValues, preview, bodies, pick
           <>
             <CableFields draft={draft} update={update as (p: Partial<CableDraft>) => void} errors={errors} attempted={attempted} env={env} picked={picks.length} doc={docBefore} parts={session.editing ? [] : inputIds} />
             {picks.length > 0 ? <PickList title="Faces" kind="face" picks={picks} doc={docBefore} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} /> : null}
+          </>
+        ) : null}
+        {draft.kind === 'text' ? (
+          <>
+            <LettersFields draft={draft} update={update as (p: Partial<TextDraft>) => void} errors={errors} attempted={attempted} env={env} faced={picks.length} fits={sizeOnFace(draft, flatUnder(picks, ctx), env)} />
+            {picks.length > 0 ? <PickList title="Faces" kind="face" picks={picks.slice(-1)} doc={docBefore} resultShown={showResult} onShow={(p) => showPick(p, setResultView)} /> : null}
           </>
         ) : null}
         {draft.kind === 'place' && fit ? (

@@ -102,6 +102,7 @@ export function storedRefsOf(f: Feature | null): { readonly ref: TopoRef; readon
 export function dialogKindLabel(kind: DialogKind): string {
   if (kind === 'mirror') return 'Mirror';
   if (kind === 'pattern') return 'Pattern';
+  if (kind === 'text') return 'Text';
   return featureKindLabel(kind);
 }
 

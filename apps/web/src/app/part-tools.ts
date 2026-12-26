@@ -32,7 +32,7 @@ export interface PartToolState {
 export type PartToolGroup = 'history' | 'sketch' | 'features' | 'assembly' | 'modify' | 'edges' | 'inspect' | 'make';
 
 /** The tools on the bar until the user chooses others. All the rest are one click away, under More. */
-export const USUAL_TOOLS: readonly string[] = ['sketch', 'plane', 'undo', 'redo', 'extrude', 'revolve', 'sweep', 'hole', 'pattern', 'mirror', 'boolean', 'standardPart', 'cable', 'place', 'joint', 'gears', 'move', 'rotate', 'fillet', 'chamfer', 'shell', 'measure', 'print-check', 'drawing', 'guide', 'export'];
+export const USUAL_TOOLS: readonly string[] = ['sketch', 'plane', 'undo', 'redo', 'extrude', 'revolve', 'sweep', 'hole', 'text', 'pattern', 'mirror', 'boolean', 'standardPart', 'cable', 'place', 'joint', 'gears', 'move', 'rotate', 'fillet', 'chamfer', 'shell', 'measure', 'print-check', 'drawing', 'guide', 'export'];
 
 /** The name of a part toolbar group, as its accessible name and in tool search. */
 export function partGroupName(group: PartToolGroup): string {
@@ -186,6 +186,22 @@ function savePartTool(): PartTool {
     help: 'Keep a part that you drew, such as a lamp holder that you measured. You find it again under Insert in every project, with the hole and the screws it needs.',
     disabled: (s) => s.locked || s.busy,
     run: () => void openSavePart(),
+  };
+}
+
+/** Letters on a face: the sketch and the raised or cut letters in one go. */
+function textTool(): PartTool {
+  return {
+    id: 'text',
+    label: 'Text on a face',
+    text: 'Text',
+    icon: 'text',
+    group: 'features',
+    testId: 'new-text',
+    keywords: ['letters', 'lettering', 'label', 'name', 'words', 'write', 'engrave', 'emboss', 'number', 'font', 'sign', 'badge', 'type'],
+    help: 'Click a flat face and type: the words stand out of it, or are cut into it.',
+    disabled: (s) => s.locked || s.busy,
+    run: () => openFeatureDialog({ mode: 'create', kind: 'text' }, pickKindOf('text')),
   };
 }
 
@@ -504,6 +520,7 @@ export function partTools(): readonly PartTool[] {
     sweepTool(),
     featureTool('hole', 'Hole', 'Drill holes at sketch points: simple, counterbored or countersunk, from a screw size or a diameter.', ['drill', 'bore', 'counterbore', 'countersink', 'tap', 'screw']),
     importTool(),
+    textTool(),
     featureTool('thread', 'Thread', 'Thread a round face of a rod or a hole: an ISO metric size, drawn as a helix line or cut as a real groove.', ['screw', 'bolt', 'tap', 'M6', 'helix', 'groove']),
     patternTool(),
     mirrorTool(),

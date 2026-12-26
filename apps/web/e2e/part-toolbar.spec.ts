@@ -1,7 +1,7 @@
 // The part bar: the usual tools stand on it, all others are one click away, and the user chooses which are which.
 import { expect, test } from '@playwright/test';
 
-const USUAL = ['sketch', 'plane', 'undo', 'redo', 'extrude', 'revolve', 'sweep', 'hole', 'pattern', 'mirror', 'boolean', 'standardPart', 'cable', 'place', 'joint', 'gears', 'move', 'rotate', 'fillet', 'chamfer', 'shell', 'measure', 'print-check', 'drawing', 'guide', 'export', 'more'];
+const USUAL = ['sketch', 'plane', 'undo', 'redo', 'extrude', 'revolve', 'sweep', 'hole', 'text', 'pattern', 'mirror', 'boolean', 'standardPart', 'cable', 'place', 'joint', 'gears', 'move', 'rotate', 'fillet', 'chamfer', 'shell', 'measure', 'print-check', 'drawing', 'guide', 'export', 'more'];
 
 test('the bar holds the usual tools, More holds the rest, and a tool can be kept on the bar or taken off it', async ({ page }) => {
   await page.goto('/');

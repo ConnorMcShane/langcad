@@ -29,6 +29,7 @@ import {
   wallOfPick,
 } from '../../modelling/standard-part-forms';
 import { buildCable, roomFor } from '../../modelling/cable-forms';
+import { buildText, flatOfPick, wordsFor, type Flat } from '../../modelling/text-forms';
 import { buildPlace } from '../../modelling/place-forms';
 import { buildThicken, buildTilt } from '../../modelling/thicken-draft-forms';
 import { buildRib, buildSurface } from '../../modelling/rib-surface-forms';
@@ -87,6 +88,12 @@ export function wallUnder(picks: readonly Pick[], ctx: BuildContext): MotorWall 
   return pick && wallOfPick(pick, ctx, bodyCatalog.getState().bodies[pick.bodyId]);
 }
 
+/** The flat face that was clicked last, where the letters go. Null when it is round. */
+export function flatUnder(picks: readonly Pick[], ctx: BuildContext): Flat | null | undefined {
+  const pick = picks.at(-1);
+  return pick && flatOfPick(pick, ctx, bodyCatalog.getState().bodies[pick.bodyId]);
+}
+
 /** Steps that go in with a new feature, just after it. */
 export function stepsAfter(draft: FeatureDraft, session: Session, feature: Feature): Feature[] {
   const room = draft.kind === 'cable' && feature.kind === 'cable' && !session.editing ? roomFor(draft, feature) : undefined;
@@ -95,6 +102,7 @@ export function stepsAfter(draft: FeatureDraft, session: Session, feature: Featu
 
 /** Steps that go in with a new feature, just before it. */
 export function stepsBefore(draft: FeatureDraft, session: Session, picks: readonly Pick[], ctx: BuildContext): Feature[] {
+  if (draft.kind === 'text') return wordsFor(draft, flatUnder(picks, ctx), ctx);
   return draft.kind === 'standardPart' && !session.editing ? [...openingsFor(draft, wallUnder(picks, ctx), ctx), ...(sitsOnFace(draft.part) ? [] : placesFor(draft, seatsOf(picks, ctx), ctx))] : [];
 }
 
@@ -143,6 +151,8 @@ export function buildDraft(draft: FeatureDraft, picks: Pick[], ctx: BuildContext
       return buildSurface(draft, ctx);
     case 'cable':
       return buildCable(draft, picks, ctx);
+    case 'text':
+      return buildText(draft, flatUnder(picks, ctx), ctx);
     case 'place':
       return buildPlace(draft, picks, ctx);
     case 'standardPart':

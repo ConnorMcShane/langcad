@@ -417,7 +417,8 @@ export function wallOfPick(pick: FacePick, ctx: BuildContext, mesh: FaceMesh | u
   return wall && mesh ? { ...wall, mesh } : null;
 }
 
-function pointsOf(pick: FacePick, mesh: FaceMesh | undefined): V3[] {
+/** The corners of the triangles that a picked face is drawn with. */
+export function pointsOf(pick: FacePick, mesh: FaceMesh | undefined): V3[] {
   const face = mesh?.faces[pick.index];
   if (!mesh || !face) return [];
   const points: V3[] = [];
