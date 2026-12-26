@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 14:45
+Updated: 2026-12-26 14:57
 
 ## Decisions
 
@@ -32,7 +32,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Electronics: sound | live | A microphone, small amplifiers, nine speakers, and audio, headphone and XLR sockets |
 | Ambitious designs | Two trial designs: a smart home console and a small synth | built | Two rounds by Opus and Haiku. In the second, two of the four designs came out without a warning, and most others came from one part drawn too simply. The console: a board with own code, for Philips bulbs. The synth: a bit of everything. The synth now has its real layout: eight keys, four pads, four knobs, four sliders, a screen and a headphone socket, in the file small-synth.cad. The user likes it. Next: its wiring, and the console for Philips Hue bulbs without a Bridge |
 | Ambitious designs | The synth wired up | live | Two ADS1115 converters read the knobs and sliders, and nine cables name the pins they join, so the guide has a wiring list. Every key and pad has its own pin on the Pico. The program for the Pico is in `builds/small-synth`, tested against stand-ins. Nothing is soldered or tried yet |
-| Ambitious designs | The console, for Philips Hue bulbs without a Bridge | live | A Raspberry Pi 5, a 5 inch touch screen, three sliders, a dial, a microphone, and rails for a USB Zigbee stick with its aerial outside. Six cables name their pins. It is one of the examples. Its program is in `builds/hue-console`, tested against stand-ins. The microphone is not used yet. Nothing is printed or wired yet |
+| Ambitious designs | The console, for Philips Hue bulbs without a Bridge | live | A Raspberry Pi 5, a 5 inch touch screen, three sliders, a dial, a microphone, and rails for a USB Zigbee stick with its aerial outside. Six cables name their pins. It is one of the examples. Its program is in `builds/hue-console`, tested against stand-ins. The microphone takes spoken commands, on the Pi itself and without the internet. Nothing is printed or wired yet |
 | Ambitious designs | Lamp parts | live | LED bulbs, E27 and E14 holders of ready-made cord sets, and the ring that holds a shade. Cords by brand are not in: their makers do not give the sizes |
 | Ambitious designs | Parts for drones and robots | live | Motors and servos, brushless motors, propellers, bearings with and without a flange, springs, brackets, hubs, wheels, ball casters, rails, linear bearings, aluminium profile, standoffs, motor drivers and battery holders. More parts are added when a project needs them |
 | Ambitious designs | Rusty, a robot on tracks | live | Asked by the user. 38 printed parts, two motors, six servos, a voice and eyes that light up, with a guide of 114 steps, the program for his board, a page to steer him by phone, and a film. Nothing of it has been built yet |
@@ -90,6 +90,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 14:57 | The console for Hue lamps listens: "computer, sofa blue", "computer, all lamps off". The Pi understands it by itself, so no sound leaves it, and a button on the screen closes the microphone. Tried with 66 commands in six computer voices, all understood, and 48 ordinary sentences, none of which switched a lamp. Not tried on a real Pi yet |
 | 2026-12-26 14:45 | The checks after a build are faster on large designs: about 7 seconds in place of 9 for the robot. The reports of all examples are the same to the last letter |
 | 2026-12-26 14:20 | When two bought parts are in each other, such as a Raspberry Pi and a screen, the check says how far to move one, and which way is shortest. It said to cut room for it, which nobody can do in a bought part |
 | 2026-12-26 14:12 | The assembly guide lays a cable before the clamp that closes over it, and puts in the screws of that clamp after it. The warning about a part that slips on a shaft no longer comes for a screwdriver hole past the end of that shaft |

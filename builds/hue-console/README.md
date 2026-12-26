@@ -18,7 +18,24 @@ The program for the desk console in `packages/engine/examples/hue-console.cad`: 
 
 To see the screen on your own computer, without any parts: `python3 test_console.py --show`, then open <http://localhost:8099>.
 
-**The microphone is not used yet.** The design has room for it, and the wiring below prepares it.
+## Say it
+
+Start with the word **computer**, in English. You can wait up to five seconds after it.
+
+| You say | What happens |
+|---|---|
+| "Computer, desk on", "computer, turn off the sofa" | One lamp, by its name |
+| "Computer, sofa brighter", "darker", "fifty percent" | Its brightness, in tens |
+| "Computer, sofa blue", "warm white", "cool white" | Its colour: red, orange, yellow, green, blue, purple, pink |
+| "Computer, all lamps off" | All of them. "Lights off" is for the lamps that the dial changes now |
+| "Computer, evening" | A scene |
+
+- **It works without the internet.** The Pi does the listening itself, with [Vosk](https://alphacephei.com/vosk/). No sound is sent anywhere, and none is kept.
+- **Touch "Listening" on the screen to switch it off.** The microphone is then closed.
+- Give lamps names of plain English words, such as *desk* or *kitchen table*. Numbers are left out, so *Shelf 1* and *Shelf 2* are changed together. The program says which words it does not know.
+- To call it something else, change `WAKE` at the top of `voice.py`.
+
+Tried with sentences spoken by six computer voices: all 66 commands were understood, and none of 48 ordinary sentences switched a lamp. People in a real room are harder to understand, so expect it to miss some.
 
 ## Wire it
 
@@ -51,9 +68,25 @@ Start with Raspberry Pi OS (64-bit, with desktop), and do the steps in a termina
 
    Other people in your home network can open that page too, so set a password there if you do not want that.
 
-3. **Copy this folder** to the Pi, and try it: `python3 hue_console.py`. Open <http://localhost:8099> on the Pi. The program says what it does not find.
+3. **Switch on the microphone.** Add this line at the end of `/boot/firmware/config.txt`, and start the Pi again. `arecord -l` then shows a sound card with *google* in its name:
 
-4. **Start it with the Pi.** Write this to `~/.config/systemd/user/hue-console.service`, with the folder you used:
+   ```
+   dtoverlay=googlevoicehat-soundcard
+   ```
+
+   This is the way that [the maker of the microphone](https://learn.adafruit.com/adafruit-i2s-mems-microphone-breakout/raspberry-pi-wiring-test) gives. It is not tried on this Pi yet.
+
+4. **Copy this folder** to the Pi. In it, install what listens, and try the console. At its first start it fetches the words it knows (40 MB):
+
+   ```sh
+   python3 -m venv --system-site-packages ears
+   ears/bin/pip install vosk
+   ears/bin/python hue_console.py
+   ```
+
+   Open <http://localhost:8099> on the Pi. The program says what it does not find.
+
+5. **Start it with the Pi.** Write this to `~/.config/systemd/user/hue-console.service`, with the folder you used:
 
    ```ini
    [Unit]
@@ -61,7 +94,7 @@ Start with Raspberry Pi OS (64-bit, with desktop), and do the steps in a termina
 
    [Service]
    WorkingDirectory=%h/hue-console
-   ExecStart=/usr/bin/python3 hue_console.py
+   ExecStart=%h/hue-console/ears/bin/python hue_console.py
    Restart=always
 
    [Install]
@@ -70,7 +103,7 @@ Start with Raspberry Pi OS (64-bit, with desktop), and do the steps in a termina
 
    Then `systemctl --user enable --now hue-console`.
 
-5. **Show it on the whole screen.** Write this to `~/.config/autostart/hue-console.desktop`:
+6. **Show it on the whole screen.** Write this to `~/.config/autostart/hue-console.desktop`:
 
    ```ini
    [Desktop Entry]
@@ -103,4 +136,6 @@ Sources: the pages of Zigbee2MQTT on [Hue lamps](https://www.zigbee2mqtt.io/devi
 - **"Waiting for Zigbee2MQTT":** look at `systemctl status zigbee2mqtt mosquitto`.
 - **The dial works the wrong way round:** set `DIAL_TURNED = True` in `hue_console.py`, or `SLIDERS_TURNED` for the sliders.
 - **"No sliders":** `sudo i2cdetect -y 1` shows `48` when the converter is wired right.
+- **"No microphone":** `arecord -l` shows no card with *google* in its name. The console works without it.
+- **It hears nothing:** `arecord -D plughw:CARD=sndrpigooglevoi -c 2 -f S32_LE -r 16000 -d 5 try.wav` records five seconds. Take the name behind *card* in `arecord -l`.
 - **A lamp shows "No answer":** its wall switch is off, or it is too far from the next lamp. This needs *availability* switched on in the settings of Zigbee2MQTT.

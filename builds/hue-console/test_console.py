@@ -5,8 +5,10 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from array import array
 
 import hue_console
+import voice
 from lamps import BASE, Lamps
 
 
@@ -88,6 +90,49 @@ lamps.message(BASE + "Desk", "[1]")
 check("a strange message does no harm", True)
 
 lamps, sent, say = home()
+
+
+class Heard:
+    """Stands in for the recognizer: the sound is the sentence."""
+    def __init__(self, known):
+        self.known = known
+
+    def AcceptWaveform(self, sound):
+        self.text = sound.decode()
+        return True
+
+    def Result(self):
+        return json.dumps({"text": self.text})
+
+
+ears = voice.Ears(lamps, Heard)
+state = lambda name: lamps.lamps[name]
+ears.hear(b"computer turn on the sofa", 0)
+check("a spoken command reaches its lamp, and no other", state("Sofa")["on"] and not state("Hall")["on"] and lamps.heard == "Turn on sofa")
+check("the recognizer knows the lamps by name", "computer kitchen table brighter" in ears.ears.known and "[unk]" in ears.ears.known)
+ears.hear(b"sofa off", 10)
+check("without its word nothing happens", state("Sofa")["on"])
+ears.hear(b"computer [unk] sofa off", 10)
+check("nor with other words in it", state("Sofa")["on"] and lamps.heard == "I did not understand that")
+ears.hear(b"computer", 20)
+ears.hear(b"sofa blue", 23)
+check("after its word alone, it waits for the command", state("Sofa")["hue"] == 230)
+ears.hear(b"sofa red", 24)
+check("for one command", state("Sofa")["hue"] == 230)
+ears.hear(b"computer", 30)
+ears.hear(b"sofa red", 36)
+check("and not for long", state("Sofa")["hue"] == 230)
+ears.hear(b"computer all lamps fifty percent", 40)
+check("all lamps, however the dial is set", all(lamp["level"] == 0.5 for lamp in lamps.lamps.values() if lamp["dims"]))
+ears.hear(b"computer night", 41)
+check("scenes work by name", state("Desk")["level"] == 0.02)
+say("bridge/devices", [*HOME, light("Shelf 1"), light("Shelf 2")])
+ears.hear(b"computer shelf on", 50)
+check("a new lamp can be called at once, and two with one name go together", state("Shelf 1")["on"] and state("Shelf 2")["on"])
+loud = array("i", [4096 * 1000 - 60_000_000, 7, -4096 * 1000 - 60_000_000, 7] * 100).tobytes()
+check("the microphone rests at zero and is loud enough", list(array("h", voice.left(loud, {})))[:2] == [1000, -1000])
+
+lamps, sent, say = home()
 server = hue_console.serve(lamps, 0)
 url = f"http://127.0.0.1:{server.server_address[1]}"
 
@@ -106,10 +151,15 @@ check("looking for new lamps ends by itself", post({"do": "join", "on": True}) =
 with urllib.request.urlopen(url + "/events") as events:
     check("the screen hears what changes", len(json.loads(events.readline()[6:])["lamps"]) == 4)
 
+check("without a microphone it cannot be switched on", post({"do": "listen", "on": True}) == 204 and lamps.listening is None)
+lamps.listen(True)
+check("listening can be switched off on the screen", post({"do": "listen", "on": False}) == 204 and lamps.listening is False)
+
 if "--show" in sys.argv:
     lamps, sent, say = home()
     say("Sofa", {"state": "ON", "brightness": 200, "color_mode": "xy", "color": {"hue": 260, "saturation": 80}})
     say("Hall/availability", {"state": "offline"})
+    lamps.listen(True)
     hue_console.serve(lamps)
     print("http://localhost:8099")
     while True:

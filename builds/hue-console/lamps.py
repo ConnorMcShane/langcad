@@ -28,6 +28,9 @@ class Lamps:
         self.sent_at = {}
         self.radio = False
         self.joining = False
+        self.listening = None  # None without a microphone
+        self.heard = ""
+        self.times = 0  # how often something was heard: the same words can come twice
         self.version = 0
 
     # ---- what comes in from Zigbee2MQTT ----
@@ -133,6 +136,27 @@ class Lamps:
             for lamp in self.targets():
                 self._want(lamp, on=True, **SCENES[name])
 
+    def ask(self, names, on=True, by=0.0, level=None, **colour):
+        """What a voice asks for: `names` are the lamps, or None for those that the dial changes."""
+        with self.lock:
+            for lamp in self.targets() if names is None else [self.lamps[n] for n in names if n in self.lamps]:
+                if by < 0 and not lamp["on"]:
+                    continue
+                if by:
+                    level = limit((lamp["level"] if lamp["on"] else 0.0) + by, 0.01)
+                self._want(lamp, on=on, level=level, **colour)
+
+    def say(self, text):
+        with self.lock:
+            self.heard = text
+            self.times += 1
+            self.version += 1
+
+    def listen(self, on):
+        with self.lock:
+            self.listening, self.heard = on, ""
+            self.version += 1
+
     def join(self, seconds):
         self.publish(BASE + "bridge/request/permit_join", json.dumps({"time": seconds}))
 
@@ -172,4 +196,4 @@ class Lamps:
     def picture(self):
         """Everything the screen shows."""
         with self.lock:
-            return {"radio": self.radio, "joining": self.joining, "chosen": self.chosen, "scenes": list(SCENES), "lamps": [dict(lamp) for lamp in self.lamps.values()]}
+            return {"radio": self.radio, "joining": self.joining, "listening": self.listening, "heard": self.heard, "times": self.times, "chosen": self.chosen, "scenes": list(SCENES), "lamps": [dict(lamp) for lamp in self.lamps.values()]}

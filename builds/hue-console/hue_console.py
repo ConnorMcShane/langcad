@@ -6,6 +6,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import voice
 from lamps import BASE, Lamps
 
 # ---- wiring ----
@@ -92,6 +93,7 @@ def handler(lamps):
         "turn": lambda d: lamps.turn(int(d["clicks"])),
         "slide": lambda d: lamps.slide(int(d["slider"]), max(0.0, min(1.0, float(d["x"])))),
         "scene": lambda d: lamps.scene(d["name"]),
+        "listen": lambda d: lamps.listen(d.get("on") is True) if lamps.listening is not None else None,
         "join": lambda d: lamps.join(120 if d.get("on") else 0),
     }
 
@@ -154,6 +156,7 @@ def main():
     lamps = start_mqtt()
     controls = optional("dial", lambda: start_dial(lamps))  # kept, or the dial stops working
     threading.Thread(target=lambda: optional("sliders", lambda: watch_sliders(lamps)), daemon=True).start()
+    threading.Thread(target=lambda: optional("microphone", lambda: voice.listen(lamps)), daemon=True).start()
     serve(lamps)
     print(f"The console is on http://localhost:{PORT}", "" if controls else "(without the dial)")
     while True:

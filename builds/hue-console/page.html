@@ -26,6 +26,7 @@
 <header>
   <button id="all">All lamps</button>
   <span id="say"></span>
+  <button id="listen" hidden></button>
   <button id="press">On / off</button>
   <button id="join">Add a lamp</button>
 </header>
@@ -34,7 +35,9 @@
 <script>
   const $ = (id) => document.getElementById(id);
   const send = (what) => fetch('/do', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(what) });
-  let now = { lamps: [], scenes: [], chosen: null, joining: false, radio: false };
+  let now = { lamps: [], scenes: [], chosen: null, joining: false, radio: false, listening: null, heard: '', times: 0 };
+  /** What was heard stays on the screen for a moment. */
+  let heardUntil = 0;
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
   /** The colour a lamp shows on the screen. */
@@ -61,7 +64,11 @@
     $('say').textContent = !now.radio ? 'Waiting for Zigbee2MQTT'
       : now.joining ? 'Looking for new lamps. Switch the new lamp on, close to the console.'
       : now.lamps.length === 0 ? 'No lamps yet'
+      : now.heard && Date.now() < heardUntil ? now.heard
       : `The dial changes ${now.chosen ?? 'all lamps'}`;
+    $('listen').hidden = now.listening === null;
+    $('listen').textContent = now.listening ? 'Listening' : 'Not listening';
+    $('listen').classList.toggle('chosen', now.listening === true);
     $('all').classList.toggle('chosen', now.chosen === null);
     $('join').textContent = now.joining ? 'Stop looking' : 'Add a lamp';
     $('join').classList.toggle('chosen', now.joining);
@@ -87,9 +94,15 @@
 
   $('all').onclick = () => send({ do: 'choose', name: null });
   $('press').onclick = () => send({ do: 'press' });
+  $('listen').onclick = () => send({ do: 'listen', on: !now.listening });
   $('join').onclick = () => send({ do: 'join', on: !now.joining });
   const events = new EventSource('/events');
-  events.onmessage = (e) => { now = JSON.parse(e.data); draw(); };
+  events.onmessage = (e) => {
+    const was = now.times;
+    now = JSON.parse(e.data);
+    if (now.times !== was) { heardUntil = Date.now() + 5000; setTimeout(draw, 5100); }
+    draw();
+  };
   events.onerror = () => { $('say').textContent = 'The console program does not answer'; };
   draw();
 </script>
