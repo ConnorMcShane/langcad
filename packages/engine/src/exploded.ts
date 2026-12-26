@@ -601,6 +601,14 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
     first([...melts, ...rest], (id) => slide({ id, slanted: true }));
     first([...melts, ...rest], inTwo);
     next ??= { id: left[0]!, stuck: true, inWay: inWay(left[0]!, left.slice(1)) };
+    // Only the part that stands could move: it stays, and the others come out of it the other way. They were put together on the table first.
+    const others = left.slice(0, -1);
+    if (next.id === left.at(-1) && next.way && !next.leg && others.length > 1 && piecesOf(others) === 1) {
+      const { line, s, dir } = next.way;
+      const back = dir.map((x) => (x === 0 ? 0 : -x)) as unknown as V3;
+      const inside = takeApartStiff(new Map([...solids].filter(([x]) => others.includes(x))), hints);
+      next = { id: inside[0]!.body, way: { line, s: s > 0 ? -1 : 1, way: nearestWay(back), dir: back }, inside };
+    }
     outOrder.push(next);
     const gone = new Set(next.inside?.map((x) => x.body) ?? [next.id]);
     left.splice(0, left.length, ...left.filter((x) => !gone.has(x)));

@@ -525,12 +525,30 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
     const at = clash(views.get(a)!, views.get(b)!, skin(a, b));
     return at ? [{ a, b, at }] : [];
   });
-  const apart = m.joints.flatMap((j) => {
-    const [a, b] = j.kind === 'fixed' ? [solids.get(j.body), views.get(j.on)] : [];
-    if (j.kind !== 'fixed' || !a || !b) return [];
-    const near = clash(views.get(j.body)!, b) !== null || [0, 1, 2].some((k) => [REACH, -REACH].some((d) => clash(viewsOf(a.moved((p) => p.map((x, i) => (i === k ? x + d : x)) as unknown as V3)), b) !== null));
-    return near ? [] : [{ id: j.id, a: j.body, b: j.on }];
-  });
+  const near = (x: string, y: string): boolean => {
+    const [a, b] = [solids.get(x)!, views.get(y)!];
+    return clash(views.get(x)!, b) !== null || [0, 1, 2].some((k) => [REACH, -REACH].some((d) => clash(viewsOf(a.moved((p) => p.map((c, i) => (i === k ? c + d : c)) as unknown as V3)), b) !== null));
+  };
+  const fixed = m.joints.flatMap((j) => (j.kind === 'fixed' && solids.has(j.body) && solids.has(j.on) ? [j] : []));
+  /** A cap on a pin that is pressed into a crank is held by the crank: from part to part, through all that goes with it. */
+  const heldThrough = (body: string, on: string): boolean => {
+    const group = new Set([body]);
+    for (let n = 0; n !== group.size; ) {
+      n = group.size;
+      for (const j of fixed) if (group.has(j.body) !== group.has(j.on)) group.add(j.body).add(j.on);
+    }
+    group.delete(body);
+    for (const todo = [body]; todo.length > 0; ) {
+      const x = todo.pop()!;
+      for (const y of [...group]) if (near(x, y)) {
+        if (y === on) return true;
+        group.delete(y);
+        todo.push(y);
+      }
+    }
+    return false;
+  };
+  const apart = fixed.flatMap((j) => (near(j.body, j.on) || heldThrough(j.body, j.on) ? [] : [{ id: j.id, a: j.body, b: j.on }]));
   const already = new Set(overlaps.map((o) => `${o.a} ${o.b}`));
   const travels = m.drives.map((drive): Travel => {
     const hits = new Map<string, Travel['hits'][number]>();

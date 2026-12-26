@@ -84,6 +84,50 @@ describe('a crank, a rod and a slide', () => {
   });
 });
 
+describe('a crank in a box', () => {
+  /** An open box, and in it a disc with a pin pressed in and a cap on the pin. The box has a bore for the axle, which goes in last. */
+  const program = (cap: string): string => `model("A")
+box_s = sketch(on: XY) { r = rect(center: (0, 0), size: (60, 60)) }
+box = extrude(box_s, distance: 50 mm)
+hollow = shell(box, open: box.top, thickness: 3 mm)
+bore_s = sketch(on: YZ) { c = circle(center: (0, 25), diameter: 8.3 mm) }
+bore = extrude(bore_s, distance: 40 mm, cut: box)
+disc_p = plane(YZ, offset: 18 mm)
+disc_s = sketch(on: disc_p) {
+  c = circle(center: (0, 25), diameter: 30 mm)
+  hole_a = circle(center: (0, 25), diameter: 8.1 mm)
+  hole_b = circle(center: (0, 35), diameter: 5.1 mm)
+}
+disc = extrude(disc_s, distance: 5 mm)
+pin_p = plane(YZ, offset: 5 mm)
+pin_s = sketch(on: pin_p) { c = circle(center: (0, 35), diameter: 5 mm) }
+pin = extrude(pin_s, distance: 18 mm)
+cap_p = plane(YZ, offset: ${cap})
+cap_s = sketch(on: cap_p) {
+  c = circle(center: (0, 35), diameter: 10 mm)
+  hole_c = circle(center: (0, 35), diameter: 5.1 mm)
+}
+cap = extrude(cap_s, distance: 4 mm)
+axle_s = sketch(on: disc_p) { c = circle(center: (0, 25), diameter: 8 mm) }
+axle = extrude(axle_s, distance: 30 mm)
+turn = hinge(disc, on: box, axis: X, at: (0, 0, 25))
+pin_on = attach(pin, to: disc)
+cap_on = attach(cap, to: disc)
+axle_on = attach(axle, to: disc)
+`;
+  it('a cap on a pin is held by what the pin is in, and a cap in the air is not', async () => {
+    expect(codes(await buildProgram(engine, program('6 mm')))).not.toContain('ATTACHED_APART');
+    const b = await buildProgram(engine, program('-10 mm'));
+    expect(b.report.diagnostics.filter((d) => d.code === 'ATTACHED_APART').map((d) => d.message)).toEqual([expect.stringContaining("'cap'")]);
+  });
+  it('the box stays, and what was put together on the table goes into it', async () => {
+    const { fit } = (await buildProgram(engine, program('6 mm'))).report;
+    expect(fit[0]!.body).toBe('box');
+    expect(fit.find((s) => s.carries)).toMatchObject({ body: 'disc', out: 'Z', carries: ['pin', 'cap'] });
+    expect(fit.at(-1)).toMatchObject({ body: 'axle', out: 'X' });
+  });
+});
+
 describe('a second hinge that is no loop', () => {
   it('is refused where nothing could move, and the message says what a loop needs', () => {
     const said = (joints: string): string[] => compileProgram(SLIDE + joints).diagnostics.map((d) => `${d.code} ${d.severity}`);
