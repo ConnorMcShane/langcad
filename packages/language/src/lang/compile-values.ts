@@ -120,7 +120,7 @@ export abstract class Values {
   // ---------- settings ----------
 
   bind(call: Extract<Value, { t: 'call' }>, spec: OpSpec, optional: readonly string[] = []): Bound {
-    const extra = spec.group === 'constraint' ? CONSTRAINT_ARGS : ['create', 'modify', 'repeat', 'body', 'reference', 'sketch'].includes(spec.group) ? COMMON_ARGS : [];
+    const extra = spec.group === 'constraint' ? CONSTRAINT_ARGS : ['create', 'modify', 'repeat', 'body', 'reference', 'sketch', 'standard'].includes(spec.group) ? COMMON_ARGS : [];
     const known = [...spec.args, ...extra];
     const values = new Map<string, Value>();
     const rest: Value[] = [];

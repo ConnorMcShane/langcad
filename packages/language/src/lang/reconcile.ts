@@ -312,6 +312,12 @@ export function reconcile(start: string | null, doc: ModelDocument): string {
       const words = (s: Statement, from: string): string => from.slice(s.span.start, s.span.end);
       const kept = old.names.filter((s) => !dropped.has(s));
       const gone = kept.filter((s) => wrong.some((w) => w && words(w, text) === words(s, base ?? '')));
+      // A step written out in full that is not understood is kept in its stored form, and the other lines have nothing to do with it.
+      const unread = doc.features.filter((f) => printed.has(f.id) && !raw.has(f.id) && wrong.some((w) => w !== undefined && (w === now.steps.get(f.id) || w.name?.name === f.id))).map((f) => f.id);
+      if (gone.length === 0 && unread.length > 0) {
+        for (const id of unread) raw.add(id);
+        continue;
+      }
       const drop = gone.length > 0 ? gone : kept;
       if (drop.length > 0) {
         for (const s of drop) dropped.add(s);
@@ -319,7 +325,12 @@ export function reconcile(start: string | null, doc: ModelDocument): string {
       }
     }
     const d = differences(now, doc);
-    if (nothing(d)) return (base !== null && old && inOwnWords(base, old, doc, [...printed].filter((id) => !raw.has(id)), (own) => assemble(base, old, doc, printed, printedParams, raw, rawParams, dropped, own))) || text;
+    if (nothing(d)) {
+      if (base === null || !old) return text;
+      const own = (without: ReadonlySet<Statement>): string | undefined => inOwnWords(base, old, doc, [...printed].filter((id) => !raw.has(id)), (words) => assemble(base, old, doc, printed, printedParams, raw, rawParams, without, words));
+      // In its own words a gear is a gear again, so a line that was dropped because it needs one may fit after all.
+      return (dropped.size > 0 ? own(new Set()) : undefined) ?? own(dropped) ?? text;
+    }
     if (d.features.size === 0 && d.params.size === 0) break;
     if (d.params.size > 0) {
       for (const n of d.params) (printedParams.has(n) ? rawParams : printedParams).add(n);
@@ -347,7 +358,18 @@ function assemble(base: string | null, old: Compiled | null, doc: ModelDocument,
 
   const model = find('model');
   put(model, model && old!.document.name === doc.name && old!.document.displayLengthUnit === doc.displayLengthUnit ? null : printModel(doc), false);
-  doc.parameters.forEach((p, i) => put(old?.params.get(p.name), rawParams.has(p.name) ? rawParam(p) : printedParams.has(p.name) ? printParam(p) : null, i === 0));
+  const putParam = (p: Parameter, blank: boolean): void => put(old?.params.get(p.name), rawParams.has(p.name) ? rawParam(p) : printedParams.has(p.name) ? printParam(p) : null, blank);
+  // A param that was written further down, beside the step it is for, stays there. The order of the params stays the order of the text.
+  const firstStep = Math.min(...[...(old?.steps.values() ?? [])].map((s) => s.span.start));
+  const spots = doc.parameters.map((p) => old?.params.get(p.name)?.span.start);
+  let top = doc.parameters.length;
+  while (top > 0 && spots[top - 1] !== undefined && spots[top - 1]! > firstStep && (top === doc.parameters.length || spots[top - 1]! < spots[top]!)) top--;
+  doc.parameters.slice(0, top).forEach((p, i) => putParam(p, i === 0));
+  const later = doc.parameters.slice(top);
+  /** The params that stand before this place in the text, or that these words name, with all before them. */
+  const putLater = (before: number, words = ''): void => {
+    while (later.length > 0 && (old!.params.get(later[0]!.name)!.span.start < before || later.some((p) => new RegExp(`\\b${p.name}\\b`).test(words)))) putParam(later.shift()!, false);
+  };
   const shown = new Map(visibleBodies(doc).map((b) => [b.id, b]));
   const show = (b: { readonly id: string; readonly name: string; readonly visible: boolean }): string | undefined => {
     const own = b.name !== doc.features.find((x) => x.id === b.id)!.name;
@@ -369,11 +391,20 @@ function assemble(base: string | null, old: Compiled | null, doc: ModelDocument,
   });
   for (const f of doc.features) {
     const own = old?.steps.get(f.id);
-    while (own && waiting[0] && waiting[0].span.start < own.span.start) put(waiting[0], anew.get(waiting.shift()!) ?? null, false);
-    put(own, raw.has(f.id) ? rawStep(f) : printed.has(f.id) || !old?.steps.has(f.id) ? (reworded?.get(f.id) ?? printFeature(doc, f)) : null, true);
+    while (own && waiting[0] && waiting[0].span.start < own.span.start) {
+      putLater(waiting[0].span.start);
+      put(waiting[0], anew.get(waiting.shift()!) ?? null, false);
+    }
+    const fresh = raw.has(f.id) ? rawStep(f) : printed.has(f.id) || !old?.steps.has(f.id) ? (reworded?.get(f.id) ?? printFeature(doc, f)) : null;
+    putLater(own?.span.start ?? 0, fresh ?? '');
+    put(own, fresh, true);
     if (rollbackOf(doc) === f.id) out += '\nrollback()\n';
   }
-  for (const st of waiting) put(st, anew.get(st) ?? null, false);
+  for (const st of waiting) {
+    putLater(st.span.start);
+    put(st, anew.get(st) ?? null, false);
+  }
+  putLater(Infinity);
   const shows = [...shown.values()].flatMap((b) => (lastShow.has(b.id) ? [] : (show(b) ?? [])));
   if (shows.length > 0) out += `\n${shows.join('\n')}\n`;
   for (const c of statedVariants(doc)) {

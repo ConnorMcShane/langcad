@@ -42,6 +42,12 @@ describe('commands: features', () => {
   it('renames trim the name and refuse an empty one', () => {
     expect(renameFeature(sampleDocument(), 'f2', '  Main  ').features.find((f) => f.id === 'f2')!.name).toBe('Main');
     expect(codeOf(() => renameFeature(sampleDocument(), 'f2', '   '))).toBe('BAD_NAME');
+    // Its body goes by the same name, until it gets one of its own.
+    const doc = sampleDocument();
+    const [id, name] = [doc.bodies[0]!.id, doc.features.find((f) => f.id === doc.bodies[0]!.id)!.name];
+    const same = { ...doc, bodies: [{ ...doc.bodies[0]!, name }] };
+    expect(renameFeature(same, id, 'Lid').bodies[0]!.name).toBe('Lid');
+    expect(renameFeature({ ...same, bodies: [{ ...same.bodies[0]!, name: 'Own' }] }, id, 'Lid').bodies[0]!.name).toBe('Own');
   });
 
   it('suppress toggles the flag and keeps the id and kind', () => {

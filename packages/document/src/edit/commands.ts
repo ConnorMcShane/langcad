@@ -71,7 +71,10 @@ export function editFeature(doc: ModelDocument, id: Id, change: (f: Feature) => 
 export function renameFeature(doc: ModelDocument, id: Id, name: string): ModelDocument {
   const trimmed = name.trim();
   if (trimmed.length === 0) throw new EditError('BAD_NAME', 'a feature needs a name');
-  return editFeature(doc, id, (f) => ({ ...f, name: trimmed }));
+  const old = doc.features.find((f) => f.id === id)?.name;
+  const next = editFeature(doc, id, (f) => ({ ...f, name: trimmed }));
+  // A body that has the name of its step keeps having it. One with a name of its own keeps that.
+  return next.bodies.some((b) => b.id === id && b.name === old) ? { ...next, bodies: next.bodies.map((b) => (b.id === id ? { ...b, name: trimmed } : b)) } : next;
 }
 
 export function setSuppressed(doc: ModelDocument, id: Id, suppressed: boolean): ModelDocument {
