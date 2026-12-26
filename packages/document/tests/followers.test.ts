@@ -1,6 +1,6 @@
 // A size changed in the app, on which places and counts depend that are worked out as the program is read (follow in lang/reconcile).
 import { describe, expect, it } from 'vitest';
-import { setParameterExpr } from '../src/edit/commands';
+import { deleteFeature, setParameterExpr } from '../src/edit/commands';
 import { compileProgram } from '@cad/language';
 import { DocumentStore } from '../src/store/document-store';
 import { FakeKernel } from '../src/testing/fake-kernel';
@@ -74,5 +74,37 @@ describe('what follows from a size', () => {
     const store = open(BELT);
     await store.apply('belt', 'user', (d) => setParameterExpr(d, idOf(store, 'loop'), '60 mm'));
     expect(store.document.parameters.find((p) => p.name === 'loop')!.expr).toBe('60 mm');
+  });
+
+  it('a gear whose partner is deleted stays a gear in its own place, and undo brings back the text', async () => {
+    const source = `model("Two")
+param size = 2 mm
+a = sketch(on: XY) { p = gear(center: (0, 0), teeth: 20, module: size, helix: 15 deg) }
+small = extrude(a, distance: 8 mm)
+b = sketch(on: XY) {
+  w = gear(teeth: 30, meets: a.p, toward: 40 deg, play: 0.3 mm)   # the big one
+}
+large = extrude(b, distance: 8 mm)
+turn = gears(small, large)
+`;
+    const store = open(source);
+    const [x1, x40] = [x(store, 'w_p1'), x(store, 'w_p40')];
+    await store.apply('delete', 'user', (d) => deleteFeature(d, 'a', { cascade: true }).document);
+    const text = store.source!;
+    expect(text).toMatch(/ {2}w = gear\(center: \(.*size.*\), module: size, start: [-\d.]+ deg, helix: -15 deg, teeth: 30, play: 0\.3 mm\) {3}# the big one/);
+    expect(text).not.toMatch(/point\(|gears\(|raw\(/);
+    expect(x(store, 'w_p1')).toBeCloseTo(x1, 6);
+    expect(x(store, 'w_p40')).toBeCloseTo(x40, 6);
+    expect(compileProgram(text).ok).toBe(true);
+    await store.undo();
+    expect(store.source).toBe(source);
+  });
+
+  it('a pulley whose partner is deleted too', async () => {
+    const store = open(BELT);
+    const at = x(store, 'q_c');
+    await store.apply('delete', 'user', (d) => deleteFeature(d, 'a', { cascade: true }).document);
+    expect(store.source).toMatch(/q = pulley\(center: \(.*\), teeth: teeth\) {3}# beside it/);
+    expect(x(store, 'q_c')).toBeCloseTo(at, 6);
   });
 });

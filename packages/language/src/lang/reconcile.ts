@@ -12,8 +12,8 @@ import { printFeature, printModel, printParam, printVariant, rawParam, rawStep }
 import { createsBody } from '../graph/graph';
 import type { Configuration, Feature, ModelDocument, Parameter } from '../schema/types';
 import type { SourceSpan, Statement } from './syntax';
-import { fmt } from './sketch';
-import { quoteName } from './syntax';
+import { fmt, type GearShape, type PulleyShape } from './sketch';
+import { quoteName, type Value } from './syntax';
 
 /** Two stored numbers closer than this are one place (mm). */
 const SAME = 1e-5;
@@ -184,8 +184,11 @@ function causesOf(doc: ModelDocument, differ: ReadonlySet<string>): string[] {
  * Undefined when nothing follows, or when the change cannot be written as it was meant: then the history stays as it was edited.
  */
 export function follow(source: string, edited: ModelDocument): { readonly source: string; readonly document: ModelDocument } | undefined {
-  const old = compileProgram(source, { id: edited.id });
-  if (!old.ok) return undefined;
+  const before = compileProgram(source, { id: edited.id });
+  if (!before.ok) return undefined;
+  const alone = onTheirOwn(source, before, edited);
+  if (alone !== undefined) return alone;
+  const old = before;
   const asked = differences(old, edited);
   if (asked.params.size === 0 && asked.features.size === 0) return undefined;
   const text = assemble(source, old, edited, asked.features, asked.params, new Set(), new Set(), new Set());
@@ -195,6 +198,58 @@ export function follow(source: string, edited: ModelDocument): { readonly source
   if (left.features.size === 0 || left.other || left.params.size > 0 || [...left.features].some((id) => asked.features.has(id))) return undefined;
   const own = inOwnWords(source, old, now.document, asked.features, (words) => assemble(source, old, edited, asked.features, asked.params, new Set(), new Set(), new Set(), words));
   return { source: own ?? text, document: now.document };
+}
+
+/** The settings that a wheel with its own place says anew, or has no use for. */
+const PLACED_BY = new Set(['meets', 'toward', 'belt', 'module', 'pressure']);
+
+/**
+ * The program with every gear and pulley whose partner was deleted in its own place: `center:` and what it had from the partner, in
+ * place of `meets:`. So it stays a gear, with teeth and a size to change. Undefined when there is none.
+ */
+function onTheirOwn(source: string, c: Compiled, doc: ModelDocument): { readonly source: string; readonly document: ModelDocument } | undefined {
+  const left = new Set(doc.features.map((f) => f.id));
+  const edits: { span: SourceSpan; text: string }[] = [];
+  const changed = new Set<string>();
+  for (const [id, step] of c.steps) {
+    const drawn = c.wheels.get(id);
+    if (!drawn || !left.has(id) || step.value.t !== 'call') continue;
+    for (const s of step.value.block ?? []) {
+      const call = s.value;
+      if (call.t !== 'call' || !s.name) continue;
+      const partner = call.args.find((a) => a.name?.name === 'meets')?.value;
+      if (partner?.t !== 'ref' || left.has(partner.path[0]!.name) || !c.steps.has(partner.path[0]!.name)) continue;
+      const own = ownPlace(call, drawn.gears.get(s.name.name), drawn.pulleys.get(s.name.name));
+      if (own === undefined) continue;
+      const kept = call.args.filter((a) => !PLACED_BY.has(a.name?.name ?? '')).map((a) => source.slice(a.name?.span.start ?? a.value.span.start, a.value.span.end));
+      changed.add(id);
+      edits.push({ span: call.span, text: `${call.path[0]!.name}(${[own, ...kept].join(', ')})` });
+    }
+  }
+  if (edits.length === 0) return undefined;
+  const text = edits.sort((a, b) => b.span.start - a.span.start).reduce((t, e) => t.slice(0, e.span.start) + e.text + t.slice(e.span.end), source);
+  const now = compileProgram(text, { id: doc.id });
+  const was = new Map(c.document.features.map((f) => [f.id, f]));
+  // A sketch that was itself edited in the same step keeps the edit.
+  if (!now.ok || doc.features.some((f) => changed.has(f.id) && !sameFeature(f, was.get(f.id)!, c.guesses.get(f.id)))) return undefined;
+  const document: ModelDocument = { ...doc, features: doc.features.map((f) => (changed.has(f.id) ? now.document.features.find((x) => x.id === f.id)! : f)) };
+  return { source: reconcile(text, document), document };
+}
+
+function ownPlace(call: Extract<Value, { t: 'call' }>, gear: GearShape | undefined, pulley: PulleyShape | undefined): string | undefined {
+  const at = (s: GearShape['center']): string => `center: (${s[0].text}, ${s[1].text})`;
+  const deg = (a: number): string => `${fmt((a * 180) / Math.PI)} deg`;
+  if (call.path[0]!.name === 'pulley' && pulley) return at(pulley.center);
+  // The wheel of a worm has teeth that no other gear has.
+  if (call.path[0]!.name !== 'gear' || !gear || gear.worm) return undefined;
+  const usual = Math.abs(gear.pressure - (20 * Math.PI) / 180) < 1e-9;
+  return [
+    at(gear.center),
+    `module: ${gear.module.text}`,
+    ...(Math.abs(gear.start) > 1e-9 ? [`start: ${deg(gear.start)}`] : []),
+    ...(usual ? [] : [`pressure: ${deg(gear.pressure)}`]),
+    ...(Math.abs(gear.helix) > 1e-9 ? [`helix: ${deg(gear.helix)}`] : []),
+  ].join(', ');
 }
 
 /**

@@ -6,7 +6,7 @@ import { COMMON_ARGS, OP_BY_NAME, closest, editDistance, type ArgSpec, type OpSp
 import type { Joint } from './joints';
 import { SketchBuilder, fmt } from './sketch';
 import { type Diag, type Fix, type SourceSpan, type Statement, type Value, quoteName } from './syntax';
-import { type Len, type SheetMark, type Expected, type Drawn, type MotorShaft, CompileFailure, type Bound, unitHint } from './compile-types';
+import { type Compiled, type Len, type SheetMark, type Expected, type Drawn, type MotorShaft, CompileFailure, type Bound, unitHint } from './compile-types';
 
 const CONSTRAINT_ARGS: readonly ArgSpec[] = [
   { name: 'reference', type: 'true', doc: 'measured only, not enforced' },
@@ -62,6 +62,11 @@ export abstract class Values {
   /** A finding that does not stop the build. */
   warn(code: string, message: string, span: SourceSpan, hint?: string): void {
     this.diags.push({ severity: 'warning', code, message, span, ...(hint ? { hint } : {}) });
+  }
+
+  /** The gears and pulleys of each sketch. */
+  get wheels(): Compiled['wheels'] {
+    return this.sketches;
   }
 
   sketchData(id: string): SketchBuilder['data'] | undefined {

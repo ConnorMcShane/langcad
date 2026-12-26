@@ -42,6 +42,8 @@ export interface Compiled {
   readonly shows: ReadonlyMap<Statement, Id>;
   /** Per sketch, the points and circles whose place is a guess, with where it stands in the text. A `raw` sketch is not listed. */
   readonly guesses: ReadonlyMap<Id, ReadonlyMap<Id, SourceSpan>>;
+  /** Per sketch, the gears and pulleys it draws, by name. */
+  readonly wheels: ReadonlyMap<Id, { readonly gears: ReadonlyMap<string, GearShape>; readonly pulleys: ReadonlyMap<string, PulleyShape> }>;
 }
 
 export type SheetView = 'front' | 'top' | 'right';

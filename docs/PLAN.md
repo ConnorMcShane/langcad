@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 10:05
+Updated: 2026-12-26 10:18
 
 ## Decisions
 
@@ -89,6 +89,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 10:18 | When one of two gears, or one of two pulleys, is deleted, the other stays a gear with its own place in the program. It became a list of loose points, and its teeth could not be changed any more |
 | 2026-12-26 10:05 | Messages no longer speak of "the kernel": they say what went wrong in plain words. A hole or a pattern that cannot be made gives the same plain reason as every other step |
 | 2026-12-26 09:55 | A size or a move above 1 km is refused at once, and the message names that limit. A huge circle was built, which took up to half a minute, and the other refusals only said that a value was out of range |
 | 2026-12-26 09:43 | A fillet or chamfer that fails because its edge runs on into the next one with a slight bend now says so, and what works: pick the next edge too, or the whole rim. It said to try a smaller size, which did not help |
