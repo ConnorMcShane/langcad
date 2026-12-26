@@ -3,7 +3,7 @@
 
 import { createStore } from 'zustand/vanilla';
 import { arranged, spread, type FitStep } from '@cad/engine/exploded';
-import { followed, NOTHING_MOVES, posesOf, type Drive, type Mechanism, type Pose } from '@cad/engine/moving';
+import { bentCables, followed, NOTHING_MOVES, posesOf, put, type Drive, type Mechanism, type Pose } from '@cad/engine/moving';
 
 export interface MotionState {
   readonly mechanism: Mechanism;
@@ -91,6 +91,18 @@ export function posesNow(s: MotionState): ReadonlyMap<string, Pose> {
   return new Map([...new Set([...moved.keys(), ...away.keys()])].map((id) => {
     const [m, a] = [moved.get(id), away.get(id)];
     return [id, m && a ? followed(m, a) : (m ?? a)!];
+  }));
+}
+
+/** The cables that a joint bends, as places along each. Drawn apart, they go up with their own part. */
+export function bendsNow(s: MotionState): ReturnType<typeof bentCables> {
+  if (!s.mechanism.cables || Object.values(s.values).every((v) => v === 0)) return new Map();
+  const bent = bentCables(s.mechanism, posesOf(s.mechanism, new Map(Object.entries(s.values))));
+  if (s.apart === 0 || !s.steps) return bent;
+  const away = spread(arranged(s.steps, s.byHand), s.apart);
+  return new Map([...bent].map(([id, c]) => {
+    const a = away.get(id);
+    return [id, a ? { ...c, way: c.way.map((p) => put(a, p)) } : c];
   }));
 }
 

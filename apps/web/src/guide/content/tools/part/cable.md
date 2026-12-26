@@ -18,5 +18,5 @@ To take it another way, open the program and add places to `via`, or ask the ass
 **Limits**
 
 - It does not look for a way round what is between the two faces. Where it runs through a part, the check says so.
-- It is drawn as it lies when nothing has moved. It does not bend along with a joint.
+- When a joint moves, each end stays on its part and the cable bends between them. The picture shows about how it lies: it may pass through a part on the way. The check says so when the cable is too short for the movement.
 - The app does not check a circuit. Compare the wiring list with the data sheets of your parts before you switch the power on.

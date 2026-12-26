@@ -249,3 +249,40 @@ high = extrude(b, distance: 20 mm)
   await expect(text(page)).toHaveValue(/explode\(high/);
   expect(errors).toEqual([]);
 });
+
+test('a cable bends along with a joint, and lies as drawn again after Reset', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.getByTestId('program-toggle').click();
+  await build(page, `model("Arm")
+base_s = sketch(on: XY) { r = rect(center: (0, 0), size: (40, 40)) }
+base = extrude(base_s, distance: 20 mm)
+top = plane(XY, offset: 21 mm)
+arm_s = sketch(on: top) { r = rect(corner: (-5, -5), size: (65, 10)) }
+arm = extrude(arm_s, distance: 5 mm)
+lead = cable(from: (15, 15, 20), to: (50, 5, 23.5), via: [(15, 15, 40), (50, 25, 40), (50, 25, 23.5)], diameter: 2 mm)
+turn = hinge(arm, on: base, axis: Z, from: -90 deg, to: 90 deg)
+`);
+  // Only the cable is left in the view, so what changes there is the cable.
+  for (const id of ['base', 'arm']) await page.getByTestId(`body-visible-${id}`).click();
+  // The part of the view above the bar with the sliders, which changes too.
+  const [view, bar] = [(await page.locator('.viewport-host canvas').boundingBox())!, (await page.getByTestId('motion-bar').boundingBox())!];
+  const look = () => page.screenshot({ clip: { x: bar.x, y: view.y, width: bar.width, height: bar.y - view.y - 10 } });
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(500);
+  const drawn = await look();
+  await test.info().attach('drawn', { body: drawn, contentType: 'image/png' });
+  const slider = page.getByTestId('motion-turn');
+  await slider.focus();
+  await slider.press('Home');
+  await expect(page.getByTestId('motion-value-turn')).toHaveText('-90°');
+  await expect.poll(async () => (await look()).equals(drawn)).toBe(false);
+  await page.screenshot({ path: test.info().outputPath('bent.png') });
+  await page.getByTestId('motion-reset').click();
+  await page.mouse.move(5, 5);
+  await expect.poll(async () => (await look()).equals(drawn)).toBe(true);
+  expect(errors).toEqual([]);
+});

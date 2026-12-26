@@ -2,6 +2,7 @@
 // moves everything through its range to find what runs into what. Only arithmetic on the built bodies: no model judges it.
 
 import { localToModel, resolveRef, type AxisRef, type BodyState, type Compiled, type Joint, type JointAxis, type RegenResult, type SourceSpan, type TessellatedBody, type TopoRef } from '@cad/document';
+import { cableWays, type CableWay } from './bending';
 import { Solid, type V3 } from './solid';
 
 /** A turn and a move: three rows of four numbers. */
@@ -36,6 +37,8 @@ export interface Mechanism {
   readonly drives: readonly Drive[];
   /** Where the exploded view draws a part, from its own place (mm), when the program says it. */
   readonly byHand?: ReadonlyMap<string, V3>;
+  /** The cables, which give way when what they join moves. */
+  readonly cables?: readonly CableWay[];
   /** Joints that could not be placed, with the reason. */
   readonly lost: readonly { readonly id: string; readonly span: SourceSpan; readonly why: string }[];
 }
@@ -222,14 +225,22 @@ export function mechanismOf(...given: Parameters<typeof placedJoints>): Mechanis
 }
 
 /** The joints of a program on the bodies it made. */
-export function jointsOf(compiled: Compiled, result: Pick<RegenResult, 'bodies' | 'sketches'>): Mechanism {
+export function jointsOf(compiled: Compiled, result: Pick<RegenResult, 'bodies' | 'sketches' | 'paramValues'>): Mechanism {
   const byHand = compiled.exploded.size > 0 ? { byHand: new Map([...compiled.exploded].map(([id, x]) => [id, x.by] as const)) } : {};
   if (compiled.joints.length === 0) return { ...NOTHING_MOVES, ...byHand };
-  return { ...mechanismOf(compiled.joints, result, (sketch, line) => {
+  const m = mechanismOf(compiled.joints, result, (sketch, line) => {
     const f = compiled.document.features.find((x) => x.id === sketch);
     const e = f?.kind === 'sketch' ? f.entities.find((x) => x.id === line) : undefined;
     return e?.kind === 'line' ? [e.start, e.end] : undefined;
-  }), ...byHand };
+  });
+  const holds = new Map(m.joints.flatMap((j) => (j.kind === 'fixed' ? [[j.body, j.on] as const] : [])));
+  const moves = new Set(m.joints.flatMap((j) => (j.kind === 'gears' ? [j.body, j.by] : [j.body])));
+  const carrier = (body: string, seen: readonly string[] = []): string => {
+    const on = holds.get(body);
+    return on !== undefined && !seen.includes(on) ? carrier(on, [...seen, body]) : moves.has(body) ? body : '';
+  };
+  const cables = cableWays(compiled.document, result, (body) => carrier(body));
+  return { ...m, ...byHand, ...(cables.length > 0 ? { cables } : {}) };
 }
 
 // ---------- where the bodies are ----------
@@ -306,6 +317,53 @@ export function posesOf(m: Mechanism, values: ReadonlyMap<string, number>): Map<
   };
   const all = new Set(m.joints.flatMap((j) => (j.kind === 'gears' ? [j.body, j.by] : [j.body])));
   return new Map([...all].map((b) => [b, pose(b)]));
+}
+
+const still = (m: Pose): boolean => m.every((x, i) => Math.abs(x - AT_REST[i]!) < 1e-9);
+
+/** The cables that do not lie as they are drawn when the bodies are at these poses: the places along each of them. */
+export function bentCables(m: Mechanism, poses: ReadonlyMap<string, Pose>): Map<string, { readonly way: readonly V3[]; readonly across: number }> {
+  return new Map((m.cables ?? []).flatMap((c) => {
+    const [a, b] = [c.from, c.to].map((x) => (x === undefined ? undefined : poses.get(x)) ?? AT_REST) as [Pose, Pose];
+    if (still(a) && still(b)) return [];
+    const way = c.way.map((p, i): V3 => {
+      const [q, r, k] = [put(a, p), put(b, p), c.share[i]!];
+      return [q[0] + (r[0] - q[0]) * k, q[1] + (r[1] - q[1]) * k, q[2] + (r[2] - q[2]) * k];
+    });
+    return [[c.body, { way, across: c.across }] as const];
+  }));
+}
+
+/** A cable that cannot reach: its two ends are further from each other than it is long. */
+export interface ShortCable {
+  readonly body: string;
+  readonly long: number;
+  readonly apart: number;
+  /** The settings where they are furthest. */
+  readonly at: readonly { readonly drive: Drive; readonly value: number }[];
+}
+
+export function shortCables(m: Mechanism): ShortCable[] {
+  return (m.cables ?? []).flatMap((c): ShortCable[] => {
+    if (c.from === c.to) return [];
+    const [start, end] = [c.way[0]!, c.way.at(-1)!];
+    const reach = (values: ReadonlyMap<string, number>): number => {
+      const poses = posesOf(m, values);
+      const [p, q] = [put(poses.get(c.from ?? '') ?? AT_REST, start), put(poses.get(c.to ?? '') ?? AT_REST, end)];
+      return Math.hypot(...less(p, q));
+    };
+    const drawn = reach(new Map());
+    // One joint after the other to where it pulls most, twice: the second time each with the others there.
+    const values = new Map<string, number>();
+    let far = drawn;
+    for (let round = 0; round < 2; round++) for (const d of m.drives) for (const v of settings(d, m)) {
+      const r = reach(new Map([...values, [d.id, v]]));
+      if (r <= far + 1e-6) continue;
+      far = r;
+      values.set(d.id, v);
+    }
+    return far > c.long + 0.5 ? [{ body: c.body, long: c.long, apart: far, at: m.drives.flatMap((drive) => (values.has(drive.id) ? [{ drive, value: values.get(drive.id)! }] : [])) }] : [];
+  });
 }
 
 // ---------- what runs into what ----------

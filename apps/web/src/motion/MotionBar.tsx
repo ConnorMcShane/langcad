@@ -10,7 +10,7 @@ import { PageDialog, type MadePage } from '../ui/PageDialog';
 import { modelling } from '../modelling/runtime';
 import type { DisplayMesh } from '../viewport/display-mesh';
 import type { SceneViewport } from '../viewport/scene-viewport';
-import { forgetByHand, forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
+import { bendsNow, forgetByHand, forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
 import { gripPart } from './drag-part';
 import { paintOf } from '@cad/engine/looks';
 import { volumeOf } from '../viewport/display-mesh';
@@ -63,8 +63,8 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
 
   useEffect(() => {
     if (!viewport) return;
-    viewport.setPoses(posesNow(motionStore.getState()));
-    return motionStore.subscribe((s) => viewport.setPoses(posesNow(s)));
+    viewport.setPoses(posesNow(motionStore.getState()), bendsNow(motionStore.getState()));
+    return motionStore.subscribe((s) => viewport.setPoses(posesNow(s), bendsNow(s)));
   }, [viewport]);
 
   const canMove = shown && (mechanism.drives.length > 0 || several);

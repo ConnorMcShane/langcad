@@ -635,7 +635,7 @@ The window reads the program that it would write before it is kept, so a belt th
 
 **Decision.** `cable(from, to, via, diameter, bend)` is a new kind of step. It runs straight from place to place, with an arc of radius `bend` at each place between, so its length follows exactly from its numbers. Without `bend` that is three times the diameter. A bend without room is an error that names the two places and the length that is missing. The Cable window finds a way between two clicked faces and writes the places as numbers.
 
-A cable is bought, not made: it is in the parts list with its length, and the print checks leave it out. It bends, so it needs no straight way in and is in no other part's way. One that runs through a part as drawn is reported. What a joint does to a cable is not looked at.
+A cable is bought, not made: it is in the parts list with its length, and the print checks leave it out. It bends, so it needs no straight way in and is in no other part's way. One that runs through a part as drawn is reported. What a joint does to a cable is in ADR-050.
 
 **Room for it.** `channel(body, cable, open, play)` cuts a body along the whole cable, 0.3 mm wider on each side. With `open` it is a groove up to past the body on that side, also where the cable climbs; without, a round hole. It refers to the cable, so it follows when the program changes the cable. Clips are drawn as small tabs, in an example, and are no step of their own.
 
@@ -722,3 +722,15 @@ A model of `ai.config.json` can now have its own `binary`, `contextSize`, `env` 
 **Why.** On the four complex parts it came to 94% in one try each, against 69% without thinking and 48% for the 2-bit model in two tries each. The limit is needed: without it one part ended with thoughts and no design.
 
 **Limits.** Few tries. It is slow, and long designs beside other open apps make macOS swap. So the backend stops any local model when macOS keeps writing to the swap file: more than 10 MB a second for a whole minute, or more than 8 GB within an hour. It looks at the whole computer, so other programs can cause it, and a long design can end early. Numbers and settings: `docs/LOCAL_MODELS.md`.
+
+## ADR-050: a cable gives way when a joint moves
+
+**Date:** 2026-12-26. **Status:** accepted.
+
+**Decision.** Each end of a cable goes with the part it is joined to: of the parts whose box is there, the smallest, as in the guide. The places along the cable move partly with one end and partly with the other, and those that lie in the box of an end's own parts stay with them. The view draws a new round tube along these places. The model, its files and the program keep the cable as it is drawn.
+
+The report warns with `CABLE_SHORT` when, somewhere in the range of the joints, the two ends are further apart than the cable is long. It looks for the furthest place one joint after the other.
+
+**Why not a simulation.** A real wire takes its shape from its stiffness, its weight and what it touches. None of these is known here, and the picture would have to wait for it. The length is what decides whether a wire is pulled out, and that is exact.
+
+**Limits.** In the picture the cable can become a little longer or shorter than it is, and it can pass through a part while a joint moves. That is not reported. A cable cannot be picked while it is bent.

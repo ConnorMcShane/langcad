@@ -15,6 +15,7 @@ import {
 } from 'three';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
+import { tubeAlong } from '@cad/engine/bending';
 import { buildEdgeSegments, type DisplayMesh, type EdgeSegments } from './display-mesh';
 import { ResourceTracker } from './resource-tracker';
 import type { ViewportPalette } from './viewport-palette';
@@ -106,6 +107,8 @@ export class BodyVisual {
   private selectOverlay: LineSegments2 | null = null;
   private hoverPoints: Points | null = null;
   private selectPoints: Points | null = null;
+  private readonly ownGeometry: BufferGeometry;
+  private bentGeometry: BufferGeometry | null = null;
   private appliedKey = '';
   private disposed = false;
   private tint: number | null = null;
@@ -135,6 +138,7 @@ export class BodyVisual {
     positions.computeBoundingSphere();
 
     this.faceMaterial = this.tracker.track(this.buildFaceMaterial(res.palette));
+    this.ownGeometry = positions;
     this.faceMesh = new Mesh(positions, this.faceMaterial);
     this.faceMesh.name = `body:${mesh.bodyId}:faces`;
     this.faceMesh.renderOrder = 2;
@@ -163,6 +167,24 @@ export class BodyVisual {
     this.root.name = `body:${mesh.bodyId}`;
     this.root.add(this.faceMesh, this.edgeLines, this.vertexPoints, this.stencilBack, this.stencilFront);
     parent.add(this.root);
+  }
+
+  /** Draws a cable along other places than the model has it, or as it is for null. Its lines and marks belong to the shape it has. */
+  setBend(bend: { readonly way: Parameters<typeof tubeAlong>[0]; readonly across: number } | null): void {
+    if (this.disposed) return;
+    this.bentGeometry?.dispose();
+    this.bentGeometry = null;
+    if (bend) {
+      const tube = tubeAlong(bend.way, bend.across);
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(tube.positions, 3));
+      g.setAttribute('normal', new BufferAttribute(tube.normals, 3));
+      g.setAttribute('aFaceId', new BufferAttribute(new Float32Array(tube.positions.length / 3), 1));
+      g.setIndex(new BufferAttribute(tube.indices, 1));
+      this.bentGeometry = g;
+    }
+    for (const m of [this.faceMesh, this.stencilBack, this.stencilFront]) m.geometry = this.bentGeometry ?? this.ownGeometry;
+    this.edgeLines.visible = !bend;
   }
 
   /** The colour of its own that a part of an assembly has. Null: the colour of the theme, as a single part. */
@@ -294,6 +316,7 @@ export class BodyVisual {
     this.hoverPoints = this.selectPoints = null;
     this.focusOutline?.geometry.dispose();
     this.focusOutline = null;
+    this.bentGeometry?.dispose();
     this.tracker.disposeAll();
   }
 

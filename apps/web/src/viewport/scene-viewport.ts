@@ -33,7 +33,7 @@ import {
 import { CameraRig } from './camera-rig';
 import { AdaptiveGrid } from './adaptive-grid';
 import { bodyCatalog, type BodyCatalogStore } from './body-catalog';
-import { AT_REST, type Pose } from '@cad/engine/moving';
+import { AT_REST, type bentCables, type Pose } from '@cad/engine/moving';
 import { BodyVisual, type FaceMark, NO_HIGHLIGHT } from './body-visual';
 import { boundsOf, type DisplayMesh, type EdgeSegments, topologyCounts, topologyKeys } from './display-mesh';
 import { buildHighlights } from './highlight';
@@ -107,6 +107,8 @@ function sameOrbit(a: OrbitState, b: OrbitState): boolean {
   );
 }
 
+type Bends = ReturnType<typeof bentCables>;
+
 export class SceneViewport {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
@@ -125,6 +127,8 @@ export class SceneViewport {
   private readonly bodies = new Map<string, BodyRecord>();
   private partColours: ReadonlyMap<string, string> = new Map();
   /** Bodies that a joint has moved away from where they are drawn. */
+  /** The cables that are drawn bent. */
+  private bent: Bends = new Map();
   private moved: ReadonlyMap<string, Pose> = new Map();
   private readonly raycaster = new Raycaster();
   private readonly occluders: OccluderScene = occluderOver(() => this.readyBvhs());
@@ -593,7 +597,7 @@ export class SceneViewport {
     let pendingDepth = Infinity;
     if (range) {
       for (const [id, rec] of this.bodies) {
-        if (this.hiddenBodies.has(id) || this.moved.has(id)) continue;
+        if (this.hiddenBodies.has(id) || this.moved.has(id) || this.bent.has(id)) continue;
         if (!rec.bvh) {
           if (!rec.error && rec.bounds) pendingDepth = Math.min(pendingDepth, rayBoundsEntry(rec.bounds, o, d) ?? Infinity);
           continue;
@@ -762,7 +766,7 @@ export class SceneViewport {
     const tol2 = VERTEX_TOLERANCE_PX * VERTEX_TOLERANCE_PX;
     const list: Candidate[] = [];
     for (const [id, rec] of this.bodies) {
-      if (this.hiddenBodies.has(id) || this.moved.has(id)) continue;
+      if (this.hiddenBodies.has(id) || this.moved.has(id) || this.bent.has(id)) continue;
       const v = rec.mesh.vertices;
       const n = v.length / 3;
       for (let i = 0; i < n; i++) {
@@ -790,7 +794,7 @@ export class SceneViewport {
     const list: Candidate[] = [];
     const section = ctx.section;
     for (const [id, rec] of this.bodies) {
-      if (this.hiddenBodies.has(id) || this.moved.has(id)) continue;
+      if (this.hiddenBodies.has(id) || this.moved.has(id) || this.bent.has(id)) continue;
       const seg = rec.visual.segments;
       const pos = seg.positions;
       const count = pos.length / 6;
@@ -877,11 +881,14 @@ export class SceneViewport {
    * Shows bodies in another place than they are drawn, for parts that move. A body that is not listed goes back. A moved body cannot be
    * picked: its faces and edges are not where the model has them.
    */
-  setPoses(poses: ReadonlyMap<string, Pose>): void {
-    if (this.disposed || (poses.size === 0 && this.moved.size === 0)) return;
+  setPoses(poses: ReadonlyMap<string, Pose>, bends: Bends = new Map()): void {
+    if (this.disposed || (poses.size === 0 && this.moved.size === 0 && bends.size === 0 && this.bent.size === 0)) return;
     const before = this.moved;
-    this.moved = new Map([...poses].filter(([, m]) => m.some((x, i) => Math.abs(x - AT_REST[i]!) > 1e-12)));
+    const straight = this.bent;
+    this.bent = bends;
+    this.moved = new Map([...poses].filter(([id, m]) => !bends.has(id) && m.some((x, i) => Math.abs(x - AT_REST[i]!) > 1e-12)));
     for (const id of new Set([...before.keys(), ...this.moved.keys()])) this.place(id);
+    for (const id of new Set([...straight.keys(), ...bends.keys()])) this.bodies.get(id)?.visual.setBend(bends.get(id) ?? null);
     this.hoverDirty = true;
     this.invalidate();
   }
@@ -900,7 +907,7 @@ export class SceneViewport {
     if (!range) return null;
     let best: { readonly id: string; readonly far: number; readonly at: Vec3 } | null = null;
     for (const [id, rec] of this.bodies) {
-      if (this.hiddenBodies.has(id) || !rec.bvh) continue;
+      if (this.hiddenBodies.has(id) || this.bent.has(id) || !rec.bvh) continue;
       const back = new Matrix4().copy(rec.visual.root.matrix).invert();
       const o = new Vector3(...origin).applyMatrix4(back);
       const d = new Vector3(...direction).transformDirection(back);
@@ -1083,6 +1090,7 @@ export class SceneViewport {
     visual.root.visible = !this.hiddenBodies.has(mesh.bodyId);
     this.bodies.set(mesh.bodyId, rec);
     if (this.moved.has(mesh.bodyId)) this.place(mesh.bodyId);
+    if (this.bent.has(mesh.bodyId)) this.bodies.get(mesh.bodyId)?.visual.setBend(this.bent.get(mesh.bodyId)!);
     rec.cancelDeadline = pickIndexDeadline(
       PICK_INDEX_TIMEOUT_MS,
       () => !this.disposed && this.bodies.get(mesh.bodyId) === rec && !rec.bvh && !rec.error,

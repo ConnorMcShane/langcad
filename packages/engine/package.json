@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./headless": "./src/headless.ts",
+    "./bending": "./src/bending.ts",
     "./moving": "./src/moving.ts",
     "./exploded": "./src/exploded.ts",
     "./parts": "./src/parts.ts",

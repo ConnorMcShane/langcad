@@ -20,7 +20,7 @@ import { belowWheels, belowWheelsLine, type BelowWheels } from './standing';
 import { Solid } from './solid';
 import { slidesOff } from './stays-on';
 import { noWayIn } from './way-in';
-import { checkMotion, NOTHING_MOVES, type Drive, type Mechanism, type MotionReport } from './moving';
+import { checkMotion, shortCables, NOTHING_MOVES, type Drive, type Mechanism, type MotionReport } from './moving';
 
 export interface BodyFacts3D {
   readonly id: string;
@@ -739,7 +739,15 @@ function sharpBends(compiled: Compiled, params: RegenResult['paramValues']): Dia
   });
 }
 
-/** A cable is drawn as it lies before anything moves. A real one gives way, so what a joint does to it is not looked at. */
+/** A cable between parts that move, and that is too short for how far they go. */
+function tooShort(compiled: Compiled, m: Mechanism): Diag[] {
+  return shortCables(m).map((c) => {
+    const where = c.at.map(({ drive, value }) => `'${drive.id}' at ${drive.unit === 'angle' ? `${Math.round((value * 180) / Math.PI)} deg` : `${Number(value.toFixed(1))} mm`}`).join(' and ');
+    return { severity: 'warning', code: 'CABLE_SHORT', message: `'${c.body}' is ${Math.round(c.long)} mm long, and with ${where} its ends are ${Math.round(c.apart)} mm apart`, span: compiled.steps.get(c.body)?.span ?? { start: 0, end: 0 }, hint: `It would be pulled out. Give it a longer way round, with via places, so that it is over ${Math.ceil(c.apart * 1.1)} mm long.` };
+  });
+}
+
+/** A real cable gives way, so what it touches while a joint moves is not looked at. */
 function withoutCables(m: MotionReport, cables: ReadonlySet<string>): MotionReport {
   return cables.size === 0 ? m : { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !cables.has(h.a) && !cables.has(h.b)) })) };
 }
@@ -813,7 +821,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const motion = ok && bodies.length > 1 ? withoutCables(withoutKnobs(checkMotion(mechanism, meshes, meant.bite), bodies, controls), cables) : undefined;
   const fit = ok && bodies.length > 1 ? takeApart(solids, hints) : [];
   if (ok && result) missed.push(...textOff(doc, compiled, result, all));
-  if (ok && result) missed.push(...sharpBends(compiled, result.paramValues));
+  if (ok && result) missed.push(...sharpBends(compiled, result.paramValues), ...tooShort(compiled, mechanism));
   if (ok) missed.push(...lostJoints(mechanism), ...insertHoles(compiled, made, meshes, hints), ...(made.length > 0 && bodies.every((b) => b.visible) ? holdNothing(compiled, solids, hints) : []));
   const met = compiled.expected.length - missed.filter((d) => d.code !== 'JOINT_LOST').length;
   const shafts = ok ? onShafts(compiled, bodies) : [];
