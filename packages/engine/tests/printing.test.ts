@@ -78,7 +78,7 @@ top = extrude(top_sketch, distance: 5 mm, join: leg)
   it('is upside down for a table, and says what it saves', async () => {
     const b = await buildProgram(engine, table);
     expect(b.report.ok).toBe(true);
-    expect(wayUp(b)).toEqual(['for printing, lay upside down: leg (0 mm2 hangs over, not 1500). Tell the person, and leave them in the program as they are']);
+    expect(wayUp(b)).toEqual(['for printing, lay upside down: leg (overhang 1500 mm2 as drawn, 0 mm2 this way). Tell the person, and leave them in the program as they are']);
   });
   it('says nothing of a part that is well as it is, and looks at each part of an assembly', async () => {
     expect(wayUp(await buildProgram(engine, pinned('8 mm + sliding')))).toEqual([]);

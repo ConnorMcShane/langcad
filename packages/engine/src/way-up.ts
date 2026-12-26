@@ -89,7 +89,7 @@ export function layParts(made: readonly BodyFacts3D[], meshes: ReadonlyMap<strin
   for (const b of made) {
     const faces = b.visible ? meshes.get(b.id)?.faces : undefined;
     const better = faces && betterWay(waysUp(faces));
-    if (better) ways.set(better.best.up, [...(ways.get(better.best.up) ?? []), `${b.id} (${Math.round(better.best.overhang)} mm2 hangs over, not ${Math.round(better.now.overhang)})`]);
+    if (better) ways.set(better.best.up, [...(ways.get(better.best.up) ?? []), `${b.id} (overhang ${Math.round(better.now.overhang)} mm2 as drawn, ${Math.round(better.best.overhang)} mm2 this way)`]);
   }
   if (ways.size === 0) return [];
   return [{ ok: true, name: 'way up', text: `for printing, lay ${[...ways].map(([up, ids]) => `${LAID[up]}: ${ids.join(', ')}`).join('; ')}. Tell the person, and leave them in the program as they are` }];
