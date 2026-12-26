@@ -46,6 +46,7 @@ export class Compiler extends Steps {
       if (!this.guard(() => this.top(st)) && st.name) this.broken.add(st.name.name);
       else if (this.features.length > n && st.name) this.steps.set(st.name.name, st);
     }
+    this.closeLoops();
   }
 
   /** Gives a param another name everywhere, when its own name is taken by the language. `floor(x)` stays the function. */

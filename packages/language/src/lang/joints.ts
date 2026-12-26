@@ -24,9 +24,14 @@ export interface Rolls {
   readonly carriage: Id;
 }
 
+/** The joint that a body rests on: it has one, whatever else drives it or closes a loop with it. */
+export const holds = (j: Joint): boolean => j.kind !== 'gears' && j.kind !== 'closes';
+
 /** Angles in radians, lengths in mm. */
 export type Joint =
   | (Base & { readonly kind: 'hinge' | 'slider'; readonly on?: Id; readonly axis: JointAxis; readonly from: number; readonly to: number })
+  /** A second hinge of a body that another joint holds, as at the far end of a rod. It closes a loop: the joints of the loop go together. */
+  | (Base & { readonly kind: 'closes'; readonly on?: Id; readonly axis: JointAxis; readonly from: number; readonly to: number })
   /** `body` is the second gear: it turns by -ratio times the turn of `by`. Or a rack, which slides by ratio mm for each radian; `spare` is what must stay on the gear at its ends (mm). */
   | (Base & { readonly kind: 'gears'; readonly by: Id; readonly ratio: number; readonly axis: JointAxis; readonly byAxis: JointAxis; readonly rack?: { readonly spare: number; readonly rolls?: Rolls } })
   | (Base & { readonly kind: 'fixed'; readonly on: Id });

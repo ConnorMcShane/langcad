@@ -24,7 +24,8 @@ function carried(m: Mechanism, body: string, on: string): Set<string> {
 export function openEnds(m: Mechanism, solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<string, PartHint>): OpenEnd[] {
   return m.joints.flatMap((j): OpenEnd[] => {
     const k = j.kind === 'slider' ? j.line.dir.findIndex((x) => Math.abs(x) > 1 - 1e-6) : -1;
-    if (j.kind !== 'slider' || j.on === undefined || k < 0) return [];
+    // What a rod pushes goes no further than the rod lets it.
+    if (j.kind !== 'slider' || j.on === undefined || k < 0 || m.loops?.follow.some((f) => f.id === j.id)) return [];
     const group = [...carried(m, j.body, j.on)].filter((id) => solids.has(id));
     const others = [...solids.keys()].filter((id) => !group.includes(id) && !hints.get(id)?.bends);
     // A gear rolls on past the end of its rack, and is not stopped by the teeth.

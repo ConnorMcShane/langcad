@@ -650,7 +650,7 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
 
 ### Joints between bodies
 
-**hinge** The body turns about an axis. It is drawn in its place at 0 deg. The build turns it all the way and says what it runs into.
+**hinge** The body turns about an axis. It is drawn at 0 deg. The build turns it all the way and says what it runs into. A rod between a crank and a slide has two, one at each end: the slide then follows the crank.
   - body (no name needed) body, required. the part that turns
   - on: body. the part that holds it; without it, it is held by the ground
   - axis: X | Y | Z | round face | edge | sketch.line. what it turns about; leave it out on a motor. Positive angles go anticlockwise when the axis points at you

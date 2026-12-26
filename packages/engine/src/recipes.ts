@@ -364,7 +364,7 @@ turn = hinge(wheel, on: drive, axis: Z, at: (0, 0, plate_t), from: 0 deg, to: 36
   },
   {
     name: 'robot-arm',
-    asks: /\b(robots?|robotic|grippers?|cranes?|arms?|levers?|cranks?|linkages?)\b/i,
+    asks: /\b(robots?|robotic|grippers?|cranes?|arms?|levers?)\b/i,
     shows: 'The look of a printed machine: a turned foot, a fork that grows out of it, and a thick arm with a waist and soft edges that turns in it.',
     program: `model("Robot arm")
 param joint = 60 mm # the round end at the shoulder
@@ -399,6 +399,78 @@ fork_hole = sketch(on: XZ) { bore = circle(center: (0, shoulder), diameter: pin 
 fork_bore = extrude(fork_hole, through: true, cut: foot)
 lift = hinge(arm, on: foot, axis: axle.side(rod), from: -70 deg, to: 70 deg)
 hold = attach(axle, to: foot)`,
+  },
+  {
+    name: 'crank-and-slide',
+    asks: /\b(cranks?|\w*-?cranked|crankshafts?|(connecting|push) ?rods?|linkages?|pistons?|automat(a|ons?)|wipers?)\b/i,
+    shows: 'A crank that is turned round and moves a slide up and down through a rod. The rod has a hinge at both ends, and a cap on each pin holds it. All of it can be put together.',
+    program: `model("Crank and slide")
+param plate_t = 6 mm
+param stroke = 16 mm # how far the slide goes
+param reach = stroke / 2 # from the axis of the crank to its pin
+param rod_long = 38 mm
+param axis_z = 28 mm
+param pin = 5 mm
+param low = axis_z - reach # the pin of the crank, drawn at its lowest
+param high = low + rod_long # the pin of the slide
+# Layers from the back to the front: handle, plate, crank and slide, rod, caps. So nothing meets on the way round.
+param mid = plate_t + 0.5 mm
+param thick = 5 mm
+param rod_at = mid + thick + 0.5 mm
+param cap_at = rod_at + thick + 0.5 mm
+param front = cap_at + 4 mm
+plate_sketch = sketch(on: XZ) { outline = rect(corner: (-30, 0), size: (60, 108), corner_radius: 8) }
+plate = extrude(plate_sketch, distance: plate_t)
+guide_plane = plane(XZ, offset: plate_t)
+guide_sketch = sketch(on: guide_plane) { block = rect(corner: (-14, 84), size: (28, 18), corner_radius: 3) }
+guide = extrude(guide_sketch, distance: 11 mm, join: plate)
+channel_sketch = sketch(on: XY) { slot = rect(center: (0, -mid - thick / 2), size: (12 mm + 2 * sliding, thick + 2 * sliding)) }
+channel = extrude(channel_sketch, through: true, cut: plate)
+bore_sketch = sketch(on: XZ) { bore = circle(center: (0, axis_z), diameter: 8 mm + sliding) }
+bore = extrude(bore_sketch, through: true, cut: plate)
+# The crank: a disc, a pin in front, and a shaft through the plate to the handle.
+crank_plane = plane(XZ, offset: mid)
+crank_sketch = sketch(on: crank_plane) { disc = circle(center: (0, axis_z), diameter: 28 mm) }
+crank = extrude(crank_sketch, distance: thick)
+crank_rim = chamfer(edges(crank.top), distance: 0.8 mm)
+crank_pin_sketch = sketch(on: crank_plane) { round = circle(center: (0, low), diameter: pin) }
+crank_pin = extrude(crank_pin_sketch, distance: front - mid, join: crank)
+back_plane = plane(XZ, offset: -10.5 mm)
+shaft_sketch = sketch(on: back_plane) { round = circle(center: (0, axis_z), diameter: 8 mm) }
+shaft = extrude(shaft_sketch, distance: mid + 10.5 mm, join: crank)
+handle_sketch = sketch(on: back_plane) {
+  outline = hull(circle(center: (0, axis_z), diameter: 18), circle(center: (36, axis_z), diameter: 14))
+  hole_s = circle(center: (0, axis_z), diameter: 8 mm + tight)
+}
+handle = extrude(handle_sketch, distance: 10 mm)
+# The slide goes up into the guide from below, before the crank is there.
+slide_sketch = sketch(on: crank_plane) { bar = rect(corner: (-6, high - 5 mm), size: (12, 70), corner_radius: 2) }
+slide = extrude(slide_sketch, distance: thick)
+slide_pin_sketch = sketch(on: crank_plane) { round = circle(center: (0, high), diameter: pin) }
+slide_pin = extrude(slide_pin_sketch, distance: front - mid, join: slide)
+rod_plane = plane(XZ, offset: rod_at)
+rod_sketch = sketch(on: rod_plane) {
+  outline = hull(circle(center: (0, low), diameter: 11), circle(center: (0, high), diameter: 11))
+  low_eye = circle(center: (0, low), diameter: pin + sliding)
+  high_eye = circle(center: (0, high), diameter: pin + sliding)
+}
+rod = extrude(rod_sketch, distance: thick)
+cap_plane = plane(XZ, offset: cap_at)
+low_cap_sketch = sketch(on: cap_plane) {
+  edge_c = circle(center: (0, low), diameter: 10)
+  bore = circle(center: (0, low), diameter: pin + tight)
+}
+low_cap = extrude(low_cap_sketch, distance: 4 mm)
+cap_rim = chamfer(edge(low_cap.top, low_cap.side(edge_c)), distance: 0.6 mm)
+high_cap = move(low_cap, by: (0, 0, rod_long), copy: true)
+# The crank leads. The rod closes the loop with its second hinge, and the slide follows.
+turn = hinge(crank, on: plate, axis: -Y, at: (0, 0, axis_z))
+low_end = hinge(rod, on: crank, axis: -Y, at: (0, 0, low))
+high_end = hinge(rod, on: slide, axis: -Y, at: (0, 0, high))
+up_down = slider(slide, on: plate, along: Z, to: stroke)
+handle_on = attach(handle, to: crank)
+low_cap_on = attach(low_cap, to: crank)
+high_cap_on = attach(high_cap, to: slide)`,
   },
   {
     name: 'motor-inside-an-arm',
@@ -493,7 +565,7 @@ soft = chamfer(edges(base.bottom), distance: 0.8 mm)`,
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['motor-inside-an-arm', 'worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'robot-arm', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['motor-inside-an-arm', 'worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'robot-arm', 'crank-and-slide', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not

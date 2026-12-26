@@ -17,5 +17,6 @@ Open *Joint* again to change or remove the joints that are there.
 **Limits**
 
 - One part has one joint that holds it. For two movements, put a part between them.
+- A second hinge is for a loop, such as a rod between a crank and a slide. One joint then leads, mostly the crank, and has the slider in the bar. The others follow it, whatever limits you gave them.
 - A joint starts from where the parts are now. Put them together first, with Place.
 - A step that moves a part later does not move a place that you typed.

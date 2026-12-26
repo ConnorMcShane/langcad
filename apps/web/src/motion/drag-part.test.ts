@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Mechanism } from '@cad/engine/moving';
+import { mechanismOf, type Mechanism } from '@cad/engine/moving';
 import { driveOf, gripPart, settingFor } from './drag-part';
 import { forgetByHand, motionStore, placeByHand, posesNow, setApart, setDrive, setMechanism } from './motion-store';
 
@@ -59,6 +59,30 @@ describe('dragging a part', () => {
     expect(motionStore.getState().values.crank_turn).toBeCloseTo(0.1, 2);
     const s = motionStore.getState();
     expect(settingFor(s, s.mechanism.drives[1]!, 'drawer', [0, 0, 0], { x: 50, y: 50 }, (p) => ({ x: p[1], y: p[2] }))).toBe(0);
+  });
+});
+
+describe('dragging a part that a rod moves', () => {
+  /** A crank of 10 mm, a rod of 40 mm and a slide at 50, all drawn in one line: there the slide does not move with a small turn. */
+  const looped = (): Mechanism => mechanismOf(
+    [
+      { id: 'turn', kind: 'hinge', body: 'crank', on: 'base', axis: about(0), from: 0, to: 2 * Math.PI, span },
+      { id: 'low', kind: 'hinge', body: 'rod', on: 'crank', axis: about(10), from: 0, to: 2 * Math.PI, span },
+      { id: 'run', kind: 'slider', body: 'block', on: 'base', axis: { kind: 'ref', ref: { kind: 'originAxis', axis: 'X' } }, from: -20, to: 0, span },
+      { id: 'high', kind: 'closes', body: 'rod', on: 'block', axis: about(50), from: 0, to: 2 * Math.PI, span },
+    ],
+    { bodies: new Map(['base', 'crank', 'rod', 'block'].map((id) => [id, {} as never])), sketches: new Map() }, () => undefined,
+  );
+  const span = { start: 0, end: 0 };
+  const about = (x: number) => ({ kind: 'ref', ref: { kind: 'originAxis', axis: 'Z' }, at: [x, 0, 0] } as const);
+
+  it('turns the crank until the part is under the pointer, also from the end of its stroke', () => {
+    setMechanism(looped());
+    setApart(0);
+    expect(['crank', 'rod', 'block'].map((b) => driveOf(looped(), b)?.id)).toEqual(['turn', 'turn', 'turn']);
+    const follow = gripPart('block', [50, 0, 0], above)!;
+    for (const x of [48, 43, 36]) follow(x, 0);
+    expect(posesNow(motionStore.getState()).get('block')![3]).toBeCloseTo(-14, 0);
   });
 });
 

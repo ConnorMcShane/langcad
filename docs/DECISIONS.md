@@ -744,3 +744,15 @@ The report warns with `CABLE_SHORT` when, somewhere in the range of the joints, 
 **Why.** Before this, such a program was refused, because the base would have been held by itself. A camera slider, a lift and a sliding gate all work this way, and a model could only draw them with a gear that does not turn. No new word is needed: with these joints nothing else can be meant.
 
 **Also.** The check of moving parts now tries a few settings close to the start as well. Its even steps could be as long as a few teeth, and it then missed teeth that ran into each other.
+
+## ADR-052: a second hinge closes a loop
+
+**Date:** 2026-12-26. **Status:** accepted.
+
+**Decision.** A part may have a second `hinge`, on another part than the one that holds it. The joints round the loop then go together: one of them leads and is set in the view, and the others follow. No new word is needed, and the order of the lines does not matter. A joint that a gear drives leads before others, then a hinge on what stands still, then a slider; a hinge in the middle of the loop always follows.
+
+Where the followers stand is worked out with Newton's method (`packages/engine/src/loops.ts`), in small steps from how the parts are drawn. So a linkage takes the place that a real one would reach, also past the point where its parts lie in one line. Where it cannot go on, the range of the joint that leads ends. The `from:` and `to:` of a follower do not count.
+
+**Why.** Haiku was asked for a toy with a crank that lifts a whale. It drew the crank, the rod and the slide, and then had to say that the view cannot show it, because a part could have one joint. The same holds for folding legs, scissor lifts, wipers and pumps. One rule covers them all, where a word for a crank and a slide would cover one.
+
+**Limits.** Contact is not known: a cam that pushes, a pin in a slot and a ratchet cannot be said yet. A linkage that is drawn with all its parts in one line may not be able to start, and the report says so (`JOINT_LOST`).

@@ -6,7 +6,7 @@ import { MOTORS, motorNamed, standardSizes, type ScrewHead, type StandardPartKin
 import { FACINGS } from '../schema/kinds/standard-part';
 import type { AxisRef, ExtrudeDirection, ExtrudeExtent, ExtrudeFeature, Feature, Id, PlaceFeature, ScalarInput, SketchFeature, SketchImportSource, SketchSeats, SweepPath } from '../schema/types';
 import { OP_BY_NAME } from './catalog';
-import type { Joint, JointAxis, Rolls } from './joints';
+import { holds, type Joint, type JointAxis, type Rolls } from './joints';
 import { SketchBuilder, fmt, type GearShape } from './sketch';
 import { type SourceSpan, type Statement, type Value } from './syntax';
 import { type Drawn, type MotorShaft, type StepBase, CompileFailure, type Bound } from './compile-types';
@@ -19,7 +19,7 @@ export abstract class Steps extends Places {
 
   /** What holds or drives a body, through all its joints. */
   protected restsOn(body: Id): Id[] {
-    const j = this.joints.find((x) => x.body === body && x.kind !== 'gears');
+    const j = this.joints.find((x) => x.body === body && holds(x));
     const g = this.joints.find((x) => x.body === body && x.kind === 'gears');
     return [...(j && 'on' in j && j.on !== undefined ? [j.on] : []), ...(g?.kind === 'gears' && !g.rack?.rolls ? [g.by] : [])];
   }
@@ -30,7 +30,7 @@ export abstract class Steps extends Places {
    * is fixed. Undefined when it is not built so.
    */
   private rollsOn(gear: Id, rack: Id): Rolls | undefined {
-    const holder = (body: Id): Joint | undefined => this.joints.find((x) => x.body === body && x.kind !== 'gears');
+    const holder = (body: Id): Joint | undefined => this.joints.find((x) => x.body === body && holds(x));
     /** What a body is one with: the last one that it is attached to, or the ground. */
     const base = (body: Id, left = this.joints.length): Id | null => {
       const j = holder(body);
@@ -51,12 +51,49 @@ export abstract class Steps extends Places {
     return base(rack) === (at === undefined ? null : base(at)) ? { turns, carriage } : undefined;
   }
 
+  /**
+   * After the last joint. A second hinge closes a loop, and a loop of fewer than three other joints cannot move. The hinge closest to what
+   * stands still is the one that holds the part: a crank is held by the base and not by its rod, in whatever order the two are written.
+   */
+  protected closeLoops(): void {
+    const free = (body: Id | undefined): Id[] => {
+      const out: Id[] = [];
+      const seen = new Set<Id>();
+      for (let at = body; at !== undefined && !seen.has(at); ) {
+        seen.add(at);
+        const j: Joint | undefined = this.joints.find((x) => x.body === at && holds(x));
+        if (j && j.kind !== 'fixed') out.push(j.id);
+        at = j && 'on' in j ? j.on : undefined;
+      }
+      return out;
+    };
+    for (const [i, c] of this.joints.entries()) {
+      if (c.kind !== 'closes') continue;
+      const h = this.joints.findIndex((x) => x.body === c.body && holds(x));
+      const own = this.joints[h]!;
+      if (own.kind === 'hinge' && free(c.on).length < free(own.on).length) {
+        this.joints[h] = { ...own, kind: 'closes' };
+        this.joints[i] = { ...c, kind: 'hinge' };
+      }
+    }
+    for (const c of this.joints.filter((x) => x.kind === 'closes')) {
+      const [a, b] = [free(c.body), free('on' in c ? c.on : undefined)];
+      const loop = [...a.filter((x) => !b.includes(x)), ...b.filter((x) => !a.includes(x))];
+      if (loop.length > 2) continue;
+      const other = this.joints.find((x) => x.body === c.body && holds(x))!;
+      this.guard(() => this.fail('TWO_JOINTS', `'${c.body}' already moves by the joint '${other.id}', and with '${c.id}' too it could not move at all`, c.span, 'For a second movement, put a part between them. A second hinge is for a loop, such as a rod between a crank and a slide: the crank has a hinge on the base, the rod one on the crank and one on the slide, and the slide a slider on the base.'));
+    }
+  }
+
   protected joint(op: string, base: { readonly id: Id; readonly span: SourceSpan }, b: Bound): Joint {
+    /** The joint that this body has already, when the two can close a loop. */
+    let second: Joint | undefined;
     /** One body has one joint that holds it, and nothing may hold itself in a circle. */
     const free = (v: Value, on: readonly Id[], gear = false): Id => {
       const body = this.body(v);
-      const other = this.joints.find((j) => j.body === body && (gear ? j.kind === 'gears' : j.kind !== 'gears'));
-      if (other) this.fail('TWO_JOINTS', `'${body}' already moves by the joint '${other.id}'`, v.span, 'One body has one joint. Put a part between them for a second movement.');
+      const other = this.joints.find((j) => j.body === body && (gear ? j.kind === 'gears' : holds(j)));
+      if (other && !gear && (op === 'hinge' || other.kind === 'hinge')) second = other;
+      else if (other) this.fail('TWO_JOINTS', `'${body}' already moves by the joint '${other.id}'`, v.span, 'One body has one joint. Put a part between them for a second movement.');
       if (on.includes(body)) this.fail('SAME_BODY', `'${body}' cannot be joined to itself`, v.span, 'These two names are one body. A joint needs two bodies: make the second one without join:.');
       const seen = new Set<Id>();
       for (const todo = [...on]; todo.length > 0; ) {
@@ -103,7 +140,9 @@ export abstract class Steps extends Places {
     }
     if (op === 'attach') {
       const on = this.body(b.need('to'));
-      return { ...base, kind: 'fixed', body: free(b.need('body'), [on]), on };
+      const body = free(b.need('body'), [on]);
+      this.gives(second);
+      return { ...base, kind: 'fixed', body, on };
     }
     const holder = b.get('on');
     const on = holder ? this.body(holder) : undefined;
@@ -122,7 +161,13 @@ export abstract class Steps extends Places {
     const [from, to] = [size(b.get('from'), 0), size(b.get('to'), 2 * Math.PI)];
     if (from >= to) this.fail('BAD_SIZE', `from must be less than to`, (b.get('from') ?? b.get('to') ?? line ?? b).span, op === 'hinge' ? 'To turn the other way, write from: -110 deg, to: 0 deg.' : 'To slide the other way, write from: -80 mm, to: 0 mm.');
     const owner = named === undefined ? undefined : this.bodies.get(named);
-    return { ...base, kind: op === 'hinge' ? 'hinge' : 'slider', body, ...(on !== undefined ? { on } : {}), axis: { kind: 'ref', ref, ...(owner !== undefined ? { body: owner } : {}), ...(place ? { at: place } : {}), ...(against ? { against: true as const } : {}) }, from, to };
+    if (op === 'slider') this.gives(second);
+    return { ...base, kind: op === 'slider' ? 'slider' : second ? 'closes' : 'hinge', body, ...(on !== undefined ? { on } : {}), axis: { kind: 'ref', ref, ...(owner !== undefined ? { body: owner } : {}), ...(place ? { at: place } : {}), ...(against ? { against: true as const } : {}) }, from, to };
+  }
+
+  /** A slider or a fixed place holds the part from now on, and the hinge it had closes the loop. */
+  private gives(hinge: Joint | undefined): void {
+    if (hinge?.kind === 'hinge') this.joints[this.joints.indexOf(hinge)] = { ...hinge, kind: 'closes' };
   }
 
   /** The shaft that a hinge without an axis turns about: that of the motor it is on. */

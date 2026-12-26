@@ -3,6 +3,7 @@
 
 import { localToModel, resolveRef, type AxisRef, type BodyState, type Compiled, type Joint, type JointAxis, type RegenResult, type SourceSpan, type TessellatedBody, type TopoRef } from '@cad/document';
 import { cableWays, type CableWay } from './bending';
+import { settled, withLoops, type Closing, type Loops } from './loops';
 import { Solid, type V3 } from './solid';
 
 /** A turn and a move: three rows of four numbers. */
@@ -35,6 +36,8 @@ type Placed =
 export interface Mechanism {
   readonly joints: readonly Placed[];
   readonly drives: readonly Drive[];
+  /** The hinges that close a loop, and the joints that follow others for it. */
+  readonly loops?: Loops;
   /** Where the exploded view draws a part, from its own place (mm), when the program says it. */
   readonly byHand?: ReadonlyMap<string, V3>;
   /** The cables, which give way when what they join moves. */
@@ -141,10 +144,11 @@ function lineOf(axis: JointAxis, result: Pick<RegenResult, 'bodies' | 'sketches'
 }
 
 /** Where each joint lies on the bodies as they were built. */
-function placedJoints(joints: readonly Joint[], result: Pick<RegenResult, 'bodies' | 'sketches'>, ends: (sketch: string, line: string) => readonly [string, string] | undefined): { readonly placed: Placed[]; readonly lost: Mechanism['lost']; readonly limits: ReadonlyMap<string, Drive> } {
+function placedJoints(joints: readonly Joint[], result: Pick<RegenResult, 'bodies' | 'sketches'>, ends: (sketch: string, line: string) => readonly [string, string] | undefined): { readonly placed: Placed[]; readonly lost: Mechanism['lost']; readonly limits: ReadonlyMap<string, Drive>; readonly closing: readonly (Closing & { readonly span: SourceSpan })[] } {
   const placed: Placed[] = [];
   const lost: Mechanism['lost'][number][] = [];
   const limits = new Map<string, Drive>();
+  const closing: (Closing & { readonly span: SourceSpan })[] = [];
   for (const j of joints) {
     const gone = [j.body, ...('on' in j && j.on !== undefined ? [j.on] : []), ...(j.kind === 'gears' ? [j.by] : [])].find((x) => !result.bodies.has(x));
     if (gone !== undefined) {
@@ -159,6 +163,10 @@ function placedJoints(joints: readonly Joint[], result: Pick<RegenResult, 'bodie
     const byLine = j.kind === 'gears' ? lineOf(j.byAxis, result, ends) : line;
     if (typeof line === 'string' || typeof byLine === 'string') {
       lost.push({ id: j.id, span: j.span, why: typeof line === 'string' ? line : (byLine as string) });
+      continue;
+    }
+    if (j.kind === 'closes') {
+      closing.push({ id: j.id, body: j.body, ...(j.on !== undefined ? { on: j.on } : {}), line, span: j.span });
       continue;
     }
     if (j.kind === 'gears' && j.rack) {
@@ -176,7 +184,7 @@ function placedJoints(joints: readonly Joint[], result: Pick<RegenResult, 'bodie
       limits.set(j.body, { id: j.id, body: j.body, unit: j.kind === 'hinge' ? 'angle' : 'length', from: j.from, to: j.to });
     }
   }
-  return { placed, lost, limits };
+  return { placed, lost, limits, closing };
 }
 
 /**
@@ -204,7 +212,12 @@ function onAxles(placed: readonly Placed[]): Placed[] {
 
 /** The joints of a program, on the bodies as they were built. */
 export function mechanismOf(...given: Parameters<typeof placedJoints>): Mechanism {
-  const { placed: drawn, lost, limits } = placedJoints(...given);
+  const found = placedJoints(...given);
+  return withLoops(open(found, given[0]), found.closing, posesSet);
+}
+
+/** The mechanism without the hinges that close a loop. */
+function open({ placed: drawn, lost, limits }: ReturnType<typeof placedJoints>, joints: readonly Joint[]): Mechanism {
   const placed = onAxles(drawn);
   const driven = new Set(placed.flatMap((j) => (j.kind === 'gears' ? [j.body] : [])));
   const drives = [...limits.values()].filter((d) => !driven.has(d.body));
@@ -213,7 +226,7 @@ export function mechanismOf(...given: Parameters<typeof placedJoints>): Mechanis
   // A carriage that does not go along its rack would pull its gear out of the teeth.
   for (const j of placed) {
     const slide = j.kind === 'gears' && j.rolls ? placed.find((x) => x.kind === 'slider' && x.body === j.by) : undefined;
-    if (j.kind === 'gears' && slide?.kind === 'slider' && Math.abs(dot(slide.line.dir, j.byLine.dir)) < 1 - 1e-6) return { joints: placed.filter((x) => x !== j), drives: [...limits.values()], lost: [...lost, { id: j.id, span: given[0].find((x) => x.id === j.id)!.span, why: `'${j.by}' slides another way than the rack goes: give its slider the direction of the rack` }] };
+    if (j.kind === 'gears' && slide?.kind === 'slider' && Math.abs(dot(slide.line.dir, j.byLine.dir)) < 1 - 1e-6) return { joints: placed.filter((x) => x !== j), drives: [...limits.values()], lost: [...lost, { id: j.id, span: joints.find((x) => x.id === j.id)!.span, why: `'${j.by}' slides another way than the rack goes: give its slider the direction of the rack` }] };
   }
   // A rack ends: what turns its gear stops where its teeth, or the limits of its own slider, stop.
   const m: Mechanism = { joints: placed, drives, lost };
@@ -283,7 +296,7 @@ function barOf(ref: { readonly sketchId: string; readonly lineId: string }, gear
 function amounts(m: Mechanism, values: ReadonlyMap<string, number>): (body: string) => number {
   const holds = new Map(m.joints.flatMap((j) => (j.kind === 'gears' ? [] : [[j.body, j] as const])));
   const drivenBy = new Map(m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.body, j] as const] : [])));
-  const leads = new Map(m.drives.map((d) => [d.body, d]));
+  const leads = new Map([...m.drives, ...(m.loops?.follow ?? [])].map((d) => [d.body, d]));
   /** The way a body counts its own turn or slide as more, against that of a line: a hinge may look the other way than the gear on it. */
   const same = (body: string, line: Line): number => {
     const h = holds.get(body);
@@ -308,11 +321,16 @@ function amounts(m: Mechanism, values: ReadonlyMap<string, number>): (body: stri
 
 const turning = (m: Mechanism, drive: string, body: string): boolean => amounts(m, new Map([[drive, 1]]))(body) !== 0;
 
+/** The settings of all joints, also of those that follow others round a loop. */
+const allSet = (m: Mechanism, values: ReadonlyMap<string, number>): ReadonlyMap<string, number> => (m.loops ? settled(m.loops, (v) => posesSet(m, v), values).values : values);
+
 /** Where each body goes when the drives stand at these values (radians or mm; 0 when not given). Bodies that stay are left out. */
-export function posesOf(m: Mechanism, values: ReadonlyMap<string, number>): Map<string, Pose> {
+export const posesOf = (m: Mechanism, values: ReadonlyMap<string, number>): Map<string, Pose> => posesSet(m, allSet(m, values));
+
+function posesSet(m: Mechanism, values: ReadonlyMap<string, number>): Map<string, Pose> {
   const holds = new Map(m.joints.flatMap((j) => (j.kind === 'gears' ? [] : [[j.body, j] as const])));
   const drivenBy = new Map(m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.body, j] as const] : [])));
-  const leads = new Map(m.drives.map((d) => [d.body, d]));
+  const leads = new Map([...m.drives, ...(m.loops?.follow ?? [])].map((d) => [d.body, d]));
   const first = new Map(m.joints.flatMap((j) => (j.kind === 'gears' ? [[j.by, j.byLine] as const] : [])));
   const amount = amounts(m, values);
   const done = new Map<string, Pose>();
@@ -465,6 +483,8 @@ export interface Travel {
   readonly ends: readonly { readonly value: number; readonly min: V3; readonly max: V3 }[];
   /** What it turns through teeth or a belt, and how far for one turn of its own. Less than 0 is the other way round. */
   readonly turns: readonly { readonly body: string; readonly ratio: number; /** About an axis across its own. */ readonly across?: true }[];
+  /** What goes along in a loop, and how far to either side of how it is drawn (radians or mm). */
+  readonly follows?: readonly { readonly body: string; readonly unit: Drive['unit']; readonly from: number; readonly to: number }[];
   /** A gear on a carriage that rolls along the rack of `on`, and how often it turns from one end to the other. */
   readonly rolls?: readonly { readonly body: string; readonly on: string; readonly turns: number }[];
 }
@@ -514,8 +534,11 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
   const already = new Set(overlaps.map((o) => `${o.a} ${o.b}`));
   const travels = m.drives.map((drive): Travel => {
     const hits = new Map<string, Travel['hits'][number]>();
+    const goes = (m.loops?.follow ?? []).map((f) => ({ f, from: 0, to: 0 }));
     for (const value of settings(drive, m)) {
-      const poses = posesOf(m, new Map([[drive.id, value]]));
+      const set = allSet(m, new Map([[drive.id, value]]));
+      for (const g of goes) [g.from, g.to] = [Math.min(g.from, set.get(g.f.id) ?? 0), Math.max(g.to, set.get(g.f.id) ?? 0)];
+      const poses = posesSet(m, set);
       for (const [a, b] of pairs) {
         const key = `${a} ${b}`;
         if (already.has(key) || hits.has(key)) continue;
@@ -546,7 +569,8 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
       const lean = own ? dot(own.dir, (line.get(j.body) ?? j.line).dir) : 1;
       return [{ body: j.body, ratio: amount(j.body) * (lean < -0.5 ? -1 : 1), ...(Math.abs(lean) < 0.5 ? { across: true as const } : {}) }];
     });
-    return { drive, hits: [...hits.values()], body: seen, ends, turns, ...(rolls.length > 0 ? { rolls } : {}) };
+    const follows = goes.filter((g) => g.to - g.from > 1e-6).map(({ f, from, to }) => ({ body: f.body, unit: f.unit, from, to }));
+    return { drive, hits: [...hits.values()], body: seen, ends, turns, ...(follows.length > 0 ? { follows } : {}), ...(rolls.length > 0 ? { rolls } : {}) };
   });
   return { overlaps, travels, apart };
 }

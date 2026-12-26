@@ -631,7 +631,7 @@ function toLine(p: Float32Array, i: number, q: Float32Array, k: number): number 
 }
 
 /** A setting of a drive as a program writes it. */
-const setting = (d: Drive, value: number): string => (d.unit === 'angle' ? `${n((value * 180) / Math.PI, 0)} deg` : `${n(value, 1)} mm`);
+const setting = (d: Pick<Drive, 'unit'>, value: number): string => (d.unit === 'angle' ? `${n((value * 180) / Math.PI, 0)} deg` : `${n(value, 1)} mm`);
 const place = (p: readonly number[]): string => `(${p.map((x) => n(x, 1)).join(', ')})`;
 
 function lostJoints(m: Mechanism): Diag[] {
@@ -961,7 +961,7 @@ export function formatReport(source: string, r: BuildReport): string {
     for (const t of r.motion.travels) {
       const free = t.hits.length === 0 ? 'no part runs into another on the way' : `runs into something at ${setting(t.drive, t.hits[0]!.value)}`;
       const ends = t.ends.map((e) => `; at ${setting(t.drive, e.value)} ${t.body === t.drive.body ? 'it' : t.body} lies at x ${n(e.min[0], 1)} to ${n(e.max[0], 1)}, y ${n(e.min[1], 1)} to ${n(e.max[1], 1)}, z ${n(e.min[2], 1)} to ${n(e.max[2], 1)}`).join('');
-      out.push(`- ${t.drive.id}: ${t.drive.body} ${t.drive.unit === 'angle' ? 'turns' : 'slides'} from ${setting(t.drive, t.drive.from)} to ${setting(t.drive, t.drive.to)}: ${free}${ends}${t.turns.map((w) => `; ${w.body} turns ${n(Math.abs(w.ratio), 3)} times as far${w.across ? '' : `, the ${w.ratio < 0 ? 'other' : 'same'} way round`}`).join('')}${(t.rolls ?? []).map((w) => `; ${w.body} rolls along the rack of ${w.on}, ${n(Math.abs(w.turns), 1)} turns from one end to the other`).join('')}${r.openEnds?.some((o) => o.drive === t.drive.id) ? `; no part stops it towards ${r.openEnds.find((o) => o.drive === t.drive.id)!.ways.join(' or ')}: pushed further than this, it comes off` : ''}`);
+      out.push(`- ${t.drive.id}: ${t.drive.body} ${t.drive.unit === 'angle' ? 'turns' : 'slides'} from ${setting(t.drive, t.drive.from)} to ${setting(t.drive, t.drive.to)}: ${free}${ends}${t.turns.map((w) => `; ${w.body} turns ${n(Math.abs(w.ratio), 3)} times as far${w.across ? '' : `, the ${w.ratio < 0 ? 'other' : 'same'} way round`}`).join('')}${(t.follows ?? []).map((w) => `; ${w.body} goes along${w.unit === 'angle' && w.to - w.from > 6 ? '' : ` and ${w.unit === 'angle' ? 'swings' : 'slides'} between ${setting(w, w.from)} and ${setting(w, w.to)}`}`).join('')}${(t.rolls ?? []).map((w) => `; ${w.body} rolls along the rack of ${w.on}, ${n(Math.abs(w.turns), 1)} turns from one end to the other`).join('')}${r.openEnds?.some((o) => o.drive === t.drive.id) ? `; no part stops it towards ${r.openEnds.find((o) => o.drive === t.drive.id)!.ways.join(' or ')}: pushed further than this, it comes off` : ''}`);
     }
   }
   if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {

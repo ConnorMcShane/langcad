@@ -19,7 +19,7 @@ const STEP = 0.5;
 const n = (x: number): string => String(Number(x.toFixed(1)) + 0);
 
 export function pinWays(compiled: Compiled, mechanism: Mechanism, bodies: readonly BodyFacts3D[], solids: ReadonlyMap<string, Solid>): Diag[] {
-  return mechanism.joints.flatMap((j): Diag[] => {
+  return [...mechanism.joints, ...(mechanism.loops?.closing ?? []).map((c) => ({ ...c, kind: 'hinge' as const }))].flatMap((j): Diag[] => {
     if (j.kind !== 'hinge' || j.on === undefined) return [];
     const k = j.line.dir.findIndex((x) => Math.abs(x) > 1 - 1e-6);
     if (k < 0) return [];

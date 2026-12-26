@@ -10,7 +10,7 @@ import { together } from './stays-on';
 export function noPivot(compiled: Compiled, m: Mechanism, bodies: readonly BodyFacts3D[], solids: ReadonlyMap<string, Solid>): Diag[] {
   // A motor has its own check: off-shaft.ts.
   const motors = new Set(compiled.document.features.flatMap((f) => (f.kind === 'standardPart' && shaftOf(f) ? [f.id] : [])));
-  return m.joints.flatMap((j): Diag[] => {
+  return [...m.joints, ...(m.loops?.closing ?? []).map((c) => ({ ...c, kind: 'hinge' as const }))].flatMap((j): Diag[] => {
     const on = j.kind === 'hinge' ? j.on : undefined;
     if (j.kind !== 'hinge' || on === undefined || motors.has(on) || !solids.has(j.body)) return [];
     const k = j.line.dir.findIndex((x) => Math.abs(x) > 1 - 1e-6);

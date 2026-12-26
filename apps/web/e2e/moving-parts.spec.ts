@@ -2,6 +2,7 @@
 // the picture only, and an edit puts everything back.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { RECIPES } from '../../../packages/engine/src/recipes';
 import { pressTool } from './support/tools';
 
 const HINGED = readFileSync('packages/engine/examples/hinged-box.cad', 'utf8');
@@ -285,4 +286,22 @@ turn = hinge(arm, on: base, axis: Z, from: -90 deg, to: 90 deg)
   await page.mouse.move(5, 5);
   await expect.poll(async () => (await look()).equals(drawn)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('a crank goes round, and what its rod pushes goes along', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.getByTestId('program-toggle').click();
+  await build(page, RECIPES.find((r) => r.name === 'crank-and-slide')!.program);
+  // The rod and the slide follow, so there is one slider for the three joints.
+  await expect(page.locator('.motion-drives input[data-testid^="motion-"]:not([data-testid="motion-apart"])')).toHaveCount(1);
+  const turn = page.getByTestId('motion-turn');
+  const view = page.locator('.viewport-host canvas');
+  const rest = await view.screenshot();
+  await turn.fill(String(Math.PI));
+  await expect(page.getByTestId('motion-value-turn')).toHaveText('180°');
+  await expect.poll(async () => (await view.screenshot()).equals(rest)).toBe(false);
+  await page.getByTestId('motion-reset').click();
+  await expect(page.getByTestId('motion-value-turn')).toHaveText('0°');
 });
