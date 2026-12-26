@@ -122,6 +122,38 @@ drive = gears(pinion, gear_b)
       expect(at(b, { turn: 0.5 }, 'bar', [0, 0, 0])).toEqual([6 * way, 0, 0]);
     }
   });
+  // The rack is one piece with the base. The gear is on a carriage that slides on the base.
+  const rolling = (run: string, gear: string, more = ', join: carriage'): string => `model("A")\na_plane = plane(XY, offset: 1 mm)\na = sketch(on: a_plane) {\n pinion = gear(center: (0, 0), teeth: 12, module: 2 mm)\n bore = circle(center: (0, 0), diameter: 6 mm + sliding)\n}\nsmall = extrude(a, distance: 5 mm)\n${box('base', 0, 0, -4, [120, 80, 4])}b = sketch(on: XY) { bar = rack(teeth: 24, meets: a.pinion, toward: -90 deg) }\nbar = extrude(b, distance: 6 mm, join: base)\n${box('carriage', 0, 0, 7, [20, 20, 4])}axle_plane = plane(XY, offset: 2 mm)\naxle_s = sketch(on: axle_plane) { c = circle(center: (0, 0), diameter: 6 mm) }\naxle = extrude(axle_s, distance: 6 mm${more})\nrun = slider(carriage, on: base, ${run})\n${gear}\n`;
+  const TURNS = 'turn = hinge(small, on: carriage, axis: Z, at: (0, 0, 7))\ndrive = gears(small, base)';
+  it('a gear on a carriage rolls along a rack that stands still, whichever way the slider and the hinge look', async () => {
+    for (const [along, way] of [['X', 1], ['-X', -1]] as const) for (const axis of ['Z', '-Z']) {
+      const b = await buildProgram(engine, rolling(`along: ${along}, from: -30 mm, to: 30 mm`, TURNS.replace('axis: Z', `axis: ${axis}`)));
+      expect(b.report.ok).toBe(true);
+      expect(codes(b), `${along} ${axis}`).toEqual([]);
+      expect(b.mechanism.drives.map((d) => [d.id, Number(d.from.toFixed(3)), Number(d.to.toFixed(3))])).toEqual([['run', -30, 30]]);
+      // The rack is in front of it. 12 mm to the right is one radian, clockwise seen from above.
+      const [x, y] = at(b, { run: 12 * way }, 'small', [12, 0, 1]);
+      expect(x).toBeCloseTo(12 + 12 * Math.cos(1), 3);
+      expect(y).toBeCloseTo(-12 * Math.sin(1), 3);
+      expect(b.report.motion!.travels[0]!.rolls).toEqual([{ body: 'small', on: 'base', turns: expect.closeTo(60 / (24 * Math.PI), 3) }]);
+    }
+  });
+  it('it also rolls when it is fixed to an axle, and stops where the teeth end', async () => {
+    const b = await buildProgram(engine, rolling('along: X, from: -200 mm, to: 200 mm', 'turn = hinge(axle, on: carriage, axis: Z, at: (0, 0, 7))\nfit = attach(small, to: axle)\ndrive = gears(small, base)', ''));
+    expect(b.report.ok).toBe(true);
+    expect(at(b, { run: 12 }, 'small', [0, 12, 1])[0]).toBeCloseTo(12 + 12 * Math.sin(1), 3);
+    const { from, to } = b.mechanism.drives[0]!;
+    expect(to - from).toBeCloseTo(23 * 2 * Math.PI, 3);
+  });
+  it('a gear that is taken along a rack and does not turn runs into its teeth, also when the steps are as long as the teeth', async () => {
+    const far = 8 * 2 * Math.PI;
+    const b = await buildProgram(engine, rolling(`along: X, from: -${far} mm, to: ${far} mm`, 'fit = attach(small, to: carriage)'));
+    expect(codes(b)).toContain('PARTS_COLLIDE');
+    expect(b.report.diagnostics.find((d) => d.code === 'PARTS_COLLIDE')!.hint).toMatch(/does not turn.*gears\(small, base\)/);
+    // The other order is refused with the right one, and a carriage across the rack is not taken for one along it.
+    expect((await buildProgram(engine, rolling('along: X, to: 20 mm', 'fit = attach(small, to: carriage)\ndrive = gears(small, base)'))).report.diagnostics).toMatchObject([{ code: 'JOINT_CIRCLE', hint: expect.stringContaining('hinge(gear') }]);
+    expect((await buildProgram(engine, rolling('along: Y, to: 20 mm', TURNS))).report.diagnostics.find((d) => d.code === 'JOINT_LOST')!.message).toMatch(/slides another way than the rack/);
+  });
   it('a rack with its teeth out of step, or drawn for another gear, is found out', async () => {
     const other = rack(20, ', toward: -90 deg', 'c = sketch(on: XY) { far = gear(center: (80, 0), teeth: 12, module: 2 mm) }\nfar = extrude(c, distance: 5 mm)\ndrive = gears(far, bar)\n').replace('toward: -90 deg', 'toward: 180 deg');
     expect((await buildProgram(engine, other)).report.diagnostics).toMatchObject([{ code: 'JOINT_LOST', message: expect.stringContaining('meets:') }]);

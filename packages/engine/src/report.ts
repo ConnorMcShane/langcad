@@ -13,7 +13,7 @@ import { layParts } from './way-up';
 import { textOff } from './text-off';
 import { holdNothing } from './holds-nothing';
 import { insertHoles } from './inserts';
-import { beltsOf, describePart, frameOnFace, isoMetricHole, isTextPiece, toLocal, MOTORS, MATERIALS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape, plainReason } from '@cad/document';
+import { beltsOf, describePart, frameOnFace, isoMetricHole, isTextPiece, toLocal, MOTORS, MATERIALS, PART_LIBRARY, positionOf, quoteName, resolveRef, type BodyState, type Compiled, type Diag, type FeatureState, type ModelDocument, type RegenResult, type TessellatedBody, type TrackedShape, plainReason, writesBody } from '@cad/document';
 
 import { dirOf, meantOverlaps, nearestWay, partedBy, takeApart, type FitStep } from './exploded';
 import { looksOf } from './looks';
@@ -779,12 +779,21 @@ function cableHint(compiled: Compiled, o: { readonly a: string; readonly b: stri
   return f && `A cable ends at the face of a socket and goes round parts: move its via places, or cut room for it: channel(${o.a === f.id ? o.b : o.a}, cable: ${f.id}, open: Z), or without open: for a hole through a wall.`;
 }
 
+/** A gear that is taken along a rack and does not turn. Its teeth are drawn, so it is known what is missing: a hinge, and gears(...). */
+function rackHint(compiled: Compiled, h: { readonly a: string; readonly b: string }): string | undefined {
+  const sketch = new Map(compiled.document.features.flatMap((f) => (f.kind === 'sketch' ? [[f.id, f] as const] : [])));
+  const made = (body: string, id: RegExp): boolean => compiled.document.features.some((f) => f.kind === 'extrude' && (writesBody(f) ?? f.id) === body && f.profiles.some((p) => sketch.get(p.sketchId)?.entities.some((e) => id.test(e.id))));
+  const [gear, rack] = [[h.a, h.b], [h.b, h.a]].find(([x, y]) => made(x!, /_c$/) && !made(x!, /_pitch$/) && made(y!, /_pitch$/)) ?? [];
+  if (gear === undefined || rack === undefined || compiled.joints.some((j) => j.kind === 'gears' && j.by === gear && j.body === rack)) return undefined;
+  return `The gear '${gear}' goes along the rack of '${rack}' and does not turn. Let it turn on its motor or its axle, in place of attach: hinge(${gear}, on: motor, axis: Z, at: (x, y, z)), and add below it gears(${gear}, ${rack}). Then it rolls along the rack.`;
+}
+
 function collisions(compiled: Compiled, m: MotionReport, solids: ReadonlyMap<string, Solid>): Diag[] {
   const span = (id: string): Diag['span'] => (compiled.steps.get(id) ?? compiled.names.find((s) => s.name?.name === id))?.span ?? { start: 0, end: 0 };
   return [
     ...m.overlaps.map((o): Diag => ({ severity: 'warning', code: 'PARTS_OVERLAP', message: `'${o.a}' and '${o.b}' are in each other, near ${place(o.at)}`, span: span(o.b), hint: cableHint(compiled, o) ?? moveHint(compiled, o, solids) ?? screwHint(compiled, o) ?? teethHint(compiled, o) ?? 'Two parts cannot fill one place. Cut room for one in the other, with 0.2 mm or more of play for printing, or move one of them.' })),
     ...m.apart.map((x): Diag => ({ severity: 'warning', code: 'ATTACHED_APART', message: `'${x.a}' is attached to '${x.b}', and the two do not touch anywhere`, span: span(x.id), hint: 'Nothing would hold it there. Let them meet: make one longer, add a pin or a hub between them, or make them one part with join:.' })),
-    ...m.travels.flatMap((t) => t.hits.map((h): Diag => ({ severity: 'warning', code: 'PARTS_COLLIDE', message: `with '${t.drive.id}' at ${setting(t.drive, h.value)}, '${h.a}' runs into '${h.b}', near ${place(h.at)}`, span: span(t.drive.id), hint: 'If it goes the wrong way, change the signs: from: -110 deg, to: 0 deg in place of to: 110 deg. Otherwise give it more room there, move the axis, or make the range smaller.' }))),
+    ...m.travels.flatMap((t) => t.hits.map((h): Diag => ({ severity: 'warning', code: 'PARTS_COLLIDE', message: `with '${t.drive.id}' at ${setting(t.drive, h.value)}, '${h.a}' runs into '${h.b}', near ${place(h.at)}`, span: span(t.drive.id), hint: rackHint(compiled, h) ?? 'If it goes the wrong way, change the signs: from: -110 deg, to: 0 deg in place of to: 110 deg. Otherwise give it more room there, move the axis, or make the range smaller.' }))),
   ];
 }
 
@@ -945,7 +954,7 @@ export function formatReport(source: string, r: BuildReport): string {
     for (const t of r.motion.travels) {
       const free = t.hits.length === 0 ? 'no part runs into another on the way' : `runs into something at ${setting(t.drive, t.hits[0]!.value)}`;
       const ends = t.ends.map((e) => `; at ${setting(t.drive, e.value)} ${t.body === t.drive.body ? 'it' : t.body} lies at x ${n(e.min[0], 1)} to ${n(e.max[0], 1)}, y ${n(e.min[1], 1)} to ${n(e.max[1], 1)}, z ${n(e.min[2], 1)} to ${n(e.max[2], 1)}`).join('');
-      out.push(`- ${t.drive.id}: ${t.drive.body} ${t.drive.unit === 'angle' ? 'turns' : 'slides'} from ${setting(t.drive, t.drive.from)} to ${setting(t.drive, t.drive.to)}: ${free}${ends}${t.turns.map((w) => `; ${w.body} turns ${n(Math.abs(w.ratio), 3)} times as far${w.across ? '' : `, the ${w.ratio < 0 ? 'other' : 'same'} way round`}`).join('')}`);
+      out.push(`- ${t.drive.id}: ${t.drive.body} ${t.drive.unit === 'angle' ? 'turns' : 'slides'} from ${setting(t.drive, t.drive.from)} to ${setting(t.drive, t.drive.to)}: ${free}${ends}${t.turns.map((w) => `; ${w.body} turns ${n(Math.abs(w.ratio), 3)} times as far${w.across ? '' : `, the ${w.ratio < 0 ? 'other' : 'same'} way round`}`).join('')}${(t.rolls ?? []).map((w) => `; ${w.body} rolls along the rack of ${w.on}, ${n(Math.abs(w.turns), 1)} turns from one end to the other`).join('')}`);
     }
   }
   if (r.motion && r.motion.travels.length === 0 && r.parts.filter((p) => p.get === 'make').reduce((k, p) => k + p.count, 0) > 1) {

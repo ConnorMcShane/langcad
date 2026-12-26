@@ -6,7 +6,7 @@ import { MOTORS, motorNamed, standardSizes, type ScrewHead, type StandardPartKin
 import { FACINGS } from '../schema/kinds/standard-part';
 import type { AxisRef, ExtrudeDirection, ExtrudeExtent, ExtrudeFeature, Feature, Id, PlaceFeature, ScalarInput, SketchFeature, SketchImportSource, SketchSeats, SweepPath } from '../schema/types';
 import { OP_BY_NAME } from './catalog';
-import type { Joint, JointAxis } from './joints';
+import type { Joint, JointAxis, Rolls } from './joints';
 import { SketchBuilder, fmt, type GearShape } from './sketch';
 import { type SourceSpan, type Statement, type Value } from './syntax';
 import { type Drawn, type MotorShaft, type StepBase, CompileFailure, type Bound } from './compile-types';
@@ -21,7 +21,30 @@ export abstract class Steps extends Places {
   protected restsOn(body: Id): Id[] {
     const j = this.joints.find((x) => x.body === body && x.kind !== 'gears');
     const g = this.joints.find((x) => x.body === body && x.kind === 'gears');
-    return [...(j && 'on' in j && j.on !== undefined ? [j.on] : []), ...(g?.kind === 'gears' ? [g.by] : [])];
+    return [...(j && 'on' in j && j.on !== undefined ? [j.on] : []), ...(g?.kind === 'gears' && !g.rack?.rolls ? [g.by] : [])];
+  }
+
+  /**
+   * A gear on a carriage that slides on the body with the rack: the rack stands still, and the gear rolls along it. From the gear up to that
+   * body there is one hinge and then one slider, and all between them is fixed. Undefined when it is not built so.
+   */
+  private rollsOn(gear: Id, rack: Id): Rolls | undefined {
+    const seen = new Set<Id>();
+    let [turns, carriage]: (Id | undefined)[] = [];
+    for (let at = gear; at !== rack; ) {
+      const j = this.joints.find((x) => x.body === at && x.kind !== 'gears');
+      if (!j || !('on' in j) || j.on === undefined || seen.has(at)) return undefined;
+      if (j.kind === 'hinge') {
+        if (turns !== undefined || carriage !== undefined) return undefined;
+        turns = at;
+      } else if (j.kind === 'slider') {
+        if (turns === undefined || carriage !== undefined) return undefined;
+        carriage = at;
+      }
+      seen.add(at);
+      at = j.on;
+    }
+    return turns !== undefined && carriage !== undefined ? { turns, carriage } : undefined;
   }
 
   protected joint(op: string, base: { readonly id: Id; readonly span: SourceSpan }, b: Bound): Joint {
@@ -34,7 +57,7 @@ export abstract class Steps extends Places {
       const seen = new Set<Id>();
       for (const todo = [...on]; todo.length > 0; ) {
         const x = todo.pop()!;
-        if (x === body) this.fail('JOINT_CIRCLE', `'${body}' would be held by itself`, v.span, 'Say it the other way round, or leave out one of these joints.');
+        if (x === body) this.fail('JOINT_CIRCLE', `'${body}' would be held by itself`, v.span, op === 'gears' && this.drawnIn(v, 'racks') ? 'For a gear that rolls along a rack that stands still, say first: carriage_slide = slider(carriage, on: the body with the rack, ...), attach(motor, to: carriage), and gear_turn = hinge(gear, on: motor). Below them comes gears(gear, the body with the rack).' : 'Say it the other way round, or leave out one of these joints. gears(gear, rack) comes below the hinge and the slider that carry the gear.');
         if (!seen.has(x)) todo.push(...this.restsOn(x));
         seen.add(x);
       }
@@ -52,11 +75,12 @@ export abstract class Steps extends Places {
       if (this.drawnIn(b.need('second'), 'worms')) this.fail('NOT_A_GEAR', `'${this.body(b.need('second'))}' is a worm, and a wheel cannot turn its worm`, b.need('second').span, 'Name the worm first and the wheel second: gears(screw, wheel).');
       if (bar) {
         const gear = this.gearOf(b.need('first'));
-        const body = free(b.need('second'), [by], true);
+        const rolls = this.rollsOn(by, this.body(b.need('second')));
+        const body = rolls ? this.body(b.need('second')) : free(b.need('second'), [by], true);
         const { module, pressure } = bar.shape;
         if (Math.abs(module.num - gear.gear.module.num) > 1e-9 || Math.abs(pressure - gear.gear.pressure) > 1e-9) this.fail('BAD_SIZE', 'this gear and this rack cannot run together: their teeth differ', base.span, 'Draw the rack with meets: and the name of this gear.');
         const axis: JointAxis = { kind: 'ref', ref: { kind: 'sketchLine', sketchId: bar.sketchId, lineId: `${bar.name}_pitch` } };
-        return { ...base, kind: 'gears', body, by, ratio: (gear.gear.teeth * module.num) / 2, axis, byAxis: gear.axis, rack: { spare: (module.num * Math.PI) / 2 } };
+        return { ...base, kind: 'gears', body, by, ratio: (gear.gear.teeth * module.num) / 2, axis, byAxis: gear.axis, rack: { spare: (module.num * Math.PI) / 2, ...(rolls ? { rolls } : {}) } };
       }
       if (this.drawnIn(b.need('first'), 'racks')) this.fail('NOT_A_GEAR', `'${by}' is a rack, and the first of the two is the gear that is turned`, b.need('first').span, 'Name the gear first and the rack second: gears(pinion, bar).');
       const [small, large] = [this.drawnIn(b.need('first'), 'pulleys'), this.drawnIn(b.need('second'), 'pulleys')];

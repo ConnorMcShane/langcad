@@ -16,9 +16,17 @@ interface Base {
   readonly body: Id;
 }
 
+/** A gear that rolls along a rack that stands still, and takes its carriage with it. */
+export interface Rolls {
+  /** What has the hinge: the gear, or the axle it is fixed to. */
+  readonly turns: Id;
+  /** What has the slider. */
+  readonly carriage: Id;
+}
+
 /** Angles in radians, lengths in mm. */
 export type Joint =
   | (Base & { readonly kind: 'hinge' | 'slider'; readonly on?: Id; readonly axis: JointAxis; readonly from: number; readonly to: number })
   /** `body` is the second gear: it turns by -ratio times the turn of `by`. Or a rack, which slides by ratio mm for each radian; `spare` is what must stay on the gear at its ends (mm). */
-  | (Base & { readonly kind: 'gears'; readonly by: Id; readonly ratio: number; readonly axis: JointAxis; readonly byAxis: JointAxis; readonly rack?: { readonly spare: number } })
+  | (Base & { readonly kind: 'gears'; readonly by: Id; readonly ratio: number; readonly axis: JointAxis; readonly byAxis: JointAxis; readonly rack?: { readonly spare: number; readonly rolls?: Rolls } })
   | (Base & { readonly kind: 'fixed'; readonly on: Id });

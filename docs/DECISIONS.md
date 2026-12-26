@@ -734,3 +734,13 @@ The report warns with `CABLE_SHORT` when, somewhere in the range of the joints, 
 **Why not a simulation.** A real wire takes its shape from its stiffness, its weight and what it touches. None of these is known here, and the picture would have to wait for it. The length is what decides whether a wire is pulled out, and that is exact.
 
 **Limits.** In the picture the cable can become a little longer or shorter than it is, and it can pass through a part while a joint moves. That is not reported. A cable cannot be picked while it is bent.
+
+## ADR-051: a gear on a carriage rolls along its rack
+
+**Date:** 2026-12-26. **Status:** accepted.
+
+**Decision.** `gears(pinion, base)` has a second meaning, which follows from the joints above it. When the gear has a hinge on something that is fixed to a carriage, and the slider of that carriage is on the body with the rack, the rack stands still and the gear rolls along it. The slider is what is set, and the gear turns with it. It stops where the teeth end. In all other cases the gear slides the rack, as before.
+
+**Why.** Before this, such a program was refused, because the base would have been held by itself. A camera slider, a lift and a sliding gate all work this way, and a model could only draw them with a gear that does not turn. No new word is needed: with these joints nothing else can be meant.
+
+**Also.** The check of moving parts now tries a few settings close to the start as well. Its even steps could be as long as a few teeth, and it then missed teeth that ran into each other.

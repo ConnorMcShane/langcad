@@ -27,6 +27,8 @@ export interface PartHint {
   readonly melts?: { readonly long: number; readonly across: number };
   /** The gears it runs with. Slanted teeth go into each other when a part turns on its way in. */
   readonly runsWith?: readonly string[];
+  /** The body with the rack that it rolls along, which way that goes, and how deep the teeth are (mm). It can go in at the end of the rack. */
+  readonly rolls?: { readonly on: string; readonly dir: V3; readonly deep: number };
   /** What a person needs in the hand to put it in, such as "2.5 mm hex key". */
   readonly tool?: string;
   /** Where each one of them sits. */
@@ -439,10 +441,15 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
   };
   const known = new Map<string, Pass>();
   const meant = meantOverlaps(solids, hints);
+  /** Along its rack a gear turns, and its teeth go past the others. Both parts give half of the depth. */
+  const rolling = (a: string, b: string, line: number): number => {
+    const r = [[a, b], [b, a]].flatMap(([x, y]) => (hints.get(x!)?.rolls?.on === y ? [hints.get(x!)!.rolls!] : []))[0];
+    return r && Math.abs(lines[line]!.dir.reduce((k, x, i) => k + x * r.dir[i]!, 0)) > 1 - 1e-6 ? r.deep / 2 + SKIN : 0;
+  };
   const pass = (a: string, b: string, line: number): Pass => {
     const key = `${a} ${b} ${line}`;
     let r = known.get(key);
-    if (!r) known.set(key, (r = passes(inLine(a, line), inLine(b, line), SKIN + meant.bite(a, b))));
+    if (!r) known.set(key, (r = passes(inLine(a, line), inLine(b, line), SKIN + meant.bite(a, b) + rolling(a, b, line))));
     return r;
   };
   const all = { min: [0, 1, 2].map((k) => Math.min(...ids.map((i) => solids.get(i)!.min[k]!))), max: [0, 1, 2].map((k) => Math.max(...ids.map((i) => solids.get(i)!.max[k]!))) };

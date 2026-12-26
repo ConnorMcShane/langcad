@@ -29,7 +29,7 @@ export interface Drive {
 
 type Placed =
   | { readonly id: string; readonly kind: 'hinge' | 'slider'; readonly body: string; readonly on?: string; readonly line: Line }
-  | { readonly id: string; readonly kind: 'gears'; /** What is driven: the gear, or the axle that it is fixed to. */ readonly body: string; /** The gear itself, when that is another body. */ readonly gear?: string; readonly by: string; readonly ratio: number; readonly line: Line; readonly byLine: Line; /** A rack: how far it can slide along its line before its teeth end (mm). */ readonly slides?: { readonly from: number; readonly to: number } }
+  | { readonly id: string; readonly kind: 'gears'; /** What is driven: the gear, or the axle that it is fixed to. */ readonly body: string; /** The gear itself, when that is another body. */ readonly gear?: string; readonly by: string; readonly ratio: number; readonly line: Line; readonly byLine: Line; /** A rack: how far it can slide along its line before its teeth end (mm). */ readonly slides?: { readonly from: number; readonly to: number }; /** The gear rolls along the rack of this body, which stands still: `by` is its carriage, which may slide this far, and the teeth are this deep (mm). */ readonly rolls?: { readonly on: string; readonly from: number; readonly to: number; readonly deep: number } }
   | { readonly id: string; readonly kind: 'fixed'; readonly body: string; readonly on: string };
 
 export interface Mechanism {
@@ -164,7 +164,12 @@ function placedJoints(joints: readonly Joint[], result: Pick<RegenResult, 'bodie
     if (j.kind === 'gears' && j.rack) {
       const bar = j.axis.kind === 'ref' && j.axis.ref.kind === 'sketchLine' ? barOf(j.axis.ref, byLine, j.ratio, j.rack.spare, result, ends) : 'its line is not there';
       if (typeof bar === 'string') lost.push({ id: j.id, span: j.span, why: bar });
-      else placed.push({ id: j.id, kind: 'gears', body: j.body, by: j.by, ratio: j.ratio, byLine, ...bar });
+      else if (j.rack.rolls) {
+        // Seen from the rack it is the gear that goes, the other way, and it turns once for its own length round.
+        const { turns, carriage } = j.rack.rolls;
+        const { line: way, slides } = bar;
+        placed.push({ id: j.id, kind: 'gears', body: turns, ...(turns === j.by ? {} : { gear: j.by }), by: carriage, ratio: 1 / j.ratio, line: byLine, byLine: way, rolls: { on: j.body, from: -slides.to, to: -slides.from, deep: (j.rack.spare / Math.PI) * 4.5 } });
+      } else placed.push({ id: j.id, kind: 'gears', body: j.body, by: j.by, ratio: j.ratio, byLine, ...bar });
     } else if (j.kind === 'gears') placed.push({ id: j.id, kind: 'gears', body: j.body, by: j.by, ratio: j.ratio, line, byLine });
     else {
       placed.push({ id: j.id, kind: j.kind, body: j.body, ...(j.on !== undefined ? { on: j.on } : {}), line });
@@ -205,11 +210,23 @@ export function mechanismOf(...given: Parameters<typeof placedJoints>): Mechanis
   const drives = [...limits.values()].filter((d) => !driven.has(d.body));
   // The first gear of a train needs no hinge of its own: it turns about its middle.
   for (const j of placed) if (j.kind === 'gears' && !driven.has(j.by) && !limits.has(j.by) && !placed.some((x) => x.kind === 'fixed' && x.body === j.by) && !drives.some((d) => d.body === j.by)) drives.push({ id: j.id, body: j.by, unit: 'angle', from: 0, to: FULL_TURN });
+  // A carriage that does not go along its rack would pull its gear out of the teeth.
+  for (const j of placed) {
+    const slide = j.kind === 'gears' && j.rolls ? placed.find((x) => x.kind === 'slider' && x.body === j.by) : undefined;
+    if (j.kind === 'gears' && slide?.kind === 'slider' && Math.abs(dot(slide.line.dir, j.byLine.dir)) < 1 - 1e-6) return { joints: placed.filter((x) => x !== j), drives: [...limits.values()], lost: [...lost, { id: j.id, span: given[0].find((x) => x.id === j.id)!.span, why: `'${j.by}' slides another way than the rack goes: give its slider the direction of the rack` }] };
+  }
   // A rack ends: what turns its gear stops where its teeth, or the limits of its own slider, stop.
   const m: Mechanism = { joints: placed, drives, lost };
   return { ...m, drives: drives.map((d) => {
     const amount = amounts(m, new Map([[d.id, 1]]));
     return placed.reduce((now: Drive, j): Drive => {
+      if (j.kind === 'gears' && j.rolls && j.by === d.body) {
+        const own = placed.find((x) => x.kind === 'slider' && x.body === d.body);
+        const same = own?.kind === 'slider' && dot(own.line.dir, j.byLine.dir) < 0 ? -1 : 1;
+        const [low, high] = [j.rolls.from * same, j.rolls.to * same].sort((a, b) => a - b) as [number, number];
+        const [from, to] = [Math.max(now.from, low), Math.min(now.to, high)];
+        return from < to ? { ...now, from, to, ends: true } : now;
+      }
       const k = j.kind === 'gears' && j.slides ? amount(j.body) : 0;
       if (j.kind !== 'gears' || !j.slides || k === 0) return now;
       const own = placed.find((x) => x.kind === 'slider' && x.body === j.body);
@@ -448,6 +465,8 @@ export interface Travel {
   readonly ends: readonly { readonly value: number; readonly min: V3; readonly max: V3 }[];
   /** What it turns through teeth or a belt, and how far for one turn of its own. Less than 0 is the other way round. */
   readonly turns: readonly { readonly body: string; readonly ratio: number; /** About an axis across its own. */ readonly across?: true }[];
+  /** A gear on a carriage that rolls along the rack of `on`, and how often it turns from one end to the other. */
+  readonly rolls?: readonly { readonly body: string; readonly on: string; readonly turns: number }[];
 }
 
 export interface MotionReport {
@@ -457,11 +476,17 @@ export interface MotionReport {
   readonly travels: readonly Travel[];
 }
 
-/** Settings to try for a drive: evenly over its range, and for gears also within one tooth. */
+/** Close to where it is drawn, in mm and in degrees: even steps can be as long as a few teeth of a gear, and would then miss every one of them. */
+const CLOSE = { length: [0.6, 1.3, 2.4, 4.3], angle: [1.7, 3.9, 7.3, 13.1].map((x) => (x * Math.PI) / 180) };
+
+/** Settings to try for a drive: evenly over its range, a few close to the start, and for gears also within one tooth. */
 function settings(d: Drive, m: Mechanism): number[] {
   const n = d.unit === 'angle' ? Math.max(12, Math.min(36, Math.ceil((d.to - d.from) / (Math.PI / 18)))) : 16;
   const out = Array.from({ length: n + 1 }, (_, i) => d.from + ((d.to - d.from) * i) / n);
   if (m.joints.some((j) => j.kind === 'gears')) out.push(...Array.from({ length: 9 }, (_, i) => d.from + ((d.to - d.from) * (i + 1)) / 997));
+  const rest = Math.min(d.to, Math.max(d.from, 0));
+  const way = d.to - rest >= rest - d.from ? 1 : -1;
+  out.push(...CLOSE[d.unit].map((x) => rest + way * x).filter((x) => x > d.from && x < d.to));
   // From where it is drawn, outwards: the first hit is then the one a person would feel.
   return out.sort((a, b) => Math.abs(a) - Math.abs(b));
 }
@@ -515,12 +540,13 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
     });
     const [amount, line] = [amounts(m, new Map([[drive.id, 1]])), new Map([...m.joints].sort((a, b) => Number(b.kind === 'gears') - Number(a.kind === 'gears')).flatMap((j) => ('line' in j ? [[j.body, j.line] as const] : [])))];
     const own = line.get(drive.body) ?? m.joints.flatMap((j) => (j.kind === 'gears' && j.by === drive.body ? [j.byLine] : []))[0];
+    const rolls = m.joints.flatMap((j) => (j.kind === 'gears' && j.rolls && j.by === drive.body ? [{ body: j.gear ?? j.body, on: j.rolls.on, turns: (j.ratio * (drive.to - drive.from)) / FULL_TURN }] : []));
     const turns = drive.unit !== 'angle' ? [] : m.joints.flatMap((j) => {
       if (j.kind !== 'gears' || j.slides || amount(j.body) === 0) return [];
       const lean = own ? dot(own.dir, (line.get(j.body) ?? j.line).dir) : 1;
       return [{ body: j.body, ratio: amount(j.body) * (lean < -0.5 ? -1 : 1), ...(Math.abs(lean) < 0.5 ? { across: true as const } : {}) }];
     });
-    return { drive, hits: [...hits.values()], body: seen, ends, turns };
+    return { drive, hits: [...hits.values()], body: seen, ends, turns, ...(rolls.length > 0 ? { rolls } : {}) };
   });
   return { overlaps, travels, apart };
 }
