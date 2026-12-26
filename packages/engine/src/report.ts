@@ -865,6 +865,11 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const shafts = ok ? onShafts(compiled, bodies) : [];
   const below = ok ? belowWheels(compiled, bodies) : undefined;
   missed.push(...slipping(compiled, shafts), ...(result ? noWayIn(compiled, result, fit, meshes, motion?.overlaps ?? []) : []));
+  for (const c of ok ? (mechanism.contacts ?? []) : []) if (c.jams) missed.push({
+    severity: 'warning', code: 'CAM_JAMS', span: compiled.joints.find((j) => j.kind === 'rests' && j.body === c.body)?.span ?? { start: 0, end: 0 },
+    message: `with '${c.lead}' at ${setting(mechanism.drives.find((d) => d.id === c.lead)!, c.jams.at)}, '${c.on}' would have to lift '${c.body}' by ${n(c.jams.by, 1)} mm at once: it jams there`,
+    hint: 'Make that side of the cam a slope: hull of two circles, or a disc beside its axis. A steep side is only for falling, so mirror the outline when it has one.',
+  });
   if (ok) missed.push(...withoutPlay(compiled, made, solids), ...pinWays(compiled, mechanism, bodies, solids), ...offShaft(compiled, mechanism, bodies, solids), ...noPivot(compiled, mechanism, bodies, solids), ...looseMotors(compiled, mechanism, solids, hints), ...(made.length > 0 && bodies.every((b) => b.visible) ? floating(compiled, solids, hints) : []), ...thinHoleWalls(compiled, made, all));
   if (motion) missed.push(...slidesOff(compiled, mechanism, bodies, solids, hints), ...unsaid(compiled, made, bodies.filter((b) => bought.has(b.id)), meshes), ...collisions(compiled, { ...motion, overlaps: motion.overlaps.filter((o) => !meant.melted(o.a, o.b)) }, solids));
   const open = motion && bodies.every((b) => b.visible) ? openEnds(mechanism, solids, hints) : [];

@@ -25,7 +25,7 @@ export interface Rolls {
 }
 
 /** The joint that a body rests on: it has one, whatever else drives it or closes a loop with it. */
-export const holds = (j: Joint): boolean => j.kind !== 'gears' && j.kind !== 'closes';
+export const holds = (j: Joint): boolean => j.kind !== 'gears' && j.kind !== 'closes' && j.kind !== 'rests';
 
 /** Angles in radians, lengths in mm. */
 export type Joint =
@@ -34,4 +34,6 @@ export type Joint =
   | (Base & { readonly kind: 'closes'; readonly on?: Id; readonly axis: JointAxis; readonly from: number; readonly to: number })
   /** `body` is the second gear: it turns by -ratio times the turn of `by`. Or a rack, which slides by ratio mm for each radian; `spare` is what must stay on the gear at its ends (mm). */
   | (Base & { readonly kind: 'gears'; readonly by: Id; readonly ratio: number; readonly axis: JointAxis; readonly byAxis: JointAxis; readonly rack?: { readonly spare: number; readonly rolls?: Rolls } })
+  /** It lies on another part and is pushed by it, along the joint that it has already: a fish on a cam. */
+  | (Base & { readonly kind: 'rests'; readonly on: Id })
   | (Base & { readonly kind: 'fixed'; readonly on: Id });

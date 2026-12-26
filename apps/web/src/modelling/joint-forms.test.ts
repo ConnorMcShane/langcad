@@ -53,6 +53,7 @@ describe('a joint from clicks', () => {
   it('needs both parts to fix one to the other, and another name when one is taken', () => {
     expect(build({ ...NEW_JOINT, kind: 'attach' }, 'top')).toMatchObject({ ok: false, errors: { faces: expect.any(String) } });
     expect(build({ ...NEW_JOINT, kind: 'attach' }, 'top', 'front')).toMatchObject({ ok: true, line: { id: 'lid_fit', kind: 'attach', body: 'lid', other: 'base' } });
+    expect(build({ ...NEW_JOINT, kind: 'rests' }, 'top')).toMatchObject({ ok: false, errors: { faces: expect.any(String) } });
     expect(jointName(doc, { kind: 'attach', body: 'lid' }, new Set(['lid_fit']))).toBe('lid_fit_2');
   });
 });

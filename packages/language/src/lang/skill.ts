@@ -54,7 +54,7 @@ A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on X
 
 ## Shape
 
-Most parts are 3D printed, so curves cost nothing: do not build from flat plates, as if cut from a sheet. A round housing or foot is a \`revolve\`, an arm a \`hull\` with a \`waist\`, thick enough to hide its motor, and \`loft\` blends one outline into another. Round the outer edges, \`fillet(edges(arm), radius: 4 mm)\` before its holes, and bevel the edge on the print bed by 0.8 mm. But add nothing to a part whose drawing or exact sizes are given.
+Most parts are 3D printed, so curves cost nothing: do not build from flat plates. A round housing or foot is a \`revolve\`, an arm a \`hull\` with a \`waist\`, thick enough to hide its motor, and \`loft\` blends one outline into another. Round the outer edges, \`fillet(edges(arm), radius: 4 mm)\` before its holes, and bevel the edge on the print bed by 0.8 mm. But add nothing to a part whose drawing or exact sizes are given.
 
 ## Several parts, and parts that move
 
@@ -69,7 +69,8 @@ Where parts go into each other, add a fit to the size of the hole: \`diameter: r
 \`\`\`
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)  # two sketches with a gear; or gear and rack, two pulleys, worm and gear
+drive = gears(pinion, wheel)  # or gear and rack, two pulleys, worm and gear
+lift = rests(fish, on: cam)  # a cam pushes it
 knob_fit = attach(knob, to: shaft)
 \`\`\`
 
@@ -113,13 +114,13 @@ corner = fillet(edge(channel.side(outline_5), channel.side(outline_6)), radius: 
 ## Choosing edges and faces
 
 \`\`\`
-edges(plate, parallel: Z)  # upright edges of the whole body
+edges(plate, parallel: Z)  # all its upright edges
 edges(plate.top)  # all edges of one face
 edges(boss)  # what the step boss made
 edges(plate, parallel: X, near: (0, width / 2, t))  # the edge nearest to a place
 edge(plate.top, plate.side(outline_right))  # where two faces meet
 faces(plate, normal: +Z, furthest: +Z)  # the highest flat face
-rim = edge(post.top, post.side(outline))  # to use later: fillet(rim, radius: 1 mm)
+rim = edge(post.top, post.side(outline))  # later: fillet(rim, radius: 1 mm)
 \`\`\`
 
 ## How to work

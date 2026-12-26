@@ -473,6 +473,68 @@ low_cap_on = attach(low_cap, to: crank)
 high_cap_on = attach(high_cap, to: slide)`,
   },
   {
+    name: 'cam-and-follower',
+    asks: /\b(cams?|camshafts?|followers?|music box)\b/i,
+    shows: 'A cam on a shaft lifts a part that falls back by its own weight. More cams go on the same shaft, each turned further. All of it can be put together: the shaft goes in from the side, through the cam.',
+    program: `model("Cam and follower")
+param wide = 50 mm # inside, between the walls
+param wall = 5 mm
+param deep = 34 mm
+param high = 62 mm # up to the top plate
+param axis_z = 26 mm
+param rod = 6 mm
+param cam_r = 11 mm
+param off = 5 mm # how far the middle of the cam lies beside the shaft: the lift is twice this
+param stem = 8 mm
+param low = axis_z + cam_r - off # the foot of the follower at its lowest
+param side = wide / 2
+# The frame is one part, open in front and at the back.
+frame_sketch = sketch(on: XZ) {
+  outline = rect(corner: (-side - wall, 0), size: (wide + 2 * wall, high + wall), corner_radius: 4)
+  room = rect(corner: (-side, wall), size: (wide, high - wall), corner_radius: 2)
+}
+frame = extrude(frame_sketch, distance: deep, symmetric: true)
+shaft_hole = sketch(on: YZ) { bore = circle(center: (0, axis_z), diameter: rod + sliding) }
+shaft_bore = extrude(shaft_hole, through: true, cut: frame)
+stem_spot = sketch(on: frame.side(outline_top)) { spot = point((0, 0)) }
+stem_bore = hole(stem_spot, diameter: stem + sliding, depth: wall + 1 mm)
+# The cam is drawn with its thick side down, so the follower starts at its lowest.
+cam_plane = plane(YZ, offset: -4 mm)
+cam_sketch = sketch(on: cam_plane) {
+  disc = circle(center: (0, axis_z - off), diameter: 2 * cam_r)
+  bore = circle(center: (0, axis_z), diameter: rod + tight)
+}
+cam = extrude(cam_sketch, distance: 8 mm)
+shaft_plane = plane(YZ, offset: -side - wall - 1 mm)
+shaft_sketch = sketch(on: shaft_plane) { round = circle(center: (0, axis_z), diameter: rod) }
+shaft = extrude(shaft_sketch, distance: wide + 2 * wall + 12 mm)
+handle_plane = plane(YZ, offset: side + wall + 1 mm)
+handle_sketch = sketch(on: handle_plane) {
+  outline = hull(circle(center: (0, axis_z), diameter: 14), circle(center: (24, axis_z), diameter: 11))
+  bore = circle(center: (0, axis_z), diameter: rod + tight)
+}
+handle = extrude(handle_sketch, distance: 8 mm)
+# A wide foot, so that the cam always has something to push. The figure is pressed on the stem from above and stops it from falling out.
+foot_sketch = sketch(on: XZ) {
+  axis = line((0, 0), (0, 10), construction: true)
+  outline = path((0, low), (13, low), (13, low + 3 mm), (stem / 2, low + 6 mm), (stem / 2, high + wall + 20 mm), (0, high + wall + 20 mm))
+}
+foot = revolve(foot_sketch, axis: foot_sketch.axis)
+figure_plane = plane(XY, offset: high + wall + 2 mm)
+figure_sketch = sketch(on: figure_plane) {
+  outline = circle(center: (0, 0), diameter: 22)
+  bore = circle(center: (0, 0), diameter: stem + tight)
+}
+figure = extrude(figure_sketch, distance: 18 mm)
+figure_soft = fillet(edge(figure.top, figure.side(outline)), radius: 6 mm)
+turn = hinge(shaft, on: frame, axis: X, at: (0, 0, axis_z))
+cam_on = attach(cam, to: shaft)
+handle_on = attach(handle, to: shaft)
+up_down = slider(foot, on: frame, along: Z, to: 2 * off)
+figure_on = attach(figure, to: foot)
+lift = rests(foot, on: cam)`,
+  },
+  {
     name: 'motor-inside-an-arm',
     asks: /\b(robots?|robotic|arms?|grippers?)\b[\s\S]*\b(motors?|servos?)\b|\b(motors?|servos?)\b[\s\S]*\b(robots?|robotic|arms?|grippers?)\b/i,
     shows: 'A hollow, rounded arm with a motor inside: blocks that carry its tabs, a cover with a window for the shaft, a way out for the cable, and the next part on the shaft. Every arm that carries a motor is made this way.',
@@ -565,7 +627,7 @@ soft = chamfer(edges(base.bottom), distance: 0.8 mm)`,
 ];
 
 /** The special things come first: a wheel with teeth is a gear, and a threaded knob needs its thread explained. */
-const FIRST = ['motor-inside-an-arm', 'worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'robot-arm', 'crank-and-slide', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
+const FIRST = ['motor-inside-an-arm', 'worm-drive', 'screw-thread', 'gear-and-rack', 'gear-wheel', 'belt-drive', 'robot-arm', 'cam-and-follower', 'crank-and-slide', 'motor-mount', 'wheels-on-an-axle', 'bent-tube', 'square-to-round', 'box-with-lid'];
 
 /**
  * The one recipe that a request asks for in so many words, or none. A small model that may choose for itself reads one that does not

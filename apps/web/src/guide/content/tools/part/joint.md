@@ -8,6 +8,7 @@ Says how one part moves on another. The bar at the foot of the view then has a s
 - **Hinge:** the part turns. Click the hole or the rod it turns about, on the part that turns, then click the part that holds it. Turn off *All the way round* to give it limits, such as 0 to 110 deg for a lid.
 - **Slider:** the part slides the way the face you click looks. Say how far.
 - **Fixed:** the part moves along with another one, such as a knob on a shaft.
+- **Rests on a cam:** the part lies on another one and is pushed by its outline, such as a follower on a cam. Give the part a slider or a hinge first, and the cam a hinge. The part falls back until it touches again.
 - **Gears or belt:** one gear drives another. Both must be drawn as gears, pulleys, a worm or a rack. The ratio follows from their teeth.
 
 There is no round face to click? Choose *Use an edge*, or a direction and a place on its line.

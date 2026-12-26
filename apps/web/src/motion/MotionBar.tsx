@@ -10,10 +10,11 @@ import { PageDialog, type MadePage } from '../ui/PageDialog';
 import { modelling } from '../modelling/runtime';
 import type { DisplayMesh } from '../viewport/display-mesh';
 import type { SceneViewport } from '../viewport/scene-viewport';
-import { bendsNow, forgetByHand, forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setMechanism, settingText, togglePlay } from './motion-store';
+import { bendsNow, forgetByHand, forgetSteps, motionStore, playedValue, playTo, posesNow, resetMotion, setApart, setDrive, setContacts, setMechanism, settingText, togglePlay } from './motion-store';
 import { gripPart } from './drag-part';
 import { paintOf } from '@cad/engine/looks';
 import { volumeOf } from '../viewport/display-mesh';
+import { runContacts } from './run-contacts';
 import { runExploded } from './run-exploded';
 import { drawnBody, runGuide } from './run-guide';
 import './motion.css';
@@ -46,6 +47,10 @@ export function MotionBar({ viewport, shown, bodies, hidden }: { viewport: Scene
   }, [bodies, hidden]);
   const several = meshes.length > 1;
   useEffect(() => setMechanism(built), [built]);
+  useEffect(() => {
+    if (!shown || !built.rests?.length) return;
+    return runContacts(built, Object.values(bodies), (contacts) => setContacts(built, contacts));
+  }, [shown, built, bodies]);
   useEffect(() => {
     if (!shown) resetMotion();
   }, [shown]);

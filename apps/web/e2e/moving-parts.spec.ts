@@ -305,3 +305,21 @@ test('a crank goes round, and what its rod pushes goes along', async ({ page }) 
   await page.getByTestId('motion-reset').click();
   await expect(page.getByTestId('motion-value-turn')).toHaveText('0°');
 });
+
+test('a cam lifts the part that rests on it', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect(page.getByTestId('save-status')).toHaveText('Saved', { timeout: 15_000 });
+  await page.getByTestId('program-toggle').click();
+  await build(page, RECIPES.find((r) => r.name === 'cam-and-follower')!.program);
+  await expect(page.locator('.motion-drives input[data-testid^="motion-"]:not([data-testid="motion-apart"])')).toHaveCount(1);
+  const top = (): Promise<number> => page.evaluate(() => (window as unknown as { __sketchStudio: { poses(): Record<string, readonly number[]> } }).__sketchStudio.poses().figure?.[11] ?? 0);
+  await page.getByTestId('motion-turn').fill(String(Math.PI));
+  await expect(page.getByTestId('motion-value-turn')).toHaveText('180°');
+  await expect.poll(top, { timeout: 20_000 }).toBeCloseTo(10, 1);
+  await page.getByTestId('motion-turn').fill('0');
+  await expect.poll(top).toBeCloseTo(0, 1);
+  expect(errors).toEqual([]);
+});

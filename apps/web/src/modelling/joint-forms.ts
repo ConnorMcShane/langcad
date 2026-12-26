@@ -8,6 +8,7 @@ export const JOINT_KINDS: readonly { readonly id: JointKind; readonly label: str
   { id: 'hinge', label: 'Hinge', moves: 'Part that turns', other: 'Held by', says: 'Turns about an axis, such as a wheel or a lid.', word: 'hinge' },
   { id: 'slider', label: 'Slider', moves: 'Part that slides', other: 'Held by', says: 'Slides along a line, such as a drawer.', word: 'slide' },
   { id: 'attach', label: 'Fixed', moves: 'Part', other: 'Fixed to', says: 'Moves along with another part, such as a knob on a shaft.', word: 'fit' },
+  { id: 'rests', label: 'Rests on a cam', moves: 'Part that is pushed', other: 'Pushed by', says: 'Lies on another part and goes up and down with its outline. It needs a slider or a hinge of its own first.', word: 'rest' },
   { id: 'gears', label: 'Gears or belt', moves: 'Gear that is turned', other: 'Gear it drives', says: 'Two gears, two pulleys, a worm and its wheel, or a gear and a rack. The ratio follows from their teeth.', word: 'drive' },
 ];
 export const kindOf = (id: JointKind) => JOINT_KINDS.find((k) => k.id === id)!;
@@ -98,7 +99,7 @@ export function buildJoint(d: JointDraft, clicked: Clicked, doc: ModelDocument, 
   const { body, other } = clicked;
   const k = kindOf(d.kind);
   if (body === '') errors.target = 'Click the part that moves, or choose it here.';
-  if (other === '' && (d.kind === 'attach' || d.kind === 'gears')) errors.faces = `Click the other part, or choose it here.`;
+  if (other === '' && (d.kind === 'attach' || d.kind === 'gears' || d.kind === 'rests')) errors.faces = `Click the other part, or choose it here.`;
   else if (body !== '' && other === body) errors.faces = `${k.moves} and ${k.other.toLowerCase()} are the same part.`;
   const name = d.name.trim() || jointName(doc, { kind: d.kind, body }, taken);
   if (name.includes('`') || name.includes('\n')) errors.name = 'Use letters, digits and _.';

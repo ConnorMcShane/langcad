@@ -5,7 +5,7 @@ import { compileProgram } from './compile';
 import { mergeStep } from './merge-step';
 import { parseProgram, quoteName, type SourceSpan } from './syntax';
 
-export type JointKind = 'hinge' | 'slider' | 'attach' | 'gears';
+export type JointKind = 'hinge' | 'slider' | 'attach' | 'gears' | 'rests';
 
 /** A joint as it is written. The settings are text: a parameter stays a parameter. */
 export interface JointLine {
@@ -49,6 +49,7 @@ export function printJoint(j: JointLine): string {
   const args =
     j.kind === 'gears' ? [body, other]
     : j.kind === 'attach' ? [body, other && `to: ${other}`]
+    : j.kind === 'rests' ? [body, `on: ${other}`]
     : [body, other && `on: ${other}`, `${j.kind === 'hinge' ? 'axis' : 'along'}: ${j.axis}`, j.kind === 'hinge' && j.at && `at: ${j.at}`, j.from && `from: ${j.from}`, j.to && `to: ${j.to}`];
   return `${quoteName(j.id)} = ${j.kind}(${args.filter(Boolean).join(', ')})`;
 }

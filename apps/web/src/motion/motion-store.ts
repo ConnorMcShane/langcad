@@ -1,6 +1,7 @@
 // Where the moving parts stand in the view: the setting of each joint, and the one that plays. It changes only the picture. The model
 // and its file always hold the parts as they are drawn.
 
+import type { Contact } from '@cad/engine/resting';
 import { createStore } from 'zustand/vanilla';
 import { arranged, spread, type FitStep } from '@cad/engine/exploded';
 import { bentCables, followed, NOTHING_MOVES, posesOf, put, type Drive, type Mechanism, type Pose } from '@cad/engine/moving';
@@ -17,6 +18,8 @@ export interface MotionState {
   /** The parts that have a place of their own in the exploded view, given by hand: how far from where they are drawn (mm). */
   readonly byHand: ReadonlyMap<string, readonly [number, number, number]>;
   /** The guide was asked for on the part bar. */
+  /** The mechanism as it was built, before the places of what rests on a cam were measured. */
+  readonly built: Mechanism;
   readonly guideAsked: boolean;
   /** The bar is folded away, for a free view. */
   readonly folded: boolean;
@@ -24,11 +27,16 @@ export interface MotionState {
 
 export const askGuide = (): void => motionStore.setState({ guideAsked: true });
 
-export const motionStore = createStore<MotionState>()(() => ({ mechanism: NOTHING_MOVES, values: {}, playing: null, apart: 0, steps: null, byHand: new Map(), guideAsked: false, folded: false }));
+export const motionStore = createStore<MotionState>()(() => ({ mechanism: NOTHING_MOVES, built: NOTHING_MOVES, values: {}, playing: null, apart: 0, steps: null, byHand: new Map(), guideAsked: false, folded: false }));
 
 /** A new build: the parts stand as drawn again. */
 export function setMechanism(mechanism: Mechanism): void {
-  if (mechanism !== motionStore.getState().mechanism) motionStore.setState({ mechanism, values: {}, playing: null, byHand: mechanism.byHand ?? new Map() });
+  if (mechanism !== motionStore.getState().built) motionStore.setState({ mechanism, built: mechanism, values: {}, playing: null, byHand: mechanism.byHand ?? new Map() });
+}
+
+/** Where the parts lie that rest on others: this comes a moment after the build it belongs to. */
+export function setContacts(of: Mechanism, contacts: readonly Contact[]): void {
+  motionStore.setState((s) => (s.built === of ? { mechanism: { ...of, contacts } } : s));
 }
 
 export function setApart(apart: number): void {

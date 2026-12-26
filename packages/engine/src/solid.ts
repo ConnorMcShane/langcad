@@ -54,6 +54,37 @@ export class Solid {
     return new Solid(out);
   }
 
+  /** The same surface in triangles with no side longer than this, so that it can be bent. */
+  split(long: number): Solid {
+    const out: number[] = [];
+    const todo: number[][] = [];
+    for (let t = 0; t < this.tri.length; t += 9) todo.push([...this.tri.subarray(t, t + 9)]);
+    for (let t = todo.pop(); t; t = todo.pop()) {
+      const v = [t.slice(0, 3), t.slice(3, 6), t.slice(6, 9)];
+      const sides = [0, 1, 2].map((k) => Math.hypot(...v[k]!.map((x, c) => x - v[(k + 1) % 3]![c]!)));
+      const k = sides.indexOf(Math.max(...sides));
+      if (sides[k]! <= long) {
+        out.push(...t);
+        continue;
+      }
+      const [a, b, c] = [v[k]!, v[(k + 1) % 3]!, v[(k + 2) % 3]!];
+      const half = a.map((x, i) => (x + b[i]!) / 2);
+      todo.push([...a, ...half, ...c], [...half, ...b, ...c]);
+    }
+    return new Solid(Float64Array.from(out));
+  }
+
+  /** Without the triangles that are taller than this: those that a turn about an axis cut in two. */
+  narrow(tall: number): Solid {
+    const { tri } = this;
+    const out: number[] = [];
+    for (let t = 0; t < tri.length; t += 9) {
+      const z = [tri[t + 2]!, tri[t + 5]!, tri[t + 8]!];
+      if (Math.max(...z) - Math.min(...z) < tall) for (let i = t; i < t + 9; i++) out.push(tri[i]!);
+    }
+    return new Solid(Float64Array.from(out));
+  }
+
   /** The same shape after a move given as a matrix, row by row. */
   posed(m: readonly number[]): Solid {
     const { tri } = this;

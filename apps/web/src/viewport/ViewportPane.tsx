@@ -10,6 +10,7 @@ import { partIsRebuilding } from '../modelling/part-rebuilding';
 import { sketchMode } from '../sketch-mode';
 import { SketchBox } from '../sketch-mode/SketchBox';
 import { MotionBar } from '../motion/MotionBar';
+import { motionStore, posesNow } from '../motion/motion-store';
 import { keepPicture, watchLongBuilds } from './last-picture';
 import { useLastPicture } from './use-last-picture';
 import { PictureOverlay } from './PictureOverlay';
@@ -68,6 +69,8 @@ function installDebugHook(viewport: SceneViewport): () => void {
     holdKernel: (ms: number) => holdKernelRequests(ms),
     /** The Check for 3D printing marks shown in the view, by kind (P7-05). */
     printMarks: () => shownMarkCount(),
+    /** Where the joints put each body now, as rows of a matrix. */
+    poses: () => Object.fromEntries(posesNow(motionStore.getState())),
     /** The bodies on screen: bounds and face keys, for checks of what the user sees. */
     bodies: () =>
       Object.fromEntries(

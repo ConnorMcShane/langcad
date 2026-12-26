@@ -48,7 +48,7 @@ A round part (a wheel, a stepped shaft) is one half outline, turned: sketch on X
 
 ## Shape
 
-Most parts are 3D printed, so curves cost nothing: do not build from flat plates, as if cut from a sheet. A round housing or foot is a `revolve`, an arm a `hull` with a `waist`, thick enough to hide its motor, and `loft` blends one outline into another. Round the outer edges, `fillet(edges(arm), radius: 4 mm)` before its holes, and bevel the edge on the print bed by 0.8 mm. But add nothing to a part whose drawing or exact sizes are given.
+Most parts are 3D printed, so curves cost nothing: do not build from flat plates. A round housing or foot is a `revolve`, an arm a `hull` with a `waist`, thick enough to hide its motor, and `loft` blends one outline into another. Round the outer edges, `fillet(edges(arm), radius: 4 mm)` before its holes, and bevel the edge on the print bed by 0.8 mm. But add nothing to a part whose drawing or exact sizes are given.
 
 ## Several parts, and parts that move
 
@@ -63,7 +63,8 @@ Where parts go into each other, add a fit to the size of the hole: `diameter: ro
 ```
 lid_hinge = hinge(lid, on: base, axis: X, at: (0, 28, 26), from: -110 deg, to: 0 deg)
 drawer_slide = slider(drawer, on: cabinet, along: -Y, to: 80 mm)
-drive = gears(pinion, wheel)  # two sketches with a gear; or gear and rack, two pulleys, worm and gear
+drive = gears(pinion, wheel)  # or gear and rack, two pulleys, worm and gear
+lift = rests(fish, on: cam)  # a cam pushes it
 knob_fit = attach(knob, to: shaft)
 ```
 
@@ -107,13 +108,13 @@ corner = fillet(edge(channel.side(outline_5), channel.side(outline_6)), radius: 
 ## Choosing edges and faces
 
 ```
-edges(plate, parallel: Z)  # upright edges of the whole body
+edges(plate, parallel: Z)  # all its upright edges
 edges(plate.top)  # all edges of one face
 edges(boss)  # what the step boss made
 edges(plate, parallel: X, near: (0, width / 2, t))  # the edge nearest to a place
 edge(plate.top, plate.side(outline_right))  # where two faces meet
 faces(plate, normal: +Z, furthest: +Z)  # the highest flat face
-rim = edge(post.top, post.side(outline))  # to use later: fillet(rim, radius: 1 mm)
+rim = edge(post.top, post.side(outline))  # later: fillet(rim, radius: 1 mm)
 ```
 
 ## How to work
@@ -665,6 +666,10 @@ rim = chamfer(edges(boss.top), distance: 1 mm)
   - from: length. how far it goes back (default 0)
   - to: length, required. how far it goes
   - Example: `drawer_slide = slider(drawer, on: cabinet, along: X, to: 80 mm)`
+**rests** The body lies on another one and is pushed by it, such as a follower on a cam or a lever on a drum with pins. It moves along its own slider or hinge, and falls back until it touches again, or until that joint ends. Draw it where the two touch. The outline of the cam says how far it goes. The build measures it all the way round.
+  - body (no name needed) body, required. the part that is pushed; it has a slider or a hinge
+  - on: body, required. the part that pushes it: the cam, or its shaft
+  - Example: `lift = rests(fish, on: cam)`
 **gears** Two gears that drive each other, each about its own middle, two pulleys on one belt, a worm and its wheel, or a gear and the rack it slides. A gear with a hinge on a carriage, rolls along a rack that stands still where the carriage slides: gears(pinion, bar). Both are extrudes of a sketch with a gear, a pulley or a rack, and the ratio follows from the teeth.
   - first (no name needed) body, required. the gear that is turned
   - second (no name needed) body, required. the gear, the pulley or the rack it drives

@@ -1,5 +1,7 @@
 // Program text to a built part: compile, build, measure. One path for the app's assistant, the command line and the tests.
 
+import { withContacts } from './resting';
+import { Solid } from './solid';
 import { applyConfiguration, compileProgram, type BlobSource, type Compiled, type GeometryKernel, type RegenResult, type Regenerator, type TessellatedBody, type TessellationQuality } from '@cad/document';
 import { jointsOf, NOTHING_MOVES, type Mechanism } from './moving';
 import { reportOf, type BuildReport } from './report';
@@ -43,6 +45,7 @@ export async function buildProgram(engine: BuildEngine, source: string, options:
     if (compiled.document.bodies.find((x) => x.id === id)?.visible === false) continue;
     meshes.set(id, await engine.kernel.tessellate(b.token, QUALITY));
   }
-  const mechanism = jointsOf(compiled, result);
+  const drawn = jointsOf(compiled, result);
+  const mechanism = drawn.rests ? withContacts(drawn, new Map([...meshes].flatMap(([id, mesh]) => { const s = Solid.of([mesh]); return s ? [[id, s] as const] : []; }))) : drawn;
   return { compiled, result, meshes, report: reportOf(compiled, result, meshes, mechanism), mechanism };
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mechanismOf, type Mechanism } from '@cad/engine/moving';
 import { driveOf, gripPart, settingFor } from './drag-part';
-import { forgetByHand, motionStore, placeByHand, posesNow, setApart, setDrive, setMechanism } from './motion-store';
+import { forgetByHand, motionStore, placeByHand, posesNow, setApart, setContacts, setDrive, setMechanism } from './motion-store';
 
 const Z = { point: [0, 0, 0] as const, dir: [0, 0, 1] as const };
 const X = { point: [0, 0, 0] as const, dir: [1, 0, 0] as const };
@@ -83,6 +83,29 @@ describe('dragging a part that a rod moves', () => {
     const follow = gripPart('block', [50, 0, 0], above)!;
     for (const x of [48, 43, 36]) follow(x, 0);
     expect(posesNow(motionStore.getState()).get('block')![3]).toBeCloseTo(-14, 0);
+  });
+});
+
+describe('a part that rests on a cam', () => {
+  const made = make();
+  const m: Mechanism = { ...made, drives: made.drives.filter((d) => d.id !== 'out'), rests: [{ id: 'lift', body: 'drawer', on: 'crank', drive: made.drives[1]!, span: { start: 0, end: 0 } }] };
+  const contacts = [{ drive: made.drives[1]!, body: 'drawer', on: 'crank', lead: 'crank_turn', from: 0, step: Math.PI, values: [0, 20, 0] }];
+
+  it('stays as drawn until its places are measured, and then goes with the cam and turns it when it is pulled', () => {
+    setMechanism(m);
+    setApart(0);
+    setDrive('crank_turn', Math.PI);
+    expect(posesNow(motionStore.getState()).get('drawer')![3]).toBe(0);
+    // An answer that belongs to an earlier build is left out.
+    setContacts(make(), contacts);
+    expect(posesNow(motionStore.getState()).get('drawer')![3]).toBe(0);
+    setContacts(m, contacts);
+    expect(posesNow(motionStore.getState()).get('drawer')![3]).toBeCloseTo(20, 6);
+    // The same build again changes nothing.
+    setMechanism(m);
+    expect(motionStore.getState().values.crank_turn).toBe(Math.PI);
+    gripPart('drawer', [0, 0, 0], above)!(5, 0);
+    expect(posesNow(motionStore.getState()).get('drawer')![3]).toBeCloseTo(5, 0);
   });
 });
 

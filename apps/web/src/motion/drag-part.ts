@@ -12,8 +12,8 @@ export function driveOf(m: Mechanism, body: string): Drive | null {
   let at: string | undefined = body;
   for (let left = m.joints.length + 1; at !== undefined && left > 0; left--) {
     const here: string = at;
-    // What goes along in a loop is moved by the joint that leads it.
-    const leads = m.loops?.follow.find((f) => f.body === here)?.by;
+    // What goes along in a loop, or lies on a cam, is moved by the joint that leads it.
+    const leads = m.loops?.follow.find((f) => f.body === here)?.by ?? m.contacts?.find((c) => c.drive.body === here)?.lead;
     const own = m.drives.find((d) => (leads === undefined ? d.body === here : d.id === leads));
     if (own) return own;
     const gears: Mechanism['joints'][number] | undefined = m.joints.find((j) => j.kind === 'gears' && j.body === here);
@@ -33,7 +33,7 @@ export function settingFor(s: MotionState, d: Drive, body: string, grip: P3, spo
   const at = (value: number): { readonly x: number; readonly y: number } => project(put(posesNow({ ...s, values: { ...s.values, [d.id]: value } }).get(body) ?? AT_REST, grip));
   const [small, most] = d.unit === 'angle' ? [0.005, 0.35] : [0.05, Math.max(5, (d.to - d.from) / 4)];
   let value = s.values[d.id] ?? 0;
-  if (s.mechanism.loops?.leads.some((l) => l.id === d.id)) {
+  if (s.mechanism.loops?.leads.some((l) => l.id === d.id) || s.mechanism.contacts?.some((c) => c.lead === d.id)) {
     // At the end of its stroke a slide hardly moves with its crank, so there is no slope to go down: look a little further to both sides.
     const off = (v: number): number => { const p = at(v); return Math.hypot(p.x - spot.x, p.y - spot.y); };
     for (const by of [-0.8, -0.4, -0.2, -0.1, 0.1, 0.2, 0.4, 0.8].map((k) => within(d, value + k * (d.unit === 'angle' ? 1 : most)))) if (off(by) < off(value) - 0.5) value = by;

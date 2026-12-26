@@ -128,6 +128,9 @@ export interface Lost {
 /** Which joints of the loops lead and which follow, and how far those that lead can go. */
 export function withLoops(m: Mechanism, closing: readonly (Closing & { readonly span: SourceSpan })[], posesFor: (m: Mechanism, values: Values) => ReadonlyMap<string, Pose>): Mechanism {
   if (closing.length === 0) return m;
+  // What a cam pushes is set already, so in a loop it leads.
+  const pushed = new Set((m.rests ?? []).map((r) => r.drive));
+  const able = [...m.drives, ...pushed];
   const poses: Poses = (values) => posesFor(m, values);
   const none = new Map<string, number>();
   const slope = (c: Closing, d: Drive): number[] => {
@@ -137,7 +140,7 @@ export function withLoops(m: Mechanism, closing: readonly (Closing & { readonly 
   // The joints that move the two sides of a hinge apart, and the hinges that share such a joint.
   const groups: { closing: (typeof closing)[number][]; drives: Set<Drive> }[] = [];
   for (const c of closing) {
-    const drives = new Set(m.drives.filter((d) => Math.hypot(...slope(c, d)) > 1e-3));
+    const drives = new Set(able.filter((d) => Math.hypot(...slope(c, d)) > 1e-3));
     const same = groups.filter((g) => [...drives].some((d) => g.drives.has(d)));
     for (const g of same) groups.splice(groups.indexOf(g), 1);
     groups.push({ closing: [...same.flatMap((g) => g.closing), c], drives: new Set([...same.flatMap((g) => [...g.drives]), ...drives]) });
@@ -150,7 +153,7 @@ export function withLoops(m: Mechanism, closing: readonly (Closing & { readonly 
   /** What a person sets last: a joint in the middle of the loop, then a slider. A crank, or what a gear drives, leads. */
   const rank = (d: Drive): number => {
     const j = m.joints.find((x) => x.id === d.id);
-    return m.joints.some((x) => x.kind === 'gears' && x.by === d.body) ? 3 : j && 'on' in j && j.on !== undefined && moving.has(j.on) ? 0 : d.unit === 'length' ? 1 : 2;
+    return pushed.has(d) ? 4 : m.joints.some((x) => x.kind === 'gears' && x.by === d.body) ? 3 : j && 'on' in j && j.on !== undefined && moving.has(j.on) ? 0 : d.unit === 'length' ? 1 : 2;
   };
   const lost: Lost[] = [];
   const kept: Closing[] = [];
@@ -158,7 +161,7 @@ export function withLoops(m: Mechanism, closing: readonly (Closing & { readonly 
   const leads: Loops['leads'][number][] = [];
   const range = new Map<string, Drive>();
   for (const g of groups) {
-    const all = [...g.drives].sort((a, b) => rank(a) - rank(b) || m.drives.indexOf(b) - m.drives.indexOf(a));
+    const all = [...g.drives].sort((a, b) => rank(a) - rank(b) || able.indexOf(b) - able.indexOf(a));
     const basis: number[][] = [];
     const [followers, leaders]: [Drive[], Drive[]] = [[], []];
     for (const d of all) {
@@ -173,7 +176,7 @@ export function withLoops(m: Mechanism, closing: readonly (Closing & { readonly 
       }
     }
     const say = (why: string): void => { lost.push(...g.closing.map((c) => ({ id: c.id, span: c.span, why }))); };
-    if (leaders.length === 0) {
+    if (leaders.length === 0 || followers.some((d) => pushed.has(d))) {
       say('with this second hinge nothing can move any more. A loop needs three other joints that move, such as a crank on the base, a rod on the crank, and what the rod pushes on a slider or a hinge of its own, and all its hinges the same way');
       continue;
     }

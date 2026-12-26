@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 19:30
+Updated: 2026-12-26 19:56
 
 ## Decisions
 
@@ -90,6 +90,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-26 19:56 | Cams: `rests(fish, on: cam)` lets a part lie on a cam and go up and down with its outline, also a lever (ADR-053). Haiku asked for it in a toy with three fish |
 | 2026-12-26 19:30 | The guide puts a crank with its rod together first and then into the box, and a cap on a pressed-in pin is no longer reported as loose. Haiku's second whale toy works |
 | 2026-12-26 19:13 | Cranks, rods and linkages move: a second hinge on a part closes a loop, one joint leads and the others follow (ADR-052). Found with a hand-cranked toy that Haiku designed |
 | 2026-12-26 18:40 | A gear also rolls along a rack that is a part of its own, attached to the base. Haiku's third camera slider was right in this, and builds without a warning now |

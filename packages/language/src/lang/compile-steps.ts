@@ -76,6 +76,10 @@ export abstract class Steps extends Places {
         this.joints[i] = { ...c, kind: 'hinge' };
       }
     }
+    for (const c of this.joints) {
+      if (c.kind !== 'rests' || free(c.body).length > 0) continue;
+      this.guard(() => this.fail('RESTS_STILL', `'${c.body}' rests on '${c.on}', and has no joint of its own to be pushed along`, c.span, `Say how it can move, such as ${c.body}_slide = slider(${c.body}, on: frame, along: Z, to: 10 mm), or a hinge for a lever.`));
+    }
     for (const c of this.joints.filter((x) => x.kind === 'closes')) {
       const [a, b] = [free(c.body), free('on' in c ? c.on : undefined)];
       const loop = [...a.filter((x) => !b.includes(x)), ...b.filter((x) => !a.includes(x))];
@@ -137,6 +141,13 @@ export abstract class Steps extends Places {
       const body = free(b.need('second'), [by], true);
       if (Math.abs(first.gear.module.num - second.gear.module.num) > 1e-9) this.fail('BAD_SIZE', 'these gears cannot run together: their modules differ', base.span, 'Draw the second one with meets: and it gets the module of the first.');
       return { ...base, kind: 'gears', body, by, ratio: first.gear.teeth / second.gear.teeth, axis: second.axis, byAxis: first.axis };
+    }
+    if (op === 'rests') {
+      const [body, on] = [this.body(b.need('body')), this.body(b.need('on'))];
+      if (body === on) this.fail('SAME_BODY', `'${body}' cannot rest on itself`, b.need('on').span, 'These two names are one body. It needs two bodies: make the second one without join:.');
+      const other = this.joints.find((j) => j.kind === 'rests' && j.body === body);
+      if (other) this.fail('TWO_JOINTS', `'${body}' already rests on something, see '${other.id}'`, base.span, 'A part rests on one other part. Cams on one shaft can be one body: join them, or attach them to the shaft.');
+      return { ...base, kind: 'rests', body, on };
     }
     if (op === 'attach') {
       const on = this.body(b.need('to'));

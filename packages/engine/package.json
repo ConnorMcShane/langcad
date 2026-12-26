@@ -9,6 +9,7 @@
     "./headless": "./src/headless.ts",
     "./bending": "./src/bending.ts",
     "./moving": "./src/moving.ts",
+    "./resting": "./src/resting.ts",
     "./exploded": "./src/exploded.ts",
     "./parts": "./src/parts.ts",
     "./looks": "./src/looks.ts",

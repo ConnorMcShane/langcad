@@ -755,4 +755,16 @@ Where the followers stand is worked out with Newton's method (`packages/engine/s
 
 **Why.** Haiku was asked for a toy with a crank that lifts a whale. It drew the crank, the rod and the slide, and then had to say that the view cannot show it, because a part could have one joint. The same holds for folding legs, scissor lifts, wipers and pumps. One rule covers them all, where a word for a crank and a slide would cover one.
 
-**Limits.** Contact is not known: a cam that pushes, a pin in a slot and a ratchet cannot be said yet. A linkage that is drawn with all its parts in one line may not be able to start, and the report says so (`JOINT_LOST`).
+**Limits.** A pin in a slot and a ratchet cannot be said yet. For a cam see ADR-053. A linkage that is drawn with all its parts in one line may not be able to start, and the report says so (`JOINT_LOST`).
+
+## ADR-053: a part can rest on a cam
+
+**Date:** 2026-12-26. **Status:** accepted.
+
+**Decision.** `rests(follower, on: cam)` says that a part lies on another one and is pushed by it. The follower keeps its own `slider` or `hinge`, which says where it can go, and it falls back until it touches again or that joint ends. It lies on the side of the cam where it is drawn.
+
+Where the two touch is measured on the built shapes (`packages/engine/src/resting.ts`): for every two degrees of the cam, along lines in the direction of the joint. For a lever both shapes are first unrolled about its hinge. The view and the check of moving parts then look the places up in that table. The app measures in a worker after each build.
+
+**Why.** Haiku was asked for three fish on three cams, and wrote that the language has no such joint. It used rods in their place, which ran into the shaft. A formula for each kind of cam would have been shorter, but then the drawn outline and the motion could differ. Here the outline is the only source.
+
+**Limits.** One part rests on one other part, and what pushes it is moved by one joint. Gravity, springs and speed are not known: a real follower can bounce or stick. A side that is too steep to lift the part is reported (`CAM_JAMS`), for sliders only.
