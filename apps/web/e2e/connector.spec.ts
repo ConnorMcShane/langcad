@@ -4,6 +4,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
 import { createConnector } from '../../server/src/connector';
+import { DEFAULT_BACKEND_URL } from '../src/assistant/domain/config';
 
 const PROGRAM = 'model("Plate")\nparam t = 5 mm\ns = sketch(on: XY) {\n  r = rect(center: (0, 0), size: (40, 20))\n}\nplate = extrude(s, distance: t)\n';
 const TOOLS = ['read_model', 'write_model', 'edit_model'].map((name) => ({ name, description: name, inputSchema: { type: 'object' } }));
@@ -51,6 +52,8 @@ async function openApp(page: Page): Promise<void> {
   await page.addInitScript((u) => {
     (window as unknown as { __CAD_ASSISTANT_BACKEND__: string }).__CAD_ASSISTANT_BACKEND__ = u;
   }, url);
+  // The published build takes no other address: what it asks of the backend on this computer is sent to the one of this test.
+  await page.route((asked) => asked.origin === DEFAULT_BACKEND_URL, (route) => route.continue({ url: url + new URL(route.request().url()).pathname }));
   await page.goto('/');
   await page.getByTestId('tab-assistant').click();
 }
