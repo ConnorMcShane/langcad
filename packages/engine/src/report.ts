@@ -776,11 +776,6 @@ function tooShort(compiled: Compiled, m: Mechanism): Diag[] {
   });
 }
 
-/** A real cable gives way, so what it touches while a joint moves is not looked at. */
-function withoutCables(m: MotionReport, cables: ReadonlySet<string>): MotionReport {
-  return cables.size === 0 ? m : { ...m, travels: m.travels.map((t) => ({ ...t, hits: t.hits.filter((h) => !cables.has(h.a) && !cables.has(h.b)) })) };
-}
-
 function cableHint(compiled: Compiled, o: { readonly a: string; readonly b: string }): string | undefined {
   const f = compiled.document.features.find((x) => x.kind === 'cable' && (x.id === o.a || x.id === o.b));
   return f && `A cable ends at the face of a socket and goes round parts: move its via places, or cut room for it: channel(${o.a === f.id ? o.b : o.a}, cable: ${f.id}, open: Z), or without open: for a hole through a wall.`;
@@ -808,6 +803,9 @@ function collisions(compiled: Compiled, m: MotionReport, solids: ReadonlyMap<str
 }
 
 /** Joins the compiler's findings with the build's. `result` is null when the program was not built. */
+/** Only the bodies as they were built, without any check. */
+export const bodiesOf = (compiled: Compiled, result: RegenResult): BodyFacts3D[] => [...result.bodies].map(([id, b]) => factsOf(compiled.document, id, b, undefined));
+
 export function reportOf(compiled: Compiled, result: RegenResult | null, meshes: ReadonlyMap<string, TessellatedBody> = new Map(), mechanism: Mechanism = NOTHING_MOVES): BuildReport {
   const doc = compiled.document;
   const diagnostics: Diag[] = [...compiled.diagnostics];
@@ -860,7 +858,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const solids: ReadonlyMap<string, Solid> = bodies.length > 1 ? all : new Map();
   const meant = meantOverlaps(solids, hints);
   const controls = new Set([...bought].flatMap(([id, f]) => (f.part === 'part' && PART_LIBRARY[f.size]?.group === 'Controls' ? [id] : [])));
-  const motion = ok && bodies.length > 1 ? withoutCables(withoutKnobs(checkMotion(mechanism, meshes, meant.bite), bodies, controls), cables) : undefined;
+  const motion = ok && bodies.length > 1 ? withoutKnobs(checkMotion(mechanism, meshes, meant.bite, cables), bodies, controls) : undefined;
   const fit = ok && bodies.length > 1 ? takeApart(solids, hints) : [];
   if (ok && result) missed.push(...textOff(doc, compiled, result, all));
   if (ok && result) missed.push(...sharpBends(compiled, result.paramValues), ...tooShort(compiled, mechanism));

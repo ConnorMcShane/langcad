@@ -4,7 +4,7 @@
 
 import type { Built } from '@cad/engine';
 
-export type DraftRequest = { readonly kind: 'build'; readonly source: string } | { readonly kind: 'file'; readonly question: number; readonly bytes: Uint8Array | undefined };
+export type DraftRequest = { readonly kind: 'build'; readonly source: string; readonly unchecked?: boolean } | { readonly kind: 'file'; readonly question: number; readonly bytes: Uint8Array | undefined };
 export type DraftAnswer = { readonly kind: 'built'; readonly built: Built } | { readonly kind: 'failed'; readonly message: string } | { readonly kind: 'file'; readonly question: number; readonly sha256: string };
 
 export interface DraftWorker {
@@ -17,7 +17,7 @@ export interface DraftWorker {
 /** How long the worker stays after its last build: about as long as a person looks at a part before the next request. */
 export const DRAFT_IDLE_MS = 10 * 60_000;
 
-export function draftBuilder(start: () => DraftWorker, read: (sha256: string) => Promise<Uint8Array | undefined>, idleMs = DRAFT_IDLE_MS): (source: string) => Promise<Built> {
+export function draftBuilder(start: () => DraftWorker, read: (sha256: string) => Promise<Uint8Array | undefined>, idleMs = DRAFT_IDLE_MS): (source: string, options?: { readonly unchecked?: boolean }) => Promise<Built> {
   let worker: DraftWorker | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let queue: Promise<unknown> = Promise.resolve();
@@ -25,7 +25,7 @@ export function draftBuilder(start: () => DraftWorker, read: (sha256: string) =>
     worker?.terminate();
     worker = null;
   };
-  const build = (source: string): Promise<Built> =>
+  const build = (source: string, unchecked: boolean): Promise<Built> =>
     new Promise<Built>((resolve, reject) => {
       clearTimeout(timer);
       const current = (worker ??= start());
@@ -46,10 +46,10 @@ export function draftBuilder(start: () => DraftWorker, read: (sha256: string) =>
           resolve(data.built);
         }
       };
-      current.postMessage({ kind: 'build', source });
+      current.postMessage({ kind: 'build', source, ...(unchecked ? { unchecked } : {}) });
     });
-  return (source) => {
-    const job = queue.then(() => build(source));
+  return (source, options) => {
+    const job = queue.then(() => build(source, options?.unchecked ?? false));
     queue = job.catch(() => undefined);
     return job;
   };

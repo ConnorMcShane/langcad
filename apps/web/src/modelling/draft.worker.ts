@@ -30,7 +30,7 @@ self.onmessage = async ({ data }: MessageEvent<DraftRequest>) => {
     return;
   }
   try {
-    answer({ kind: 'built', built: await buildProgram(engine, data.source) });
+    answer({ kind: 'built', built: await buildProgram(engine, data.source, { unchecked: data.unchecked ?? false }) });
   } catch (e) {
     answer({ kind: 'failed', message: e instanceof Error ? e.message : String(e) });
   }

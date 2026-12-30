@@ -39,7 +39,7 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
 | Room to work | The assistant in its own window | live | The button beside the Assistant tab. Move it to a second screen, and the 3D view gets the space |
 | Room to work | A calmer toolbar | live | The tools you use most, and the rest under More, sorted by what they do. Fuller again since 2026-12-25, as you asked. Pin a tool there to keep it on the bar; right-click one on the bar to take it off |
-| Room to work | Quick rebuilds of large designs | live | Asked by the user. Only what changed is built and checked again. For Rusty, with 394 steps, a build where nothing changed went from 8.7 to under 1 second |
+| Room to work | Quick rebuilds of large designs | live | Asked by the user. Only what changed is built and checked again. A small change by the assistant to Rusty, with 394 steps, went from 16 to 4 seconds in the app |
 | Room to work | Quick opening of large designs | planned | Keep the built parts on the computer, so that opening a design does not build it from nothing. Rusty takes about 12 seconds now |
 | Look and weight | Colour and material of each part | live | Right-click a part and choose Colour and material. Seen in the 3D view, in pictures, in the guide and in 3MF and GLB files |
 | Look and weight | Weight | live | From the material and the volume, in Properties and in the parts list. Printed parts are counted as solid |

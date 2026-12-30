@@ -26,6 +26,13 @@ export default defineConfig({
       name: 'production',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
+    {
+      // The assistant's builds: a worker that starts the kernel and the solver in workers of its own.
+      name: 'production-builds',
+      testDir: 'apps/web/e2e',
+      testMatch: 'connector.spec.ts',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: {
     command: `npm run build --workspace @cad/web && npm run preview --workspace @cad/web -- --port ${PROD_PORT} --strictPort`,

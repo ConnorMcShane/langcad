@@ -1,7 +1,7 @@
 // What the assistant may do with the open model (ADR-019). It works on a draft in its own build bench, and hands over one finished
 // program. The open model changes only through applyProgram, the same call the Program pane uses, so it is one undo step.
 
-import { aboutPrinter, CadWorkbench, type Built } from '@cad/engine';
+import { aboutPrinter, CadWorkbench, type WorkbenchOptions } from '@cad/engine';
 import type { ToolDef } from '@cad/ai';
 import { ownPartsStore } from '../../library/own-parts';
 import { printSettingsStore } from '../../print-check/print-settings';
@@ -21,7 +21,7 @@ export interface AssistantCad {
 
 const printer = () => printerFor(printSettingsStore.getState().settings);
 
-export function createAssistantCad(modelling: ModellingController, build: (source: string) => Promise<Built>): AssistantCad {
+export function createAssistantCad(modelling: ModellingController, build: WorkbenchOptions['build']): AssistantCad {
   return {
     tools: (options) => CadWorkbench.tools(options),
     open: (options) => new CadWorkbench({ build, source: () => modelling.programSource(), ownParts: () => ownPartsStore.getState().parts, printer, ...options }),

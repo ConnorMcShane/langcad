@@ -15,7 +15,8 @@ import { recipeFor, RECIPES } from './recipes';
 import { formatReport } from './report';
 
 export interface WorkbenchOptions {
-  readonly build: (source: string) => Promise<Built>;
+  /** With `unchecked`, only the bodies are asked for: the checks may be left out. */
+  readonly build: (source: string, options?: { readonly unchecked?: boolean }) => Promise<Built>;
   /** The program of the open model, read when a task starts. */
   readonly source: () => string;
   /** Builds one task may use before it must stop. Infinity for an assistant that keeps its own count, such as Claude Code. */
@@ -448,7 +449,7 @@ export class CadWorkbench {
     const body = built.report.bodies.find((b) => b.visible && (b.solids ?? 1) > 1);
     if (!body) return '';
     const { statements } = parseProgram(source);
-    const inPieces = async (count: number): Promise<boolean> => ((await this.options.build(source.slice(0, statements[count - 1]!.span.end))).report.bodies.find((b) => b.id === body.id)?.solids ?? 1) > 1;
+    const inPieces = async (count: number): Promise<boolean> => ((await this.options.build(source.slice(0, statements[count - 1]!.span.end), { unchecked: true })).report.bodies.find((b) => b.id === body.id)?.solids ?? 1) > 1;
     let [whole, pieces] = [0, statements.length];
     while (pieces - whole > 1) {
       const middle = (whole + pieces) >> 1;

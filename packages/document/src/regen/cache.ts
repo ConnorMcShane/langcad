@@ -23,11 +23,9 @@ export class LruCache<K, V> {
     return this.map.size;
   }
 
-  /** Another capacity. With a smaller one, the oldest values go at once. */
-  resize(capacity: number): void {
-    if (!Number.isInteger(capacity) || capacity < 1) throw new RangeError('cache capacity must be a positive integer');
-    this.capacity = capacity;
-    this.trim();
+  /** Room for at least this many. It never gets smaller. */
+  makeRoom(capacity: number): void {
+    this.capacity = Math.max(this.capacity, capacity);
   }
 
   has(key: K): boolean {
@@ -50,10 +48,6 @@ export class LruCache<K, V> {
       if (old !== value) this.onEvict(old);
     }
     this.map.set(key, value);
-    this.trim();
-  }
-
-  private trim(): void {
     while (this.map.size > this.capacity) {
       const oldestKey = this.map.keys().next().value as K;
       const oldest = this.map.get(oldestKey)!;

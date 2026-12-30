@@ -4,7 +4,7 @@ import { withContacts } from './resting';
 import { Solid } from './solid';
 import { applyConfiguration, compileProgram, type BlobSource, type BodyState, type Compiled, type GeometryKernel, type RegenResult, type Regenerator, type TessellatedBody, type TessellationQuality } from '@cad/document';
 import { jointsOf, NOTHING_MOVES, type Mechanism } from './moving';
-import { reportOf, type BuildReport } from './report';
+import { bodiesOf, reportOf, type BuildReport } from './report';
 
 export interface Built {
   readonly compiled: Compiled;
@@ -29,7 +29,14 @@ const drawn = new WeakMap<BodyState, TessellatedBody>();
 
 let generation = 0;
 
-export async function buildProgram(engine: BuildEngine, source: string, options: { readonly id?: string; readonly blobs?: BlobSource } = {}): Promise<Built> {
+export interface BuildOptions {
+  readonly id?: string;
+  readonly blobs?: BlobSource;
+  /** Only builds, for a question about the bodies: no meshes, no checks, and a report with nothing but the bodies. */
+  readonly unchecked?: boolean;
+}
+
+export async function buildProgram(engine: BuildEngine, source: string, options: BuildOptions = {}): Promise<Built> {
   const compiled = compileProgram(source, options.id !== undefined ? { id: options.id } : {});
   if (compiled.document.features.length === 0) return { compiled, result: null, meshes: new Map(), report: reportOf(compiled, null), mechanism: NOTHING_MOVES };
   // The steps that compiled are built also when others did not, so one report shows both kinds of error.
@@ -43,6 +50,7 @@ export async function buildProgram(engine: BuildEngine, source: string, options:
     const partial = await engine.regenerator.regenerate({ ...doc, features: doc.features.map((f) => (failed.has(f.id) ? { ...f, suppressed: true } : f)) }, { generation: ++generation, ...more });
     result = { ...result, bodies: partial.current.bodies };
   }
+  if (options.unchecked) return { compiled, result, meshes: new Map(), report: { ...reportOf(compiled, null), bodies: bodiesOf(compiled, result) }, mechanism: NOTHING_MOVES };
   const meshes = new Map<string, TessellatedBody>();
   for (const [id, b] of result.bodies) {
     if (compiled.document.bodies.find((x) => x.id === id)?.visible === false) continue;

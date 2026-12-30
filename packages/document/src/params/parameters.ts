@@ -152,6 +152,24 @@ export interface ParameterUsage {
   readonly configurationsOverriding: readonly Id[];
 }
 
+/** The names that each expression of a finished document reads. The table of parameters asks for every one of them after each change. */
+const read = new WeakMap<ModelDocument, readonly { readonly where: string; readonly names: ReadonlySet<string> }[]>();
+
+function namesRead(doc: ModelDocument): readonly { readonly where: string; readonly names: ReadonlySet<string> }[] {
+  const known = read.get(doc);
+  if (known) return known;
+  const all = [...expressionSites(doc)].flatMap((site) => {
+    try {
+      return [{ where: site.where, names: referencedNames(site.expr) }];
+    } catch {
+      return [];
+    }
+  });
+  // Finished documents are frozen. One that is being made can still change.
+  if (Object.isFrozen(doc)) read.set(doc, all);
+  return all;
+}
+
 /** Who reads a parameter. Built from the expressions, so it also covers sketches and configurations. */
 export function parameterUsage(doc: ModelDocument, paramId: Id): ParameterUsage {
   const param = doc.parameters.find((p) => p.id === paramId);
@@ -159,14 +177,8 @@ export function parameterUsage(doc: ModelDocument, paramId: Id): ParameterUsage 
   const readBy = new Set<Id>();
   const featuresUsing = new Set<Id>();
   const configs = new Set<Id>();
-  for (const site of expressionSites(doc)) {
-    let names: Set<string>;
-    try {
-      names = referencedNames(site.expr);
-    } catch {
-      continue;
-    }
-    if (!names.has(param.name)) continue;
+  for (const site of namesRead(doc)) {
+    if (!site.names.has(param.name)) continue;
     if (site.where.startsWith('p:')) readBy.add(site.where.slice(2));
     else if (site.where.startsWith('f:')) featuresUsing.add(site.where.slice(2));
     else if (site.where.startsWith('config:')) configs.add(site.where.split(':')[1]!);

@@ -372,12 +372,20 @@ export function transitiveDeps(g: Graph, node: string): Set<string> {
   return seen;
 }
 
+/** The graph of a finished document, for one question after the other. Finished ones are frozen; one that is being made is read anew. */
+const graphs = new WeakMap<ModelDocument, Graph>();
+
 /** Features that depend on a feature directly (the "dependents" a delete must report). */
 export function directDependents(doc: ModelDocument, featureId: Id): Id[] {
-  const g = buildGraph(doc);
+  let g = graphs.get(doc);
+  if (!g) {
+    g = buildGraph(doc);
+    if (Object.isFrozen(doc)) graphs.set(doc, g);
+  }
+  const { dependents, priority } = g;
   const node = featureNode(featureId);
-  return [...(g.dependents.get(node) ?? [])]
+  return [...(dependents.get(node) ?? [])]
     .filter((n) => n.startsWith('f:'))
     .map((n) => n.slice(2))
-    .sort((a, b) => (g.priority.get(featureNode(a))! - g.priority.get(featureNode(b))!));
+    .sort((a, b) => (priority.get(featureNode(a))! - priority.get(featureNode(b))!));
 }

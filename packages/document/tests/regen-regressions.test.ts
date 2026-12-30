@@ -295,7 +295,9 @@ describe('regression 8: the cache bound', () => {
     expect(first.current.status).toBe('ok');
     const changed = await regen.regenerate(setParamExpr(large, 'depth', '9 mm'), { generation: 2 });
     expect(changed.current.stats.evaluated).toBeGreaterThan(64);
-    const back = await regen.regenerate(large, { generation: 3 });
+    // Only the first steps for once, as when somebody asks which step went wrong.
+    await regen.regenerate({ ...large, features: large.features.slice(0, 6) }, { generation: 9 });
+    const back = await regen.regenerate(large, { generation: 10 });
     expect(back.current.stats.evaluated).toBe(0);
     expect(back.current.stats.kernelCalls).toBe(0);
   });

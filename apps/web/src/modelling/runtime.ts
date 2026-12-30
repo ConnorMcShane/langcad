@@ -5,7 +5,7 @@
 import { KernelClient, type ImportFormat, type ImportInspection } from '@cad/kernel';
 import { createBrowserSolverEndpoint, createSolverClient } from '@cad/solver';
 import { bodyCatalog } from '../viewport/body-catalog';
-import { KernelGeometry, SKETCH_SOLVE_LIMIT_MS, SketchSolverAdapter, type Built } from '@cad/engine';
+import { KernelGeometry, SKETCH_SOLVE_LIMIT_MS, SketchSolverAdapter } from '@cad/engine';
 import { draftBuilder, type DraftWorker } from './draft-build';
 import { KernelSupervisor, type RealWorker } from './kernel-supervisor';
 import { createModellingController } from './modelling-controller';
@@ -78,7 +78,7 @@ export const modelling: ModellingController = createAppModelling();
 followProgram(modelling.store, workspaceStore);
 
 /** Builds a program beside the open model, for the assistant (ADR-019). */
-export const buildDraft: (source: string) => Promise<Built> = draftBuilder(
+export const buildDraft = draftBuilder(
   () => new Worker(new URL('./draft.worker.ts', import.meta.url), { type: 'module' }) as unknown as DraftWorker,
   (sha256) => importBlobs.read(sha256),
 );

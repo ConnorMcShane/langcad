@@ -343,7 +343,8 @@ export class Regenerator {
     this.session = session;
     const doc = applyConfiguration(doc0, options.configurationId);
     const resolve = options.resolve ?? DEFAULT_RESOLVE_OPTIONS;
-    if (this.follows) this.cache.resize(Math.max(LEAST_CACHED, VERSIONS_CACHED * doc.features.length));
+    // It only grows: a question about the first few steps of a design must not cost what is known of the rest.
+    if (this.follows) this.cache.makeRoom(VERSIONS_CACHED * doc.features.length);
     const graph = buildGraph(doc);
     const cycles = findCycles(graph);
     const cyclic = new Set(cycles.flat());

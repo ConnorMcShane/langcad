@@ -557,8 +557,11 @@ function settings(d: Drive, m: Mechanism): number[] {
   return out.sort((a, b) => Math.abs(a) - Math.abs(b));
 }
 
-/** `bite`: how deep two bodies may be in each other on purpose (mm), such as the thread of a screw in the part it holds. */
-export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, TessellatedBody>, bite: (a: string, b: string) => number = () => 0): MotionReport {
+/**
+ * `bite`: how deep two bodies may be in each other on purpose (mm), such as the thread of a screw in the part it holds. `bends`: the
+ * cables, which give way, so nothing runs into them on its way.
+ */
+export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, TessellatedBody>, bite: (a: string, b: string) => number = () => 0, bends: ReadonlySet<string> = new Set()): MotionReport {
   const skin = (a: string, b: string): number => SKIN + bite(a, b);
   const solids = new Map([...meshes].flatMap(([id, mesh]) => {
     const s = Solid.ofMesh(mesh);
@@ -599,6 +602,7 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
   const already = new Set(overlaps.map((o) => `${o.a} ${o.b}`));
   // What rests on a cam touches it all the way. Only when its own joint ends too early the two run into each other.
   const touching = new Set((m.contacts ?? []).filter((c) => !c.stopped).flatMap((c) => [...together(m, c.body, '')].flatMap((a) => [...together(m, c.on, '')].flatMap((b) => [`${a} ${b}`, `${b} ${a}`]))));
+  const stiff = pairs.filter(([a, b]) => !bends.has(a) && !bends.has(b));
   const travels = m.drives.map((drive): Travel => {
     const hits = new Map<string, Travel['hits'][number]>();
     const goes = [...(m.loops?.follow ?? []), ...(m.contacts ?? []).filter((c) => c.lead === drive.id).map((c) => c.drive)].map((f) => ({ f, from: 0, to: 0 }));
@@ -615,7 +619,7 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
       };
       const goesBy = ids.map(wayOf);
       const between = new Map<number, Pose | null>();
-      for (const [a, b, i, j] of pairs) {
+      for (const [a, b, i, j] of stiff) {
         // Two parts that move as one cannot meet.
         if (goesBy[i] === goesBy[j]) continue;
         const pb = poses.get(b) ?? AT_REST;
