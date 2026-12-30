@@ -2,6 +2,7 @@
 // shapes alone, by taking away one part at a time that nothing blocks. Read backwards, it is the order to put the parts together.
 
 import { AT_REST, type Pose } from './moving';
+import { once } from './once';
 import { Solid, type V3 } from './solid';
 
 export type Way = 'X' | '-X' | 'Y' | '-Y' | 'Z' | '-Z';
@@ -86,6 +87,8 @@ const WAYS: readonly { readonly way: Way; readonly k: 0 | 1 | 2; readonly s: 1 |
 ];
 /** Turns the axes round so that the third one is X, Y or Z. */
 const TURN: readonly ((p: V3) => V3)[] = [(p) => [p[1], p[2], p[0]], (p) => [p[2], p[0], p[1]], (p) => p];
+/** The shape with X, Y or Z as its third axis. */
+const alongAxis = (s: Solid, k: number): Solid => (k === 2 ? s : s.seen(`axis ${k}`, TURN[k]!));
 /** And back again. */
 const BACK = [TURN[1]!, TURN[0]!, TURN[2]!] as const;
 const LINES = 40;
@@ -101,7 +104,9 @@ interface Pass {
 }
 
 /** Whether `a` can leave along the axis past `b`, up and down. `a` and `b` are turned so that this axis is their third. */
-function passes(a: Solid, b: Solid, skin: number): Pass {
+const passes = (a: Solid, b: Solid, skin: number): Pass => once(a, b, `passes ${skin}`, () => passesNow(a, b, skin));
+
+function passesNow(a: Solid, b: Solid, skin: number): Pass {
   let [up, down] = [true, true];
   let atUp: V3 | undefined;
   let atDown: V3 | undefined;
@@ -135,7 +140,9 @@ function passes(a: Solid, b: Solid, skin: number): Pass {
 }
 
 /** How far `a` can go along the axis before it meets `b`, up and down (mm). `a` and `b` are turned so that this axis is their third. */
-function roomTo(a: Solid, b: Solid, skin: number): { readonly up: number; readonly down: number } {
+const roomTo = (a: Solid, b: Solid, skin: number): { readonly up: number; readonly down: number } => once(a, b, `room ${skin}`, () => roomNow(a, b, skin));
+
+function roomNow(a: Solid, b: Solid, skin: number): { readonly up: number; readonly down: number } {
   let [up, down] = [Infinity, Infinity];
   const lo = [0, 1].map((k) => Math.max(a.min[k]!, b.min[k]!));
   const hi = [0, 1].map((k) => Math.min(a.max[k]!, b.max[k]!));
@@ -160,7 +167,7 @@ function roomTo(a: Solid, b: Solid, skin: number): { readonly up: number; readon
 /** How far `a` has to go each way to be past `b` (mm), the shortest way first. For two parts that are in each other. */
 export function partedBy(a: Solid, b: Solid): { readonly way: Way; readonly by: number }[] {
   return WAYS.map(({ way, k, s }) => {
-    const [p, q] = [a.moved(TURN[k]!), b.moved(TURN[k]!)];
+    const [p, q] = [alongAxis(a, k), alongAxis(b, k)];
     let by = 0;
     const lo = [0, 1].map((c) => Math.max(p.min[c]!, q.min[c]!));
     const hi = [0, 1].map((c) => Math.min(p.max[c]!, q.max[c]!));
@@ -177,7 +184,7 @@ export function partedBy(a: Solid, b: Solid): { readonly way: Way; readonly by: 
 /** Whether one part can slide away past another. `bite` is how deep the thread of a screw may cut into the other (mm). */
 export function canLeave(a: Solid, b: Solid, way: Way, bite = 0): boolean {
   const { k, s } = WAYS.find((w) => w.way === way)!;
-  return passes(a.moved(TURN[k]!), b.moved(TURN[k]!), SKIN + bite)[s > 0 ? 'up' : 'down'];
+  return passes(alongAxis(a, k), alongAxis(b, k), SKIN + bite)[s > 0 ? 'up' : 'down'];
 }
 
 /** How far a part goes to be drawn clear of the others, with a gap. Others that it does not pass do not count. */
@@ -258,7 +265,9 @@ const HOLDS = 1;
 const FIELD = 24;
 
 /** Whether two parts touch somewhere along the third axis. */
-function meets(a: Solid, b: Solid, field = FIELD): boolean {
+const meets = (a: Solid, b: Solid, field = FIELD): boolean => once(a, b, `meets ${field}`, () => meetsNow(a, b, field));
+
+function meetsNow(a: Solid, b: Solid, field: number): boolean {
   if ([0, 1, 2].some((k) => Math.max(a.min[k]!, b.min[k]!) - Math.min(a.max[k]!, b.max[k]!) > HOLDS)) return false;
   const lo = [0, 1].map((k) => Math.max(a.min[k]!, b.min[k]!));
   const hi = [0, 1].map((k) => Math.min(a.max[k]!, b.max[k]!));
@@ -274,7 +283,7 @@ function meets(a: Solid, b: Solid, field = FIELD): boolean {
 }
 
 /** Whether two parts touch somewhere, as they lie along X, Y or Z. A finer `field` also finds a narrow rim, and takes longer. */
-export const touches = (a: Solid, b: Solid, field = FIELD): boolean => TURN.some((turn) => meets(a.moved(turn), b.moved(turn), field));
+export const touches = (a: Solid, b: Solid, field = FIELD): boolean => [0, 1, 2].some((k) => meets(alongAxis(a, k), alongAxis(b, k), field));
 
 /** What two parts may be in each other on purpose. */
 export interface Meant {
@@ -436,7 +445,7 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
   const inLine = (id: string, line: number): Solid => {
     const key = `${id} ${line}`;
     let r = turned.get(key);
-    if (!r) turned.set(key, (r = solids.get(id)!.moved(lines[line]!.turn)));
+    if (!r) turned.set(key, (r = line < 3 ? alongAxis(solids.get(id)!, line) : solids.get(id)!.seen(`along ${lines[line]!.dir.join()}`, lines[line]!.turn)));
     return r;
   };
   const known = new Map<string, Pass>();
@@ -493,8 +502,13 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
         for (const way of ways) {
           if (way.line === g.line) continue;
           const by = lines[way.line]!.turn(leg);
-          const there = inLine(id, way.line).moved((p) => [p[0] + by[0], p[1] + by[1], p[2] + by[2]]);
-          if (others.every((o) => passes(there, inLine(o, way.line), SKIN + meant.bite(id, o))[way.s > 0 ? 'up' : 'down'])) return { way, leg };
+          const here = inLine(id, way.line);
+          let there: Solid | undefined;
+          const free = (o: string): boolean => {
+            const [other, skin] = [inLine(o, way.line), SKIN + meant.bite(id, o)];
+            return once(here, other, `passes ${skin} from ${by.join()}`, () => passesNow((there ??= here.moved((p) => [p[0] + by[0], p[1] + by[1], p[2] + by[2]])), other, skin))[way.s > 0 ? 'up' : 'down'];
+          };
+          if (others.every(free)) return { way, leg };
         }
       }
     }
@@ -533,11 +547,12 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
     return bitten.get(key)!;
   };
 
-  const touching = new Map<string, boolean>();
-  const touch = (a: string, b: string): boolean => {
-    const key = a < b ? `${a} ${b}` : `${b} ${a}`;
-    if (!touching.has(key)) touching.set(key, [0, 1, 2].some((line) => meets(inLine(a, line), inLine(b, line))));
-    return touching.get(key)!;
+  /** What each part touches. */
+  const touching = new Map<string, ReadonlySet<string>>();
+  const touched = (a: string): ReadonlySet<string> => {
+    let r = touching.get(a);
+    if (!r) touching.set(a, (r = new Set(ids.filter((b) => b !== a && (a < b ? touches(solids.get(a)!, solids.get(b)!) : touches(solids.get(b)!, solids.get(a)!))))));
+    return r;
   };
   /** In how many pieces these parts lie, when what touches is one piece. */
   const piecesOf = (of: readonly string[]): number => {
@@ -546,12 +561,17 @@ function takeApartStiff(solids: ReadonlyMap<string, Solid>, hints: ReadonlyMap<s
     for (; open.size > 0; k++) {
       const next = [[...open][0]!];
       open.delete(next[0]!);
-      for (let a = next.pop(); a !== undefined; a = next.pop()) for (const b of [...open]) if (touch(a, b)) { open.delete(b); next.push(b); }
+      for (let a = next.pop(); a !== undefined; a = next.pop()) for (const b of touched(a)) if (open.delete(b)) next.push(b);
     }
     return k;
   };
   /** Whether nothing is left hanging in the air when these parts come off. */
-  const holdsWithout = (ids: readonly string[]): boolean => piecesOf(left.filter((x) => !ids.includes(x))) <= piecesOf(left);
+  const holdsWithout = (ids: readonly string[]): boolean => {
+    if (whole.of !== left.length) whole = { of: left.length, pieces: piecesOf(left) };
+    return piecesOf(left.filter((x) => !ids.includes(x))) <= whole.pieces;
+  };
+  /** In how many pieces all that is left lies. Parts only ever leave, so their number says which they are. */
+  let whole = { of: -1, pieces: 0 };
 
   const outOrder: { readonly id: string; readonly inside?: readonly FitStep[]; readonly way?: Go; readonly leg?: V3; readonly stuck?: true; readonly inWay?: readonly InWay[] }[] = [];
   while (left.length > 1) {

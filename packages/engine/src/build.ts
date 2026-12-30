@@ -2,7 +2,7 @@
 
 import { withContacts } from './resting';
 import { Solid } from './solid';
-import { applyConfiguration, compileProgram, type BlobSource, type Compiled, type GeometryKernel, type RegenResult, type Regenerator, type TessellatedBody, type TessellationQuality } from '@cad/document';
+import { applyConfiguration, compileProgram, type BlobSource, type BodyState, type Compiled, type GeometryKernel, type RegenResult, type Regenerator, type TessellatedBody, type TessellationQuality } from '@cad/document';
 import { jointsOf, NOTHING_MOVES, type Mechanism } from './moving';
 import { reportOf, type BuildReport } from './report';
 
@@ -24,6 +24,9 @@ export interface BuildEngine {
 /** Fine enough to look round in a picture and to find overhangs, coarse enough to be quick. */
 const QUALITY: TessellationQuality = { linear: 0.1, angular: 0.25 };
 
+/** The mesh of each body as built. A body that no step changed is the same one in the next build, and keeps its mesh. */
+const drawn = new WeakMap<BodyState, TessellatedBody>();
+
 let generation = 0;
 
 export async function buildProgram(engine: BuildEngine, source: string, options: { readonly id?: string; readonly blobs?: BlobSource } = {}): Promise<Built> {
@@ -43,9 +46,11 @@ export async function buildProgram(engine: BuildEngine, source: string, options:
   const meshes = new Map<string, TessellatedBody>();
   for (const [id, b] of result.bodies) {
     if (compiled.document.bodies.find((x) => x.id === id)?.visible === false) continue;
-    meshes.set(id, await engine.kernel.tessellate(b.token, QUALITY));
+    let mesh = drawn.get(b);
+    if (!mesh) drawn.set(b, (mesh = await engine.kernel.tessellate(b.token, QUALITY)));
+    meshes.set(id, mesh);
   }
-  const drawn = jointsOf(compiled, result);
-  const mechanism = drawn.rests ? withContacts(drawn, new Map([...meshes].flatMap(([id, mesh]) => { const s = Solid.of([mesh]); return s ? [[id, s] as const] : []; }))) : drawn;
+  const joints = jointsOf(compiled, result);
+  const mechanism = joints.rests ? withContacts(joints, new Map([...meshes].flatMap(([id, mesh]) => { const s = Solid.ofMesh(mesh); return s ? [[id, s] as const] : []; }))) : joints;
   return { compiled, result, meshes, report: reportOf(compiled, result, meshes, mechanism), mechanism };
 }

@@ -8,11 +8,14 @@ export type V3 = readonly [number, number, number];
 /** Moves sample lines off the round numbers that edges like to lie on. */
 const NUDGE = [0.000_137, 0.000_271] as const;
 
+const ofMeshes = new WeakMap<TessellatedBody, Solid | null>();
+
 export class Solid {
   readonly min: V3;
   readonly max: V3;
   private readonly n = 48;
   private binned: number[][] | undefined;
+  private readonly views = new Map<string, Solid>();
 
   /** `tri` holds nine numbers for each triangle. */
   constructor(private readonly tri: Float64Array) {
@@ -41,6 +44,12 @@ export class Solid {
     return (this.binned = bins);
   }
 
+  /** The shape of one mesh. The same mesh gives the same shape, with all that is known of it. */
+  static ofMesh(mesh: TessellatedBody): Solid | null {
+    if (!ofMeshes.has(mesh)) ofMeshes.set(mesh, Solid.of([mesh]));
+    return ofMeshes.get(mesh)!;
+  }
+
   static of(meshes: Iterable<TessellatedBody>): Solid | null {
     const out: number[] = [];
     for (const m of meshes) for (const f of m.faces) for (const i of f.indices) out.push(f.positions[i * 3]!, f.positions[i * 3 + 1]!, f.positions[i * 3 + 2]!);
@@ -52,6 +61,13 @@ export class Solid {
     const out = new Float64Array(this.tri.length);
     for (let i = 0; i < out.length; i += 3) out.set(to([this.tri[i]!, this.tri[i + 1]!, this.tri[i + 2]!]), i);
     return new Solid(out);
+  }
+
+  /** This shape turned to be looked at along a line, made once for each `key`. */
+  seen(key: string, to: (p: V3) => V3): Solid {
+    let r = this.views.get(key);
+    if (!r) this.views.set(key, (r = this.moved(to)));
+    return r;
   }
 
   /** The same surface in triangles with no side longer than this, so that it can be bent. */

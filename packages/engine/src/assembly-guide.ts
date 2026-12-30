@@ -304,7 +304,7 @@ svg text { font: 600 18px system-ui, sans-serif; fill: #1c2028; text-anchor: mid
 export async function assemblyGuide(input: GuideInput): Promise<string> {
   const { bodies, hints, parts } = input;
   const solids = new Map([...bodies].flatMap(([id, mesh]) => {
-    const s = Solid.of([mesh]);
+    const s = Solid.ofMesh(mesh);
     return s ? [[id, s] as const] : [];
   }));
   const fits = takeApart(solids, hints);

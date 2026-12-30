@@ -10,7 +10,7 @@ import type { GeometryKernel, ShapeToken } from '../contracts/kernel';
 /** A least-recently-used map with a fixed capacity. `onEvict` runs for every removed value. */
 export class LruCache<K, V> {
   private readonly map = new Map<K, V>();
-  private readonly capacity: number;
+  private capacity: number;
   private readonly onEvict: (value: V) => void;
 
   constructor(capacity: number, onEvict: (value: V) => void) {
@@ -21,6 +21,13 @@ export class LruCache<K, V> {
 
   get size(): number {
     return this.map.size;
+  }
+
+  /** Another capacity. With a smaller one, the oldest values go at once. */
+  resize(capacity: number): void {
+    if (!Number.isInteger(capacity) || capacity < 1) throw new RangeError('cache capacity must be a positive integer');
+    this.capacity = capacity;
+    this.trim();
   }
 
   has(key: K): boolean {
@@ -43,6 +50,10 @@ export class LruCache<K, V> {
       if (old !== value) this.onEvict(old);
     }
     this.map.set(key, value);
+    this.trim();
+  }
+
+  private trim(): void {
     while (this.map.size > this.capacity) {
       const oldestKey = this.map.keys().next().value as K;
       const oldest = this.map.get(oldestKey)!;

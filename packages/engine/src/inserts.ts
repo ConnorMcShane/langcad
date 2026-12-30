@@ -13,7 +13,7 @@ const PLAY = 0.3;
 export function insertHoles(compiled: Compiled, made: readonly { readonly id: string; readonly visible: boolean }[], meshes: ReadonlyMap<string, TessellatedBody>, hints: ReadonlyMap<string, PartHint>): Diag[] {
   const inserts = compiled.document.features.flatMap((f) => (f.kind === 'standardPart' && f.part === 'insert' && !f.suppressed ? [f] : []));
   if (inserts.length === 0) return [];
-  const solids = made.flatMap((b) => { const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null; return s ? [s] : []; });
+  const solids = made.flatMap((b) => { const s = b.visible && meshes.has(b.id) ? Solid.ofMesh(meshes.get(b.id)!) : null; return s ? [s] : []; });
   if (solids.length === 0) return [];
   const full = (p: V3): boolean => solids.some((s) => s.has(p));
   return inserts.flatMap((f): Diag[] => {

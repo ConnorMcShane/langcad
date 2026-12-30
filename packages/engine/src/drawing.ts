@@ -121,7 +121,7 @@ function coneOf(positions: Float32Array, normals: Float32Array, count: number): 
 }
 
 export function measuresOf(body: TessellatedBody): Measures | null {
-  const solid = Solid.of([body]);
+  const solid = Solid.ofMesh(body);
   if (!solid) return null;
   const levels: [Set<number>, Set<number>, Set<number>] = [new Set(), new Set(), new Set()];
   const slants: Slant[] = [];

@@ -652,13 +652,13 @@ function unsaid(compiled: Compiled, made: readonly BodyFacts3D[], bought: readon
   const belts = beltsOf(compiled.document);
   const shown = made.filter((b) => b.visible && meshes.has(b.id));
   if (shown.length < 1) return [];
-  const solids = new Map(shown.flatMap((b) => { const s = Solid.of([meshes.get(b.id)!]); return s ? [[b.id, s] as const] : []; }));
+  const solids = new Map(shown.flatMap((b) => { const s = Solid.ofMesh(meshes.get(b.id)!); return s ? [[b.id, s] as const] : []; }));
   // The first gear of a train turns about its middle, also without a hinge.
   const joined = new Set(compiled.joints.flatMap((j) => (j.kind === 'gears' ? [j.body, j.by] : [j.body])));
   const held = new Set(compiled.joints.flatMap((j) => ('on' in j && j.on !== undefined ? [`${j.on} ${j.body}`] : [])));
   const motors = new Map(compiled.document.features.flatMap((f) => (f.kind === 'standardPart' && f.part === 'motor' ? [[f.id, MOTORS[f.size]?.shaft.across ?? 0] as const] : [])));
   const driving = bought.flatMap((m) => {
-    const s = motors.has(m.id) && meshes.has(m.id) ? Solid.of([meshes.get(m.id)!]) : null;
+    const s = motors.has(m.id) && meshes.has(m.id) ? Solid.ofMesh(meshes.get(m.id)!) : null;
     if (s) solids.set(m.id, s);
     return s ? [{ ...m, round: m.round.filter((x) => Math.abs(x.diameter - motors.get(m.id)!) < 0.01) }] : [];
   });
@@ -853,7 +853,7 @@ export function reportOf(compiled: Compiled, result: RegenResult | null, meshes:
   const made = bodies.filter((b) => !bought.has(b.id) && !cables.has(b.id) && looks.get(b.id)?.bought === undefined);
   const hints = partHints(doc, mechanism, result?.paramValues, result?.sketches);
   const all = new Map(ok ? bodies.flatMap((b) => {
-    const s = b.visible && meshes.has(b.id) ? Solid.of([meshes.get(b.id)!]) : null;
+    const s = b.visible && meshes.has(b.id) ? Solid.ofMesh(meshes.get(b.id)!) : null;
     return s ? [[b.id, s] as const] : [];
   }) : []);
   // One body alone has nothing to meet.

@@ -48,7 +48,7 @@ const NO_BLOBS: BlobSource = async () => undefined;
 export interface RegeneratorDeps {
   readonly kernel: GeometryKernel;
   readonly solver: SketchSolver;
-  /** Maximum number of cached feature results. Older results are evicted and their tokens freed. */
+  /** Maximum number of cached feature results. Older results are evicted and their tokens freed. Without it, the limit follows the size of the design. */
   readonly cacheLimit?: number;
   /** The stored bytes of imported files, for every regeneration of this engine. A regeneration's own option overrides it. */
   readonly blobs?: BlobSource;
@@ -85,7 +85,12 @@ class SessionChanged extends Error {
   }
 }
 
-const DEFAULT_CACHE_LIMIT = 64;
+/**
+ * Results kept without a limit of one's own: at least this many, and for a large design a few versions of all its steps. With fewer than
+ * one version, going back to what was there a moment ago would build it again.
+ */
+const LEAST_CACHED = 64;
+const VERSIONS_CACHED = 3;
 const MAX_SESSION_RETRIES = 3;
 
 function makeEntry(cacheKey: string, state: FeatureState, out?: FeatureOutput, volatile = false): Entry {
@@ -156,6 +161,8 @@ export class Regenerator {
   private readonly blobs: BlobSource | undefined;
   private readonly ledger = new TokenLedger();
   private readonly cache: LruCache<string, Entry>;
+  /** Whether the limit of the cache follows the size of the design. */
+  private readonly follows: boolean;
   private prevDefs = new Map<string, string>();
   /** Committed entries by feature id, and the same entries as a list for holder accounting. */
   private committed = new Map<Id, Entry>();
@@ -177,7 +184,8 @@ export class Regenerator {
   constructor(deps: RegeneratorDeps) {
     this.kernel = deps.kernel;
     this.solver = deps.solver;
-    this.cache = new LruCache<string, Entry>(deps.cacheLimit ?? DEFAULT_CACHE_LIMIT, (e) => this.ledger.release(e.tokens));
+    this.follows = deps.cacheLimit === undefined;
+    this.cache = new LruCache<string, Entry>(deps.cacheLimit ?? LEAST_CACHED, (e) => this.ledger.release(e.tokens));
     this.blobs = deps.blobs;
   }
 
@@ -335,6 +343,7 @@ export class Regenerator {
     this.session = session;
     const doc = applyConfiguration(doc0, options.configurationId);
     const resolve = options.resolve ?? DEFAULT_RESOLVE_OPTIONS;
+    if (this.follows) this.cache.resize(Math.max(LEAST_CACHED, VERSIONS_CACHED * doc.features.length));
     const graph = buildGraph(doc);
     const cycles = findCycles(graph);
     const cyclic = new Set(cycles.flat());

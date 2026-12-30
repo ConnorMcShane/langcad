@@ -6,6 +6,7 @@ import { cableWays, type CableWay } from './bending';
 import { together } from './stays-on';
 import { settled, withLoops, type Closing, type Loops } from './loops';
 import { withPlanets } from './planets';
+import { once } from './once';
 import { restingAt, type Contact, type Resting } from './resting';
 import { Solid, type V3 } from './solid';
 
@@ -64,7 +65,10 @@ export function put(m: Pose, p: V3): V3 {
 
 /** First `b`, then `a`. (A function called `then` would make this module look like a promise, and an import of it would never end.) */
 export function followed(b: Pose, a: Pose): Pose {
-  return [0, 4, 8].flatMap((r) => [0, 1, 2, 3].map((c) => a[r]! * b[c]! + a[r + 1]! * b[4 + c]! + a[r + 2]! * b[8 + c]! + (c === 3 ? a[r + 3]! : 0)));
+  // Asked for every two parts at every setting of every joint, so without small lists on the way.
+  const out = new Array<number>(12);
+  for (let r = 0; r < 12; r += 4) for (let c = 0; c < 4; c++) out[r + c] = a[r]! * b[c]! + a[r + 1]! * b[4 + c]! + a[r + 2]! * b[8 + c]! + (c === 3 ? a[r + 3]! : 0);
+  return out;
 }
 
 export function back(m: Pose): Pose {
@@ -408,11 +412,19 @@ export interface ShortCable {
 }
 
 export function shortCables(m: Mechanism): ShortCable[] {
+  // Every cable is looked at with the joints at much the same settings.
+  const known = new Map<string, Map<string, Pose>>();
+  const posesAt = (values: ReadonlyMap<string, number>): Map<string, Pose> => {
+    const key = [...values].map(([id, v]) => `${id}=${v}`).sort().join();
+    let r = known.get(key);
+    if (!r) known.set(key, (r = posesOf(m, values)));
+    return r;
+  };
   return (m.cables ?? []).flatMap((c): ShortCable[] => {
     if (c.from === c.to) return [];
     const [start, end] = [c.way[0]!, c.way.at(-1)!];
     const reach = (values: ReadonlyMap<string, number>): number => {
-      const poses = posesOf(m, values);
+      const poses = posesAt(values);
       const [p, q] = [put(poses.get(c.from ?? '') ?? AT_REST, start), put(poses.get(c.to ?? '') ?? AT_REST, end)];
       return Math.hypot(...less(p, q));
     };
@@ -448,6 +460,11 @@ type Views = (v: number) => Solid;
 function viewsOf(s: Solid): Views {
   const made: (Solid | undefined)[] = [s];
   return (v) => (made[v] ??= s.moved(CYCLES[v]!));
+}
+
+/** The same for a body where it is drawn: its views are kept with it. */
+function drawnViews(s: Solid): Views {
+  return (v) => (v === 0 ? s : s.seen(`axis ${v - 1}`, CYCLES[v]!));
 }
 
 /** Whether a box, after a move, is clear of another one: the quick answer for most pairs, without a look at their surfaces. */
@@ -544,19 +561,20 @@ function settings(d: Drive, m: Mechanism): number[] {
 export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, TessellatedBody>, bite: (a: string, b: string) => number = () => 0): MotionReport {
   const skin = (a: string, b: string): number => SKIN + bite(a, b);
   const solids = new Map([...meshes].flatMap(([id, mesh]) => {
-    const s = Solid.of([mesh]);
+    const s = Solid.ofMesh(mesh);
     return s ? [[id, s] as const] : [];
   }));
   const ids = [...solids.keys()];
-  const views = new Map(ids.map((id) => [id, viewsOf(solids.get(id)!)]));
-  const pairs = ids.flatMap((a, i) => ids.slice(i + 1).map((b) => [a, b] as const));
+  const views = new Map(ids.map((id) => [id, drawnViews(solids.get(id)!)]));
+  const pairs = ids.flatMap((a, i) => ids.slice(i + 1).map((b, k) => [a, b, i, i + 1 + k] as const));
   const overlaps = pairs.flatMap(([a, b]): Overlap[] => {
-    const at = clash(views.get(a)!, views.get(b)!, skin(a, b));
+    const deep = skin(a, b);
+    const at = once(solids.get(a)!, solids.get(b)!, `clash ${deep}`, () => clash(views.get(a)!, views.get(b)!, deep));
     return at ? [{ a, b, at }] : [];
   });
   const near = (x: string, y: string): boolean => {
     const [a, b] = [solids.get(x)!, views.get(y)!];
-    return clash(views.get(x)!, b) !== null || [0, 1, 2].some((k) => [REACH, -REACH].some((d) => clash(viewsOf(a.moved((p) => p.map((c, i) => (i === k ? c + d : c)) as unknown as V3)), b) !== null));
+    return once(a, solids.get(y)!, 'near', () => clash(views.get(x)!, b) !== null || [0, 1, 2].some((k) => [REACH, -REACH].some((d) => clash(viewsOf(a.moved((p) => p.map((c, i) => (i === k ? c + d : c)) as unknown as V3)), b) !== null)));
   };
   const fixed = m.joints.flatMap((j) => (j.kind === 'fixed' && solids.has(j.body) && solids.has(j.on) ? [j] : []));
   /** A cap on a pin that is pressed into a crank is held by the crank: from part to part, through all that goes with it. */
@@ -588,18 +606,36 @@ export function checkMotion(m: Mechanism, meshes: ReadonlyMap<string, Tessellate
       const set = allSet(m, new Map([[drive.id, value]]));
       for (const g of goes) [g.from, g.to] = [Math.min(g.from, set.get(g.f.id) ?? 0), Math.max(g.to, set.get(g.f.id) ?? 0)];
       const poses = posesSet(m, set);
-      for (const [a, b] of pairs) {
+      // Parts that are fixed to each other go the same way, so there are far fewer ways to go than parts.
+      const ways = new Map<string, number>();
+      const wayOf = (id: string): number => {
+        const p = (poses.get(id) ?? AT_REST).join();
+        if (!ways.has(p)) ways.set(p, ways.size);
+        return ways.get(p)!;
+      };
+      const goesBy = ids.map(wayOf);
+      const between = new Map<number, Pose | null>();
+      for (const [a, b, i, j] of pairs) {
+        // Two parts that move as one cannot meet.
+        if (goesBy[i] === goesBy[j]) continue;
+        const pb = poses.get(b) ?? AT_REST;
+        const two = goesBy[i]! * ids.length + goesBy[j]!;
+        let rel = between.get(two);
+        if (rel === undefined) {
+          // Seen from b, only a moves.
+          const r = followed(poses.get(a) ?? AT_REST, back(pb));
+          between.set(two, (rel = still(r) ? null : r));
+        }
+        if (rel === null) continue;
         const key = `${a} ${b}`;
         if (already.has(key) || hits.has(key) || touching.has(key)) continue;
-        const [pa, pb] = [poses.get(a) ?? AT_REST, poses.get(b) ?? AT_REST];
-        // Seen from b, only a moves. Two parts that move as one cannot meet.
-        const rel = followed(pa, back(pb));
-        if (rel.every((x, i) => Math.abs(x - AT_REST[i]!) < 1e-9)) continue;
         const [own, other] = [solids.get(a)!, solids.get(b)!];
         if (boxClear(own, rel, other) || boxClear(other, back(rel), own)) continue;
-        const moved = own.posed(rel);
-        if ([0, 1, 2].some((k) => moved.max[k]! < other.min[k]! || moved.min[k]! > other.max[k]!)) continue;
-        const at = clash(viewsOf(moved), views.get(b)!, skin(a, b));
+        const deep = skin(a, b);
+        const at = once(own, other, `clash ${deep} at ${rel.join()}`, () => {
+          const moved = own.posed(rel);
+          return [0, 1, 2].some((k) => moved.max[k]! < other.min[k]! || moved.min[k]! > other.max[k]!) ? null : clash(viewsOf(moved), views.get(b)!, deep);
+        });
         if (at) hits.set(key, { a, b, value, at: put(pb, at) });
       }
     }
