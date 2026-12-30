@@ -3,10 +3,10 @@
 // starts with its first use, not at page load, so an empty document costs nothing.
 
 import { KernelClient, type ImportFormat, type ImportInspection } from '@cad/kernel';
-import { Regenerator } from '@cad/document';
 import { createBrowserSolverEndpoint, createSolverClient } from '@cad/solver';
 import { bodyCatalog } from '../viewport/body-catalog';
-import { buildProgram, KernelGeometry, SKETCH_SOLVE_LIMIT_MS, SketchSolverAdapter, type Built } from '@cad/engine';
+import { KernelGeometry, SKETCH_SOLVE_LIMIT_MS, SketchSolverAdapter, type Built } from '@cad/engine';
+import { draftBuilder, type DraftWorker } from './draft-build';
 import { KernelSupervisor, type RealWorker } from './kernel-supervisor';
 import { createModellingController } from './modelling-controller';
 import type { ModellingController } from './modelling-types';
@@ -77,52 +77,8 @@ export function createAppModelling(): ModellingController {
 export const modelling: ModellingController = createAppModelling();
 followProgram(modelling.store, workspaceStore);
 
-/** How long the assistant's own kernel stays loaded after its last build. */
-const BENCH_IDLE_MS = 60_000;
-
-let bench: { kernel: KernelGeometry; regenerator: Regenerator; dispose(): Promise<void> } | null = null;
-let benchTimer: ReturnType<typeof setTimeout> | undefined;
-let benchQueue: Promise<unknown> = Promise.resolve();
-
-function openBench() {
-  const kernel = new KernelGeometry(new KernelClient({ createWorker: () => new Worker(new URL('./kernel-worker-entry.ts', import.meta.url), { type: 'module' }) as unknown as import('@cad/kernel').WorkerLike }));
-  const client = createSolverClient(createBrowserSolverEndpoint, { timeoutMs: SKETCH_SOLVE_LIMIT_MS });
-  const regenerator = new Regenerator({ kernel, solver: new SketchSolverAdapter(client), blobs: (sha256) => importBlobs.read(sha256) });
-  return {
-    kernel,
-    regenerator,
-    async dispose() {
-      await regenerator.dispose();
-      await kernel.dispose();
-      client.dispose();
-    },
-  };
-}
-
-/**
- * Builds a program beside the open model, for the assistant (ADR-019): its own kernel and solver workers, so a draft never
- * touches, delays or replaces what the person has on screen. The workers start with the first build and stop when idle.
- */
-export function buildDraft(source: string): Promise<Built> {
-  const job = benchQueue.then(async () => {
-    clearTimeout(benchTimer);
-    bench ??= openBench();
-    const current = bench;
-    try {
-      return await buildProgram(current, source);
-    } catch (err) {
-      // A kernel that crashed is replaced, so the next draft starts clean.
-      bench = null;
-      void current.dispose().catch(() => undefined);
-      throw err;
-    } finally {
-      benchTimer = setTimeout(() => {
-        const idle = bench;
-        bench = null;
-        void idle?.dispose().catch(() => undefined);
-      }, BENCH_IDLE_MS);
-    }
-  });
-  benchQueue = job.catch(() => undefined);
-  return job;
-}
+/** Builds a program beside the open model, for the assistant (ADR-019). */
+export const buildDraft: (source: string) => Promise<Built> = draftBuilder(
+  () => new Worker(new URL('./draft.worker.ts', import.meta.url), { type: 'module' }) as unknown as DraftWorker,
+  (sha256) => importBlobs.read(sha256),
+);

@@ -282,6 +282,24 @@ describe('regression 8: the cache bound', () => {
     expect(regen.cacheSize).toBeGreaterThan(0);
   });
 
+  it('follows the size of a large design, so going back to what was there builds nothing', async () => {
+    const small = sampleDocument();
+    // Many copies of the sample side by side, each with its own ids: more steps than the least that is kept.
+    const text = JSON.stringify(small.features);
+    const ids = new RegExp(`\\b(${small.features.map((f) => f.id).join('|')})\\b`, 'g');
+    const copies = Array.from({ length: 40 }, (_, i) => JSON.parse(text.replace(ids, `$1x${i}`)) as typeof small.features);
+    const large = { ...small, features: copies.flat(), bodies: [], configurations: [], activeConfigurationId: null, rollbackFeatureId: null } as unknown as typeof small;
+    expect(large.features.length).toBeGreaterThan(64);
+    const regen = new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver() });
+    const first = await regen.regenerate(large, { generation: 1 });
+    expect(first.current.status).toBe('ok');
+    const changed = await regen.regenerate(setParamExpr(large, 'depth', '9 mm'), { generation: 2 });
+    expect(changed.current.stats.evaluated).toBeGreaterThan(64);
+    const back = await regen.regenerate(large, { generation: 3 });
+    expect(back.current.stats.evaluated).toBe(0);
+    expect(back.current.stats.kernelCalls).toBe(0);
+  });
+
   it('the limit is still configurable', async () => {
     const regen = new Regenerator({ kernel: new FakeKernel(), solver: new FakeSolver(), cacheLimit: 4 });
     for (let i = 0; i < 10; i++) {

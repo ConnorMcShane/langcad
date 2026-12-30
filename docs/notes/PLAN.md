@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-26 21:01
+Updated: 2026-12-30 16:30
 
 ## Decisions
 
@@ -39,6 +39,8 @@ Decisions that need the user. The plan page shows these at the top. Resolved one
 | Ambitious designs | Say when a turning part can slide off | live | A warning for a wheel with nothing to hold it on |
 | Room to work | The assistant in its own window | live | The button beside the Assistant tab. Move it to a second screen, and the 3D view gets the space |
 | Room to work | A calmer toolbar | live | The tools you use most, and the rest under More, sorted by what they do. Fuller again since 2026-12-25, as you asked. Pin a tool there to keep it on the bar; right-click one on the bar to take it off |
+| Room to work | Quick rebuilds of large designs | live | Asked by the user. Only what changed is built and checked again. For Rusty, with 394 steps, a build where nothing changed went from 8.7 to under 1 second |
+| Room to work | Quick opening of large designs | planned | Keep the built parts on the computer, so that opening a design does not build it from nothing. Rusty takes about 12 seconds now |
 | Look and weight | Colour and material of each part | live | Right-click a part and choose Colour and material. Seen in the 3D view, in pictures, in the guide and in 3MF and GLB files |
 | Look and weight | Weight | live | From the material and the volume, in Properties and in the parts list. Printed parts are counted as solid |
 | Drawings | Drawing to editable part | live | Attach a picture of a drawing with sizes to a message, and get the part. Tried on three sheets made by the app: Opus made all three exactly on its first build, and Haiku came to 99.4% or more of the shape. A PDF works too: a short one attaches at once, and from a long one you choose the pages |
@@ -90,6 +92,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-30 16:30 | Rebuilding is much quicker. The checks after a build are remembered for each part and each pair of parts, going back to an earlier version builds nothing, and the assistant's builds no longer hold up the page (ADR-055) |
 | 2026-12-26 21:01 | The build notes parts that are attached and only lie against each other, with no screw, pin or pocket. Found in a gripper by Haiku, whose jaws would have fallen off. A servo under moving jaws no longer counts as held by them |
 | 2026-12-26 20:27 | Ring gears and planets: `inside: true` draws teeth that point in, and a carrier follows the sun when the ring stands still (ADR-054). The Gears window draws a whole planetary set. Haiku asked for it in a hand-turned gearbox |
 | 2026-12-26 20:08 | The build tells when a part hangs above its cam because its slider ends too early, and which range would follow all the way. Cams are no longer taken for wheels |

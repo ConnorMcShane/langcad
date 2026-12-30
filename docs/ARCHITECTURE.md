@@ -29,7 +29,8 @@ A test keeps these borders: `packages/language/tests/borders.test.ts`.
 
 1. A tool changes the feature history, or the Program pane or the assistant hands over an edited text. Both are one undo step.
 2. After a tool, only the statements that changed are written again in the text. After a text edit, the text is compiled. A text with errors changes nothing.
-3. Regeneration evaluates parameters, solves affected sketches in the solver worker, and runs affected features in the kernel worker. Unchanged results come from the cache.
+3. Regeneration evaluates parameters, solves affected sketches in the solver worker, and runs affected features in the kernel worker. Unchanged results come from the cache, which holds about three versions of the whole design.
+   For the assistant and the command line the build is then checked. What was measured on a part, or between two parts, is remembered while those parts stay the same (ADR-055). In the app this runs in a worker.
 4. The viewport receives new display meshes for the changed bodies only.
 5. If a feature fails, it is marked and its dependents are blocked. The last valid model stays visible.
 

@@ -780,3 +780,15 @@ A planet has a `hinge` on a carrier, and the carrier one about the middle. Teeth
 **Why.** Haiku was asked for a planetary gearbox. It cut the ring from an ordinary gear, and wrote that nothing ties the carrier to the ring. A special `planetary(...)` step would be shorter, but it would be one machine more in the language. This way it is still gears and hinges.
 
 **Limits.** The axes of planets are parallel to the middle: bevel gears, as in the differential of a car, are not known. A planet with two sets of teeth has to be two gears, attached to each other.
+
+## ADR-055: checks are remembered for each part and each pair of parts
+
+**Date:** 2026-12-30. **Status:** accepted.
+
+**Decision.** A step that did not change gives the same body object in the next build. Its mesh hangs on that body, the measured shape (`Solid`) on the mesh, and every answer about two shapes on those two shapes (`packages/engine/src/once.ts`). The key of an answer names all it depends on: the question, the play, and how the one part lies to the other. So after a change to one part, only the pairs with that part are measured again. All of it hangs in weak maps: when a shape goes, what was known of it goes too, and there is nothing to clear by hand.
+
+The cache of built steps follows the size of the design, about three versions of all its steps, where it held 64 results. In the app the assistant's builds and their checks run in a worker of their own (`apps/web/src/modelling/draft.worker.ts`), which stays for ten minutes after its last build.
+
+**Why.** Each step was cached from the start, but the checks were not. For a robot of 394 steps nothing was built again, and the checks still took over eight seconds, on the main thread. Going back to the version before built it again, as one version did not fit in the cache.
+
+**Limits.** The first build of a design is not helped: nothing is kept on disk. A change at the start of a long part builds all later steps of that part again.
