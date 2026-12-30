@@ -102,11 +102,10 @@ export type KernelOp =
   | { op: 'translate'; x: number; y: number; z: number }
   /** Boolean of inputs 0 and 1. */
   /**
-   * `unify` (fuse only, default true): a join merges the faces of one plane (OCCT unifySameDomain), with its history.
-   * `unify: false` keeps the faces apart, as a join did before faces were merged; files saved then open with that.
+   * `unify` (default true): faces that come to lie side by side in one plane are merged (OCCT unifySameDomain), with their history.
+   * `unify: false` keeps them apart, as joins did at first and cuts until 2026-12-30.
    */
-  | { op: 'fuse'; unify?: boolean }
-  | { op: 'cut' | 'intersect' }
+  | { op: 'fuse' | 'cut' | 'intersect'; unify?: boolean }
   /** Fillet of edges of input 0. Every edge's input must be 0. */
   | { op: 'fillet'; radius: number; edges: SubshapeAddr[] }
   | { op: 'chamfer'; distance: number; edges: SubshapeAddr[] }

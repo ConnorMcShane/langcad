@@ -24,12 +24,12 @@ afterAll(async () => {
 });
 
 /** A kernel as the regenerator sees it. `oldJoins` turns each join's unify off: the file as an older version wrote it. */
-function kernelFor(oldJoins: boolean): GeometryKernel {
+function kernelFor(oldJoins: boolean, oldCuts = false): GeometryKernel {
   return new Proxy(kernel, {
     get(target, p) {
       if (p === 'run') {
         return (op: KernelOp, inputs: Parameters<GeometryKernel['run']>[1], options: Parameters<GeometryKernel['run']>[2]) =>
-          target.run(oldJoins && op.op === 'boolean' && op.kind === 'fuse' ? { ...op, unify: false } : op, inputs, options);
+          target.run(op.op === 'boolean' && (op.kind === 'fuse' ? oldJoins : oldCuts) ? { ...op, unify: false } : op, inputs, options);
       }
       const v = Reflect.get(target, p);
       return typeof v === 'function' ? v.bind(target) : v;
@@ -37,8 +37,8 @@ function kernelFor(oldJoins: boolean): GeometryKernel {
   }) as unknown as GeometryKernel;
 }
 
-function newRegen(oldJoins = false): Regenerator {
-  const regen = new Regenerator({ kernel: kernelFor(oldJoins), solver: new FakeSolver() });
+function newRegen(oldJoins = false, oldCuts = false): Regenerator {
+  const regen = new Regenerator({ kernel: kernelFor(oldJoins, oldCuts), solver: new FakeSolver() });
   regens.push(regen);
   return regen;
 }
@@ -180,6 +180,31 @@ describe('a join of touching blocks merges the faces of one plane', () => {
     const cut = 12000 - volumeOf(kernel, opened.current.bodies.get('blk')!.token);
     expect(cut).toBeGreaterThan(125.6);
     expect(cut).toBeLessThan(140);
+  });
+});
+
+describe('a cut that ends level with a face beside it', () => {
+  /** The block (10 mm high) with a tower of 20 mm on x 5..20, and a cut that takes the tower down to the top of the block again. */
+  const levelDoc = (extra: Feature[] = []): ModelDocument => {
+    const base = centredBlock(40, 20);
+    const [towerSketch, tower] = bodyFrom('tower', '5 mm', '-10 mm', '15 mm', '20 mm', '20 mm') as [Feature, ExtrudeFeature];
+    const [toolSketch, tool] = bodyFrom('tool', '5 mm', '-10 mm', '15 mm', '20 mm', '10 mm') as [Feature, ExtrudeFeature];
+    const high: Feature = { id: 'high', name: 'High', kind: 'referencePlane', suppressed: false, spec: { method: 'offset', base: XY, distance: { expr: '10 mm' } } };
+    return { ...base, features: [...base.features, towerSketch, { ...tower, operation: 'join', target: 'blk' }, high, { ...toolSketch, plane: { kind: 'referencePlane', featureId: 'high' } } as unknown as Feature, { ...tool, operation: 'cut', target: 'blk' }, ...extra] };
+  };
+
+  it('leaves one flat face, and a file that has a sketch on each of the two faces of before still opens with both', async () => {
+    const old = await newRegen(false, true).regenerate(levelDoc(), { generation: 0 });
+    expect(Object.fromEntries([...old.current.features].filter(([, x]) => x.state !== 'ok'))).toEqual({});
+    const tops = topFacesOf(old, 'blk');
+    expect(tops).toHaveLength(2);
+    const on = (id: string, x: number): Feature => circleSketch(id, { kind: 'face', target: 'blk', face: topoRefTo(trackedOf(old, 'blk'), 'face', topFaceAt(trackedOf(old, 'blk').items, x)!.index)! }, x, 0, 2);
+    const now = await newRegen().regenerate(levelDoc([on('sk1', -10), on('sk2', 12)]), { generation: 1 });
+    for (const id of ['tool', 'sk1', 'sk2']) expect(now.current.features.get(id), id).toEqual({ state: 'ok' });
+    expect(topFacesOf(now, 'blk')).toHaveLength(1);
+    expect(topFacesOf(now, 'blk')[0]!.fingerprint.area).toBeCloseTo(800, 6);
+    expect(trackedOf(now, 'blk').items.filter((i) => i.kind === 'face')).toHaveLength(6);
+    expect(volumeOf(kernel, now.current.bodies.get('blk')!.token)).toBeCloseTo(8000, 6);
   });
 });
 

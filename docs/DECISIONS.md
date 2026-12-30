@@ -792,3 +792,13 @@ The cache of built steps follows the size of the design, about three versions of
 **Why.** Each step was cached from the start, but the checks were not. For a robot of 394 steps nothing was built again, and the checks still took over eight seconds, on the main thread. Going back to the version before built it again, as one version did not fit in the cache.
 
 **Limits.** The first build of a design is not helped: nothing is kept on disk. A change at the start of a long part builds all later steps of that part again.
+
+## ADR-056: a cut merges level faces, as a join does
+
+**Date:** 2026-12-30. **Status:** accepted.
+
+**Decision.** After a cut or an intersection, faces that lie side by side in one plane (or on one round surface) are merged into one, with their history. Until now only joins did this.
+
+**Why.** A cut that ends level with a face beside it left a line across the flat. Seen in a coffee tool, where cutouts end at a ledge: 20 such lines on one part. The shape and its volume stay the same.
+
+**Limits.** Names given to either face lead to the merged one. An edge that was only the line between them is gone, so an older file that rounds that edge says so.

@@ -209,10 +209,9 @@ export class KernelSession implements GeometryKernel {
       case 'cut':
       case 'intersect': {
         need(2);
-        const unify = op.op === 'fuse' ? op.unify !== false : true;
         const [a, b] = [this.#tokens.get(inputs[0]!), this.#tokens.get(inputs[1]!)];
         const apart = areApart(a?.bounds, b?.bounds);
-        return this.#finishBody([handles[0]!, handles[1]!], (s) => this.#kernel.boolean(op.op, handles[0]!, handles[1]!, s, true, unify, apart), apart ? [a, b] : [a]);
+        return this.#finishBody([handles[0]!, handles[1]!], (s) => this.#kernel.boolean(op.op, handles[0]!, handles[1]!, s, true, op.unify !== false, apart), apart ? [a, b] : [a]);
       }
       case 'fillet': {
         need(1);

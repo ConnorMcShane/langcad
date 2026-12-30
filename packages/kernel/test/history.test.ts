@@ -282,6 +282,44 @@ describe('unify', () => {
       expect(mapsOf(fused, 0, 'edge', seam.index, 'deleted').length, `seam edge ${seam.index}`).toBe(1);
     }
   });
+
+  /** A block of 20 x 10 x 5 with a tower of 10 x 10 x 10 on its left half, and a box over that half from z = 5 up: cut away, the tower ends level with the block. */
+  const towerCut = async (unify?: boolean) => {
+    const low = await s.run({ op: 'box', x: 20, y: 10, z: 5 }, []);
+    const tall = await s.run({ op: 'box', x: 10, y: 10, z: 10 }, []);
+    const step = await s.run({ op: 'fuse' }, [low.shape, tall.shape]);
+    const box = await s.run({ op: 'box', x: 10, y: 10, z: 10 }, []);
+    const tool = await s.run({ op: 'translate', x: 0, y: 0, z: 5 }, [box.shape]);
+    return { step, tool, cut: await s.run({ op: 'cut', ...(unify === undefined ? {} : { unify }) }, [step.shape, tool.shape]) };
+  };
+
+  it('a cut that ends level with the face beside it leaves one face, and both faces it came from map to it', async () => {
+    const { step, tool, cut } = await towerCut();
+    // Flat, at z = 5 and looking up or down: a wall can have its middle at that height too.
+    const level = (f: OutSubshape): boolean => f.fingerprint.geom === 'plane' && Math.abs(f.fingerprint.centroid[2] - 5) < 1e-6 && Math.abs(f.fingerprint.axis?.[2] ?? 0) > 0.99;
+    expect(cut.faces.length).toBe(6);
+    close(s.properties(cut.shape).volume, 1000, 1e-9);
+    expect(s.properties(cut.shape).valid).toBe(true);
+    const top = find(cut.faces, level, 'top face');
+    close(cut.faces[top]!.fingerprint.area ?? Number.NaN, 200, 1e-9);
+    // The ledge beside the tower, and the underside of the tool that made the new floor.
+    const ledge = find(step.faces, level, 'ledge');
+    const under = find(tool.faces, level, 'underside of the tool');
+    for (const [input, index] of [[0, ledge], [1, under]] as const) expect(mapsOf(cut, input, 'face', index).flatMap((m) => m.to.map((t) => t.index)), `input ${input}`).toEqual([top]);
+    everyInputAccounted(cut, 0, step.faces.length, step.edges.length);
+  });
+
+  it('kept apart when asked, as cuts were before', async () => {
+    expect((await towerCut(false)).cut.faces.length).toBe(7);
+  });
+
+  it('two parts of a face that a cut leaves with a gap between them stay two faces', async () => {
+    const block = await s.run({ op: 'box', x: 30, y: 10, z: 10 }, []);
+    const box = await s.run({ op: 'box', x: 10, y: 10, z: 10 }, []);
+    const slot = await s.run({ op: 'translate', x: 10, y: 0, z: 5 }, [box.shape]);
+    const cut = await s.run({ op: 'cut' }, [block.shape, slot.shape]);
+    expect(cut.faces.filter((f) => f.fingerprint.geom === 'plane' && Math.abs(f.fingerprint.centroid[2] - 10) < 1e-6)).toHaveLength(2);
+  });
 });
 
 describe('shell', () => {

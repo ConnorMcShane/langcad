@@ -373,16 +373,17 @@ export class Kernel {
 
   /**
    * A boolean of two bodies. `keep` false leaves the result owned by the scope (an intermediate of a larger operation).
-   * `unify` (a join of kept results only) merges the faces the join leaves in one plane. `apart` says that there is room between
+   * `unify` (kept results only) merges the faces that it leaves side by side in one plane, or on one round surface. `apart` says that there is room between
    * the boxes round the two bodies: joining them is putting them side by side.
    */
   boolean(op: 'fuse' | 'cut' | 'intersect', a: Handle, b: Handle, s: Scope, keep = true, unify = true, apart = false): BodyResult {
     const body = (op === 'fuse' && apart ? this.#sideBySide(a, b, s, keep) : null) ?? this.#finishBody(this.#occt.boolean(op, a, b), [a, b], op, s, 'boolean', keep);
-    if (op !== 'fuse' || !unify || !keep) return body;
-    // A join leaves the faces of the two bodies that lie in one plane as separate faces. Unify them (OCCT's
+    if (!unify || !keep) return body;
+    // A join leaves the faces of the two bodies that lie in one plane as separate faces, and so does a cut that ends level with a
+    // face beside it: its new floor and that face are one flat to a person. Unify them (OCCT's
     // unifySameDomain, with its history), and compose the two histories so each original face maps to the merged one.
     const merged = this.#occt.unifyWithHistory(body.body);
-    // A merge leaves fewer faces or edges. With as many as before nothing was merged, and the join, which is checked, is the result.
+    // A merge leaves fewer faces or edges. With as many as before nothing was merged, and the body, which is checked, is the result.
     if ((['face', 'edge'] as const).every((kind) => this.#occt.subShapeCount(merged.result, kind) === this.#occt.subShapeCount(body.body, kind))) {
       s.own(merged.result);
       return body;

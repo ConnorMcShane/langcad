@@ -10,7 +10,7 @@ The page at http://localhost:5173/dev/ is drawn from this file. It is edited aft
 - `engine`: works underneath, but has no button yet.
 - `planned`: not started.
 
-Updated: 2026-12-30 16:30
+Updated: 2026-12-30 16:45
 
 ## Decisions
 
@@ -92,6 +92,7 @@ Dates after today are rough estimates from the pace so far: one session working 
 
 | Date | What landed |
 |---|---|
+| 2026-12-30 16:45 | A cut that ends level with a face beside it leaves one flat face, not two with a line between them (ADR-056) |
 | 2026-12-30 16:30 | Rebuilding is much quicker. The checks after a build are remembered for each part and each pair of parts, going back to an earlier version builds nothing, and the assistant's builds no longer hold up the page (ADR-055) |
 | 2026-12-26 21:01 | The build notes parts that are attached and only lie against each other, with no screw, pin or pocket. Found in a gripper by Haiku, whose jaws would have fallen off. A servo under moving jaws no longer counts as held by them |
 | 2026-12-26 20:27 | Ring gears and planets: `inside: true` draws teeth that point in, and a carrier follows the sun when the ring stands still (ADR-054). The Gears window draws a whole planetary set. Haiku asked for it in a hand-turned gearbox |
